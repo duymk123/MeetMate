@@ -1,0 +1,83 @@
+# Tiến độ meeting-service
+
+| Mục | Nội dung |
+|---|---|
+| Người phụ trách | Duy |
+| Nhánh | `dev/duy` |
+| Tài liệu | [03-meeting.md](../docs/use-cases/03-meeting.md), [05-minutes.md](../docs/use-cases/05-minutes.md), [meeting-service-openapi.yaml](../docs/api/meeting-service-openapi.yaml), [docs/database/meeting](../docs/database/meeting), [docs/kafka/events.md](../docs/kafka/events.md), [service-skeleton.md](../docs/architecture/service-skeleton.md) |
+
+File này ghi phần code đã làm của service. Link PR, kết quả review và ngày merge vẫn ghi ở file chia việc trên Google Sheet. Cách cập nhật file này ở mục "Cập nhật file tiến độ" của [WORKFLOW.md](../WORKFLOW.md).
+
+Trạng thái dùng chung: `Chưa bắt đầu`, `Đang làm`, `Cần sửa`, `Chờ review`, `Đã merge`, `Tạm hoãn`.
+
+## Việc nền
+
+Việc nền không có dòng riêng trên file chia việc. Người phụ trách theo dõi ở đây.
+
+| Mã | Giai đoạn | Việc | Ưu tiên | Trạng thái |
+|---|---|---|---|---|
+| NEN-MEET-01 | 1 | Xử lý thành viên bị xóa khỏi nhóm | M | Chưa bắt đầu |
+| NEN-MEET-02 | 2 | API nội bộ meetings | M | Chưa bắt đầu |
+
+### NEN-MEET-01 Xử lý thành viên bị xóa khỏi nhóm
+
+Consumer `team.member-removed`: bỏ người khỏi cuộc họp chưa kết thúc. Cần bảng `meetings`, `meeting_participants` của UC-MEET-01 trước. Làm sớm ở giai đoạn 1 với message mẫu, ghép với team-service thật ở giai đoạn 2.
+
+- [ ] Consumer nghe topic `team.member-removed`, dedup bằng `processed_events`
+- [ ] Chuyển người đó sang `REMOVED` ở mọi cuộc họp `SCHEDULED`, `LIVE`, `PAUSED` của nhóm
+- [ ] Cuộc họp đang diễn ra thì phát `participant.left` lý do `REMOVED` qua outbox
+- [ ] Payload sai hợp đồng đi thẳng `meeting.dlq`; lỗi tạm thời retry 1, 2, 4 giây rồi vào DLQ (docs/kafka/events.md)
+- [ ] Test bằng [team.member-removed.json](../docs/kafka/samples/team.member-removed.json), gửi lặp cùng message không đổi dữ liệu lần hai
+
+Xong khi test consumer qua và gửi message mẫu vào Kafka thấy dữ liệu đổi đúng. Minh phát sự kiện ở UC-TEAM-04, UC-TEAM-05.
+
+### NEN-MEET-02 API nội bộ meetings
+
+Nam, Trường, Minh gọi các API này. Endpoint và bên được gọi theo `x-allowed-callers` trong meeting-service-openapi.yaml.
+
+| Endpoint | Bên gọi |
+|---|---|
+| `GET /internal/meetings/{meetingId}` | ai-service, task-service |
+| `GET /internal/meetings/{meetingId}/participants/{userId}` | ai-service, focus-service, notification-service |
+| `GET /internal/meetings/viewable` | ai-service |
+
+- [ ] Ba endpoint trả đúng schema trong OpenAPI
+- [ ] Chỉ nhận token `client_credentials` của service có trong `x-allowed-callers`, service khác bị 403
+- [ ] Test controller cho trường hợp đúng, cuộc họp không tồn tại, bên gọi sai
+
+Xong khi `.\mvnw.cmd -pl meeting-service verify` qua và Nam gọi được từ ai-service (hoặc từ mock).
+
+## Use case
+
+Mã việc lấy theo file chia việc. Cột "Cần nền" là việc nền phải xong trước khi ghép thật.
+
+| Mã việc | Use case | Tên | Giai đoạn | Trạng thái | Cần nền |
+|---|---|---|---|---|---|
+| DUY-01 | UC-MEET-01 | Lên lịch cuộc họp | 1 | Đang làm | NEN-TEAM-01 (team-service) |
+| DUY-02 | UC-MEET-02 | Sửa, hủy cuộc họp | 1 | Đang làm | |
+| DUY-03 | UC-MEET-03 | Xem lịch và danh sách cuộc họp | 1 | Đang làm | |
+| DUY-06 | UC-MEET-04 | Đọc và đồng ý điều khoản ghi âm, giám sát | 2 | Chưa bắt đầu | |
+| DUY-07 | UC-MEET-05 | Tham gia cuộc họp | 2 | Chưa bắt đầu | |
+| DUY-08 | UC-MEET-06 | Bắt đầu cuộc họp | 2 | Chưa bắt đầu | |
+| DUY-09 | UC-MEET-07 | Tạm dừng, tiếp tục ghi âm | 2 | Chưa bắt đầu | |
+| DUY-10 | UC-MEET-09 | Kết thúc cuộc họp | 2 | Chưa bắt đầu | |
+| DUY-13 | UC-MEET-08 | Đánh dấu thời điểm quan trọng | 3 | Chưa bắt đầu | |
+| DUY-14 | UC-SUM-01 | Tự động tạo tóm tắt sau họp | 3 | Chưa bắt đầu | |
+| DUY-15 | UC-SUM-02 | Xem biên bản | 3 | Chưa bắt đầu | |
+| DUY-16 | UC-SUM-03 | Chỉnh sửa biên bản | 3 | Chưa bắt đầu | |
+| DUY-17 | UC-SUM-04 | Tạo lại tóm tắt | 3 | Chưa bắt đầu | |
+| DUY-18 | UC-SUM-05 | Phát hành biên bản | 3 | Chưa bắt đầu | |
+| DUY-28 | UC-FOCUS-01 | Bật, tắt và cấu hình giám sát cho cuộc họp | 4 | Chưa bắt đầu | |
+| DUY-31 | UC-MEET-10 | Nhập file ghi âm có sẵn để xử lý | 5 | Chưa bắt đầu | |
+| DUY-32 | UC-SUM-06 | Xuất biên bản ra Markdown, DOCX, PDF | 5 | Chưa bắt đầu | NEN-TASK-02 (task-service) |
+| DUY-33 | UC-ADM-05 | Xem thống kê sử dụng hệ thống | 5 | Chưa bắt đầu | |
+
+Chi tiết phần việc của từng dòng ở cột "Phần việc cần làm" của file chia việc.
+
+## Nhật ký
+
+Thêm dòng mới ở cuối bảng sau mỗi lần code.
+
+| Ngày | Người | Mã | Đã làm |
+|---|---|---|---|
+| 2026-12-13 | Duy | | Tạo file tiến độ. Repo mới có khung service, chưa có entity nghiệp vụ |

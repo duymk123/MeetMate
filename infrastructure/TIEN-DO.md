@@ -1,0 +1,55 @@
+# Tiến độ hạ tầng
+
+| Mục | Nội dung |
+|---|---|
+| Người phụ trách | Minh |
+| Nhánh | `dev/minh` |
+| Phạm vi | `docker-compose*.yml`, `infrastructure/` (Kafka, Keycloak, MinIO), CI của repo |
+| Tài liệu | [docs/local-development.md](../docs/local-development.md), [service-skeleton.md](../docs/architecture/service-skeleton.md), mục "Cài đặt GitHub" của [WORKFLOW.md](../WORKFLOW.md) |
+
+File này ghi phần đã làm của hạ tầng. Link PR, kết quả review và ngày merge vẫn ghi ở file chia việc trên Google Sheet. Cách cập nhật file này ở mục "Cập nhật file tiến độ" của [WORKFLOW.md](../WORKFLOW.md).
+
+Trạng thái dùng chung: `Chưa bắt đầu`, `Đang làm`, `Cần sửa`, `Chờ review`, `Đã merge`, `Tạm hoãn`.
+
+## Việc nền
+
+Việc nền không có dòng riêng trên file chia việc. Người phụ trách theo dõi ở đây.
+
+| Mã | Giai đoạn | Việc | Ưu tiên | Trạng thái |
+|---|---|---|---|---|
+| NEN-INFRA-01 | 1 | Chạy thử toàn bộ khung ở mốc M1 | M | Chưa bắt đầu |
+| NEN-INFRA-02 | 1 | CI và bảo vệ nhánh `main` | S | Chưa bắt đầu |
+
+### NEN-INFRA-01 Chạy thử toàn bộ khung ở mốc M1
+
+Cả nhóm báo lỗi khởi động service của mình. Phần Gateway làm cùng Duy (NEN-GW-02 ở [api-gateway/TIEN-DO.md](../api-gateway/TIEN-DO.md)).
+
+- [ ] `docker compose up -d --build` lên đủ container
+- [ ] Flyway chạy xong 7 database
+- [ ] Keycloak import realm, đăng nhập được user demo
+- [ ] `kafka-init` tạo đủ topic, thoát với mã 0
+- [ ] Mỗi service đọc được token của user demo
+- [ ] Sửa lỗi khởi động nếu có, ghi lại vào docs/local-development.md
+
+Xong khi đạt mốc M1 ở [docs/plans/phase-1.md](../docs/plans/phase-1.md).
+
+### NEN-INFRA-02 CI và bảo vệ nhánh `main`
+
+- [ ] Cài GitHub theo mục "Cài đặt GitHub" của WORKFLOW.md: `main` bắt buộc PR, ít nhất 1 approve, chỉ cho merge commit, cấm force push. Phần này người có quyền admin repo bấm trên GitHub
+- [ ] GitHub Actions chạy `./mvnw -B verify` cho các service Java
+- [ ] GitHub Actions chạy `pytest` trong ai-service
+- [ ] GitHub Actions chạy `npm run lint` và `npm run build` của desktop-app (thêm khi NEN-DESK-01 xong)
+
+Xong khi PR mới vào `main` tự chạy CI và không merge được nếu chưa có approve.
+
+## Use case
+
+Hạ tầng không có use case riêng.
+
+## Nhật ký
+
+Thêm dòng mới ở cuối bảng sau mỗi lần làm.
+
+| Ngày | Người | Mã | Đã làm |
+|---|---|---|---|
+| 2026-12-13 | Minh | | Tạo file tiến độ. Khung compose, realm Keycloak, `init-topics.sh`, bucket MinIO và seed demo đã có từ commit `5bf8b65`, chưa chạy thử |

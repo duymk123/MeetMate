@@ -1,0 +1,63 @@
+# Tiến độ team-service
+
+| Mục | Nội dung |
+|---|---|
+| Người phụ trách | Minh |
+| Nhánh | `dev/minh` |
+| Tài liệu | [02-team.md](../docs/use-cases/02-team.md), [team-service-openapi.yaml](../docs/api/team-service-openapi.yaml), [docs/database/team](../docs/database/team), [docs/kafka/events.md](../docs/kafka/events.md), [service-skeleton.md](../docs/architecture/service-skeleton.md) |
+
+File này ghi phần code đã làm của service. Link PR, kết quả review và ngày merge vẫn ghi ở file chia việc trên Google Sheet. Cách cập nhật file này ở mục "Cập nhật file tiến độ" của [WORKFLOW.md](../WORKFLOW.md).
+
+Trạng thái dùng chung: `Chưa bắt đầu`, `Đang làm`, `Cần sửa`, `Chờ review`, `Đã merge`, `Tạm hoãn`.
+
+## Việc nền
+
+Việc nền không có dòng riêng trên file chia việc. Người phụ trách theo dõi ở đây.
+
+| Mã | Giai đoạn | Việc | Ưu tiên | Trạng thái |
+|---|---|---|---|---|
+| NEN-TEAM-01 | 1 | API nội bộ teams | M | Chưa bắt đầu |
+
+### NEN-TEAM-01 API nội bộ teams
+
+Duy, Nam, Trường gọi các API này. Cần bảng `teams`, `team_members`, `team_settings` của UC-TEAM-01 trước. Duy dùng cho meeting-service nên làm sớm trong phần team.
+
+| Endpoint | Bên gọi |
+|---|---|
+| `GET /internal/teams/{teamId}/members` | meeting-service, notification-service |
+| `GET /internal/teams/{teamId}/members/{userId}` | meeting-service, task-service, ai-service |
+| `GET /internal/teams/{teamId}/meeting-defaults` | meeting-service |
+
+- [ ] Ba endpoint trả đúng schema trong team-service-openapi.yaml
+- [ ] `/members` có tên hiển thị, email lấy từ auth `/internal/users/batch` (NEN-AUTH-01), có timeout và cache ngắn
+- [ ] Chỉ nhận token `client_credentials` của service có trong `x-allowed-callers`, service khác bị 403
+- [ ] Test controller cho trường hợp đúng, nhóm không tồn tại, người không phải thành viên, bên gọi sai
+
+Xong khi `.\mvnw.cmd -pl team-service verify` qua và meeting-service gọi được (hoặc từ mock).
+
+## Use case
+
+Mã việc lấy theo file chia việc. Cột "Cần nền" là việc nền phải xong trước khi ghép thật.
+
+| Mã việc | Use case | Tên | Giai đoạn | Trạng thái | Cần nền |
+|---|---|---|---|---|---|
+| MINH-06 | UC-TEAM-01 | Tạo nhóm | 1 | Chưa bắt đầu | |
+| MINH-07 | UC-TEAM-02 | Mời thành viên qua email hoặc mã mời | 1 | Chưa bắt đầu | NEN-NOTI-01 (notification-service) |
+| MINH-08 | UC-TEAM-03 | Tham gia nhóm bằng lời mời | 1 | Chưa bắt đầu | |
+| MINH-09 | UC-TEAM-04 | Quản lý thành viên | 1 | Chưa bắt đầu | NEN-AUTH-01; NEN-MEET-01, NEN-TASK-01 để dữ liệu họp và việc khớp |
+| MINH-10 | UC-TEAM-05 | Rời nhóm | 1 | Chưa bắt đầu | NEN-MEET-01, NEN-TASK-01 |
+| MINH-11 | UC-TEAM-06 | Đặt chính sách giám sát mặc định và ngoại lệ ứng dụng của nhóm | 1 | Chưa bắt đầu | NEN-FOCUS-01 (focus-service) |
+| MINH-12 | UC-TEAM-07 | Chọn chế độ LLM và thời gian lưu của nhóm | 1 | Chưa bắt đầu | |
+| MINH-31 | UC-ADM-05 | Xem thống kê sử dụng hệ thống | 5 | Chưa bắt đầu | |
+
+UC-TEAM-07 cần `/internal/llm-modes` của ai-service. Việc đó nằm trong NAM-16 (UC-ADM-02), không phải việc nền.
+
+Chi tiết phần việc của từng dòng ở cột "Phần việc cần làm" của file chia việc.
+
+## Nhật ký
+
+Thêm dòng mới ở cuối bảng sau mỗi lần code.
+
+| Ngày | Người | Mã | Đã làm |
+|---|---|---|---|
+| 2026-12-13 | Minh | | Tạo file tiến độ. Repo mới có khung service, chưa có entity nghiệp vụ |
