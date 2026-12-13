@@ -6,6 +6,10 @@ package vn.meetmate.meeting.common;
  */
 public enum ErrorCode {
     VALIDATION_ERROR(400),
+    /** UC-MEET-01 E2: có người được mời không là thành viên nhóm, kèm userIds. */
+    INVITEE_NOT_TEAM_MEMBER(400),
+    /** UC-MEET-01 E3: nhóm không cho bật camera (UC-TEAM-06). */
+    CAMERA_NOT_ALLOWED_BY_TEAM(400),
     UNAUTHORIZED(401),
     FORBIDDEN(403),
     NOT_FOUND(404),
@@ -17,7 +21,9 @@ public enum ErrorCode {
     RATE_LIMITED(429),
     INTERNAL_ERROR(500),
     /** Service phụ thuộc tạm thời không phản hồi. */
-    SERVICE_UNAVAILABLE(503);
+    SERVICE_UNAVAILABLE(503),
+    /** team-service timeout, 5xx hoặc không kết nối được (UC-MEET-01 E4). */
+    TEAM_SERVICE_UNAVAILABLE(503);
 
     private final int httpStatus;
 

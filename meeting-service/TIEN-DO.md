@@ -53,7 +53,7 @@ Mã việc lấy theo file chia việc. Cột "Cần nền" là việc nền ph�
 
 | Mã việc | Use case | Tên | Giai đoạn | Trạng thái | Cần nền |
 |---|---|---|---|---|---|
-| DUY-01 | UC-MEET-01 | Lên lịch cuộc họp | 1 | Đang làm | NEN-TEAM-01 (team-service) |
+| DUY-01 | UC-MEET-01 | Lên lịch cuộc họp | 1 | Chờ review | NEN-TEAM-01 (team-service) |
 | DUY-02 | UC-MEET-02 | Sửa, hủy cuộc họp | 1 | Đang làm | |
 | DUY-03 | UC-MEET-03 | Xem lịch và danh sách cuộc họp | 1 | Đang làm | |
 | DUY-06 | UC-MEET-04 | Đọc và đồng ý điều khoản ghi âm, giám sát | 2 | Chưa bắt đầu | |
@@ -81,3 +81,4 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | Ngày | Người | Mã | Đã làm |
 |---|---|---|---|
 | 2026-12-13 | Duy | | Tạo file tiến độ. Repo mới có khung service, chưa có entity nghiệp vụ |
+| 2026-12-13 | Duy | DUY-01 | `POST /api/v1/meetings`: Idempotency-Key và `request_hash`, gọi team `/members`, `/meeting-defaults` (`TeamClient`), kiểm người được mời, camera theo chính sách nhóm, chụp cài đặt nhóm, chế độ thu âm, outbox `meeting.scheduled`. Entity `Meeting`, `AgendaItem`, `MeetingParticipant`. Kiểm: `.\mvnw.cmd -pl meeting-service clean verify` qua 30 test; chạy thử với MySQL `meeting-db` thật và team-service giả lập: 201, gửi lặp 200, khác nội dung 409, họp ngay 201, outbox đúng payload. Chưa chạy qua Gateway và Keycloak; chưa ghép team-service thật (NEN-TEAM-01). `meetingVersion` đầu tiên là 0 theo cột `version`, file mẫu ghi 1 |
