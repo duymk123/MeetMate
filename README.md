@@ -36,7 +36,7 @@
 | Cảnh báo làm việc riêng | Được nhắc riêng khi mở ứng dụng giải trí, rời máy hoặc không nhìn màn hình lâu; chủ trì xem báo cáo mức tập trung; người bị cảnh báo giải trình được |
 | Nhập file ghi âm | Tải file ghi âm có sẵn lên để lấy phiên âm, biên bản, công việc |
 
-Giám sát tập trung chạy ngay trên máy người tham gia. Ảnh camera và tên cửa sổ không gửi lên server; server chỉ nhận loại tín hiệu, thời điểm và thời lượng. Người tham gia phải đồng ý điều khoản ghi âm và giám sát trước mỗi cuộc họp.
+Giám sát tập trung chạy ngay trên máy người tham gia. Mặc định MeetMate chỉ theo dõi ứng dụng đang mở và thời gian không tương tác; camera chỉ dùng khi chủ trì bật cho cuộc họp đó. Ảnh camera và tên cửa sổ không gửi lên server; server chỉ nhận loại tín hiệu, thời điểm và thời lượng. Người tham gia phải đồng ý điều khoản ghi âm và giám sát trước mỗi cuộc họp.
 
 ## Cách MeetMate hoạt động
 
@@ -44,8 +44,8 @@ MeetMate không thay thế Google Meet, Zoom hay Teams. Nhóm vẫn họp ở đ
 
 1. Chủ trì lên lịch cuộc họp trong MeetMate và mời thành viên.
 2. Thành viên mở cuộc họp trên MeetMate, đồng ý điều khoản, vào phòng.
-3. Chủ trì bấm bắt đầu. Mỗi máy gửi âm thanh mic lên server, server phiên âm và đẩy chữ về cho cả nhóm.
-4. Nếu cuộc họp bật giám sát, MeetMate nhắc riêng người đang làm việc riêng. Kéo dài quá ngưỡng thì chủ trì nhận cảnh báo.
+3. Chủ trì bấm bắt đầu. Mặc định mỗi máy gửi âm thanh mic lên server, server phiên âm và đẩy chữ về cho cả nhóm. Có người không cài MeetMate thì chủ trì chọn chế độ thu âm thanh hệ thống trên máy mình.
+4. Nếu cuộc họp bật giám sát, MeetMate nhắc riêng người đang làm việc riêng. Kéo dài quá ngưỡng thì chủ trì thấy số người đang mất tập trung, không thấy tên. Chi tiết từng người chỉ có trong báo cáo sau họp.
 5. Chủ trì bấm kết thúc. AI tạo biên bản nháp và danh sách việc gợi ý.
 6. Chủ trì duyệt việc, sửa và phát hành biên bản. Cả nhóm nhận biên bản và việc được giao.
 
@@ -140,7 +140,7 @@ MeetMate/
 └── README.md
 ```
 
-Hiện repo mới có ba file Markdown ở gốc. Các thư mục còn lại được tạo ở giai đoạn 1.
+Hiện repo mới có ba file Markdown ở gốc và `docs/project-clarifications.md`. Các thư mục còn lại được tạo ở giai đoạn 1.
 
 ## Chạy dự án
 
@@ -165,7 +165,7 @@ Copy-Item .env.sample .env
 | Biến | Dùng cho |
 |---|---|
 | `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL` | ai-service gọi LLM |
-| `STT_MODEL`, `STT_DEVICE` | Chọn model phiên âm và `cuda` hoặc `cpu` |
+| `STT_MODEL`, `STT_DEVICE`, `STT_COMPUTE_TYPE` | Model phiên âm và nơi chạy. Mặc định khi dev là `small`, `cpu`, `int8`; máy GPU chung dùng model lớn với `cuda` |
 | `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD` | MinIO |
 | `VITE_API_BASE_URL` | Desktop gọi Gateway, mặc định `http://localhost:8080` |
 
@@ -239,7 +239,7 @@ Realm Keycloak `meetmate` import sẵn một user cho mỗi vai trò (`USER`, `A
 |---|---|
 | [SYSTEM-OVERVIEW.md](SYSTEM-OVERVIEW.md) | Bài toán, actor, kiến trúc, luồng xử lý, máy trạng thái, danh sách use case, câu hỏi cần chốt |
 | [COMMON-ARCHITECTURE.md](COMMON-ARCHITECTURE.md) | Quy ước kiến trúc và code dùng chung: phân lớp backend, bảo mật, REST, Kafka, Docker, checklist |
-| `docs/project-clarifications.md` | Decision log C01, C02... (sẽ tạo) |
+| [docs/project-clarifications.md](docs/project-clarifications.md) | Decision log: C01 đến C14 đã chốt |
 | `docs/use-cases/` | Đặc tả từng use case (sẽ tạo) |
 | `services.md` | Endpoint từng service (sẽ tạo) |
 | `docs/api/` | OpenAPI từng service (sẽ tạo) |
@@ -260,7 +260,7 @@ Realm Keycloak `meetmate` import sẵn một user cho mỗi vai trò (`USER`, `A
 
 | Giai đoạn | Nội dung | Trạng thái |
 |---|---|---|
-| 0. Thiết kế | Kiến trúc chung, tổng quan hệ thống, danh sách use case | Đang làm |
+| 0. Thiết kế | Kiến trúc chung, tổng quan hệ thống, danh sách use case, decision log C01 đến C14 | Đang làm (còn chọn máy GPU và đặc tả use case) |
 | 1. Nền | Khung repo, Docker Compose, Keycloak, Gateway, auth, team, đăng nhập trên desktop | Chưa bắt đầu |
 | 2. Họp và phiên âm | meeting-service, phiên âm trực tiếp, hub realtime | Chưa bắt đầu |
 | 3. Biên bản và công việc | Tóm tắt, trích xuất công việc, duyệt và giao việc | Chưa bắt đầu |

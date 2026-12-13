@@ -1,0 +1,190 @@
+# Decision log MeetMate
+
+Mỗi quyết định có một mã `Cxx`. Code và tài liệu trỏ về mã này khi làm theo nó (`// C08: refresh token desktop ...`). Thứ tự ưu tiên khi các nguồn mâu thuẫn theo mục 1 [COMMON-ARCHITECTURE.md](../COMMON-ARCHITECTURE.md): xác nhận mới nhất của chủ dự án ghi ở đây đứng đầu.
+
+Muốn đổi một quyết định đã chốt thì thêm mục mới, ghi rõ mục đó thay mục nào. Không sửa nội dung mục cũ.
+
+| Mã | Chủ đề | Chốt | Ngày |
+|---|---|---|---|
+| [C01](#c01-meetmate-chạy-cạnh-ứng-dụng-họp-có-sẵn) | Mô hình tham gia họp | Chạy cạnh ứng dụng họp có sẵn | 2026-12-13 |
+| [C02](#c02-nguồn-audio-chủ-trì-chọn-chế-độ) | Nguồn audio | Cả hai cách, chủ trì chọn | 2026-12-13 |
+| [C03](#c03-tự-host-stt) | Nơi chạy STT | Tự host faster-whisper | 2026-12-13 |
+| [C04](#c04-llm-cấu-hình-theo-nhóm) | LLM và dữ liệu gửi ra ngoài | Cấu hình theo nhóm | 2026-12-13 |
+| [C05](#c05-tín-hiệu-giám-sát-mặc-định) | Tín hiệu giám sát mặc định | S1, S4 mặc định; camera tùy chọn | 2026-12-13 |
+| [C06](#c06-chủ-trì-thấy-số-người-trong-lúc-họp-chi-tiết-sau-họp) | Phạm vi chủ trì thấy | Số người realtime, chi tiết sau họp | 2026-12-13 |
+| [C07](#c07-thời-gian-lưu-dữ-liệu) | Thời gian lưu dữ liệu | Audio ngắn nhất, phiên âm theo nhóm, giám sát xóa sau hạn giải trình | 2026-12-13 |
+| [C08](#c08-refresh-token-desktop-lưu-bằng-safestorage) | Phiên đăng nhập desktop | Refresh token trong body, safeStorage | 2026-12-13 |
+| [C09](#c09-windows-trước) | Hệ điều hành | Windows trước | 2026-12-13 |
+| [C10](#c10-renderer-dùng-vite--react-router) | Framework renderer | Vite + React Router | 2026-12-13 |
+| [C11](#c11-mọi-thành-viên-tạo-được-cuộc-họp) | Ai tạo cuộc họp | Mọi thành viên nhóm | 2026-12-13 |
+| [C12](#c12-không-đồng-bộ-lịch-ngoài-ở-giai-đoạn-đầu) | Đồng bộ lịch ngoài | Không ở giai đoạn đầu | 2026-12-13 |
+| [C13](#c13-số-ngày-lưu-cụ-thể) | Số ngày lưu cụ thể | Audio 7 ngày, giải trình 7 + 7 ngày, phiên âm 90 ngày, biên bản không tự xóa | 2026-12-13 |
+| [C14](#c14-máy-chạy-stt) | Máy chạy STT | Dev chạy CPU, test tích hợp và demo chạy một máy GPU chung | 2026-12-13 |
+
+---
+
+## C01. MeetMate chạy cạnh ứng dụng họp có sẵn
+
+- Câu hỏi: MeetMate tự làm cuộc gọi video hay chạy cạnh ứng dụng họp có sẵn?
+- Phương án: (a) chạy cạnh Meet, Zoom, Teams hoặc họp trực tiếp; (b) tự làm cuộc gọi bằng WebRTC.
+- Chốt: (a), ngày 2026-12-13, chủ dự án xác nhận.
+- Ảnh hưởng: không có thành phần WebRTC, không có server media. MeetMate không gọi API của Zoom, Meet, Teams. Âm thanh vào hệ thống qua các chế độ ở C02.
+
+## C02. Nguồn audio: chủ trì chọn chế độ
+
+- Câu hỏi: Lấy audio thế nào và xử lý tiếng lọt giữa các mic?
+- Phương án: (a) mỗi máy gửi mic riêng; (b) một máy thu âm hệ thống; (c) cả hai, chủ trì chọn.
+- Chốt: (c), ngày 2026-12-13, chủ dự án xác nhận.
+- Ảnh hưởng:
+  - `meetings.capture_mode` có các giá trị `PER_DEVICE`, `HOST_LOOPBACK`, `ROOM`, `IMPORT`. Mặc định `PER_DEVICE`.
+  - `HOST_LOOPBACK`: máy chủ trì gửi mic của mình cộng âm thanh hệ thống (loopback). Dùng khi có người không cài MeetMate. Người nói được tách bằng pyannote, chủ trì gán tên.
+  - Ở `PER_DEVICE`, ai-service bỏ đoạn có nội dung trùng trong cùng khoảng thời gian (tiếng loa lọt sang mic người khác). Ngưỡng trùng ghi ở đặc tả ai-service.
+  - Thu loopback dùng `desktopCapturer` của Electron, khớp với C09 (Windows trước).
+
+## C03. Tự host STT
+
+- Câu hỏi: STT chạy ở đâu?
+- Phương án: (a) tự host faster-whisper trên máy chủ có GPU; (b) dịch vụ STT đám mây.
+- Chốt: (a), ngày 2026-12-13, chủ dự án xác nhận.
+- Ảnh hưởng:
+  - ai-service chạy faster-whisper. Model chọn giữa PhoWhisper và Whisper large-v3 theo kết quả đo WER (NFR-03).
+  - Container ai-service cần GPU NVIDIA (NVIDIA Container Toolkit). Không có GPU thì chạy CPU với model nhỏ hơn, độ trễ NFR-01 không đảm bảo.
+  - Audio không gửi tới bên thứ ba để phiên âm.
+  - Máy chạy STT khi dev và khi demo: xem C14.
+
+## C04. LLM cấu hình theo nhóm
+
+- Câu hỏi: Dùng LLM nào, dữ liệu họp có được gửi ra ngoài không?
+- Phương án: (a) API bên ngoài; (b) model chạy nội bộ; (c) cấu hình theo nhóm.
+- Chốt: (c), ngày 2026-12-13, chủ dự án xác nhận.
+- Ảnh hưởng:
+  - ai-service có lớp `LlmProvider` với hai bản cài: `EXTERNAL_API` và `INTERNAL`.
+  - Admin cấu hình nhà cung cấp, model, key cho từng bản cài (UC-ADM-02). Trưởng nhóm chọn chế độ của nhóm trong `team_settings`.
+  - meeting-service chụp chế độ LLM của nhóm vào cuộc họp lúc tạo và gửi trong payload `meeting.ended`. Đổi cài đặt nhóm sau đó không đổi cuộc họp đã tạo.
+  - Nhóm dùng `EXTERNAL_API` thì điều khoản đồng ý (UC-MEET-04) ghi rõ nội dung phiên âm được gửi tới nhà cung cấp LLM.
+  - Chế độ mặc định của nhóm mới: `EXTERNAL_API`, theo đề xuất trong SYSTEM-OVERVIEW cho bản demo. Chủ dự án xác nhận lại nếu muốn khác.
+
+## C05. Tín hiệu giám sát mặc định
+
+- Câu hỏi: Tín hiệu giám sát nào bật mặc định, camera có bắt buộc không?
+- Phương án: chọn trong S1 đến S5 (mục 5.3 SYSTEM-OVERVIEW).
+- Chốt: S1 (dùng ứng dụng ngoài cuộc họp) và S4 (không tương tác) bật mặc định. Camera (S2, S3) tùy chọn theo từng cuộc họp. Ngày 2026-12-13, chủ dự án xác nhận.
+- Ảnh hưởng:
+  - Chính sách giám sát có cờ `cameraEnabled`, mặc định `false`. Chủ trì bật khi lên lịch hoặc sửa cuộc họp.
+  - Cuộc họp tắt camera thì desktop không mở camera và không nạp MediaPipe.
+  - Điều khoản đồng ý ghi rõ cuộc họp có dùng camera hay không.
+  - S5 (dùng điện thoại) để giai đoạn sau.
+
+## C06. Chủ trì thấy số người trong lúc họp, chi tiết sau họp
+
+- Câu hỏi: Chủ trì thấy cảnh báo của từng người trong lúc họp, hay chỉ thấy tổng hợp sau họp?
+- Phương án: (a) từng người realtime; (b) số người mất tập trung realtime, chi tiết sau họp; (c) chỉ sau họp.
+- Chốt: (b), ngày 2026-12-13, chủ dự án xác nhận.
+- Ảnh hưởng:
+  - Trong lúc họp, `/topic/meetings/{id}/focus` chỉ mang số người đang có cảnh báo mở và tổng số người đang giám sát. Không có tên hay `userId`.
+  - focus-service phát `focus.live-status` thay cho `focus.warning-raised`. Client gửi cảnh báo khi bắt đầu vượt ngưỡng và cập nhật khi tín hiệu kết thúc.
+  - Chi tiết theo từng người chỉ có trong báo cáo sau họp (UC-FOCUS-05).
+  - Người bị cảnh báo vẫn được nhắc riêng trên máy như trước.
+
+## C07. Thời gian lưu dữ liệu
+
+- Câu hỏi: Giữ audio, phiên âm, dữ liệu giám sát bao lâu?
+- Phương án: số ngày cho từng loại.
+- Chốt: audio giữ ngắn nhất; phiên âm và biên bản giữ theo cài đặt của nhóm; dữ liệu giám sát xóa sau khi hết hạn giải trình. Ngày 2026-12-13, chủ dự án xác nhận.
+- Ảnh hưởng:
+  - MinIO có lifecycle rule xóa audio theo hạn admin cấu hình (UC-ADM-04).
+  - `team_settings` có thời gian lưu phiên âm và biên bản. Scheduler của ai-service và meeting-service xóa theo hạn đó.
+  - focus-service có hạn giải trình; scheduler xóa cảnh báo, giải trình và báo cáo chi tiết khi hết hạn.
+  - Số ngày cụ thể: xem C13.
+
+## C08. Refresh token desktop lưu bằng safeStorage
+
+- Câu hỏi: Desktop giữ phiên đăng nhập thế nào?
+- Phương án: (a) refresh token trong body, mã hóa bằng safeStorage; (b) Authorization Code + PKCE qua trình duyệt hệ thống.
+- Chốt: (a), ngày 2026-12-13, chủ dự án xác nhận.
+- Ảnh hưởng:
+  - Khác mục 12.2 COMMON-ARCHITECTURE: không dùng cookie refresh.
+  - auth-service có nhóm endpoint cho desktop (đăng nhập, refresh, đăng xuất) trả và nhận refresh token trong body. Tên endpoint chốt ở OpenAPI auth-service.
+  - Main process mã hóa refresh token bằng `safeStorage` (DPAPI trên Windows), tự làm mới token. Renderer chỉ nhận access token trong bộ nhớ qua IPC.
+  - Không log refresh token ở client lẫn server.
+
+## C09. Windows trước
+
+- Câu hỏi: Hỗ trợ hệ điều hành nào?
+- Phương án: Windows; Windows và macOS.
+- Chốt: Windows trước. macOS làm sau vì cần quyền ghi màn hình và trợ năng riêng. Ngày 2026-12-13, chủ dự án xác nhận.
+- Ảnh hưởng:
+  - electron-builder đóng gói bộ cài Windows. Kiểm thử trên Windows.
+  - Code đọc cửa sổ foreground, thu loopback, lưu token để trong module riêng theo hệ điều hành, để thêm macOS không sửa phần còn lại.
+
+## C10. Renderer dùng Vite + React Router
+
+- Câu hỏi: Renderer dùng Next.js như COMMON-ARCHITECTURE hay Vite + React?
+- Phương án: (a) Next.js export tĩnh; (b) Vite + React Router.
+- Chốt: (b), ngày 2026-12-13, chủ dự án xác nhận.
+- Ảnh hưởng: khác mục 17.1 COMMON-ARCHITECTURE ở phần route (React Router thay App Router). Các quy ước còn lại của mục 17 giữ nguyên: một api client duy nhất, endpoints, adapters, hooks TanStack Query, bảng lỗi theo `code`, quy tắc UI ở 17.5.
+
+## C11. Mọi thành viên tạo được cuộc họp
+
+- Câu hỏi: Ai được tạo cuộc họp?
+- Phương án: (a) chỉ trưởng nhóm; (b) mọi thành viên.
+- Chốt: (b), người tạo là chủ trì. Ngày 2026-12-13, chủ dự án xác nhận.
+- Ảnh hưởng: meeting-service kiểm người tạo là thành viên nhóm qua team-service, gán `host_id` bằng `userId` từ JWT. Trưởng nhóm không tự động là chủ trì các cuộc họp người khác tạo.
+
+## C12. Không đồng bộ lịch ngoài ở giai đoạn đầu
+
+- Câu hỏi: Có đồng bộ Google Calendar hoặc Outlook không?
+- Phương án: có; không.
+- Chốt: không ở giai đoạn đầu. Ngày 2026-12-13, chủ dự án xác nhận.
+- Ảnh hưởng: không có use case và service tích hợp lịch. Lịch họp chỉ nằm trong MeetMate, nhắc họp qua thông báo và email.
+
+---
+
+## C13. Số ngày lưu cụ thể
+
+- Câu hỏi: C07 chốt nguyên tắc, chưa có số. Cần chốt: audio giữ bao nhiêu ngày, hạn giải trình cảnh báo bao nhiêu ngày, mặc định giữ phiên âm và biên bản của nhóm mới bao lâu, nhóm được chọn trong khoảng nào.
+- Phương án:
+
+  | Dữ liệu | (a) Ngắn | (b) Vừa | (c) Dài |
+  |---|---|---|---|
+  | Audio | Xóa ngay khi job AI `COMPLETED` | 7 ngày sau khi cuộc họp kết thúc | 30 ngày |
+  | Hạn giải trình | 3 ngày từ khi báo cáo sẵn sàng | 7 ngày | 14 ngày |
+  | Phiên âm (mặc định nhóm mới) | 30 ngày | 90 ngày | 365 ngày |
+  | Biên bản đã phát hành (mặc định nhóm mới) | 180 ngày | 365 ngày | Không tự xóa |
+
+- Đề xuất:
+  - Audio: (b) 7 ngày. Đủ để chủ trì nghe lại đoạn nghi phiên âm sai và chạy lại STT nếu cần. Admin chỉnh trong khoảng 0 đến 30 ngày; chủ trì xóa sớm được. Hết hạn thì UC-TRANS-02 chỉ còn văn bản, không nghe lại được.
+  - Hạn giải trình: (b) 7 ngày từ `focus.report-ready`. Chủ trì có thêm 7 ngày để xử lý giải trình. focus-service xóa cảnh báo, giải trình và báo cáo theo từng người khi cả hai hạn đã qua, tức chậm nhất 14 ngày sau họp. Chỉ giữ lại số liệu không tên của cuộc họp (số người được giám sát, số cảnh báo).
+  - Phiên âm: mặc định (b) 90 ngày, nhóm chọn 30, 90, 180 hoặc 365 ngày. `task_sources` lưu sẵn trích đoạn (`quote`), nên xóa phiên âm không làm công việc mất bằng chứng.
+  - Biên bản: mặc định (c) không tự xóa, nhóm chọn 180 ngày, 365 ngày hoặc không tự xóa. Biên bản ngắn và chứa quyết định của nhóm.
+- Chốt: theo đề xuất, ngày 2026-12-13, chủ dự án xác nhận.
+- Ảnh hưởng:
+  - Cấu hình hệ thống: `audio.retention-days` mặc định 7, admin chỉnh trong khoảng 0 đến 30 (UC-ADM-04). MinIO lifecycle rule đọc giá trị này.
+  - focus-service: `dispute-window-days` 7 và `dispute-review-days` 7. Scheduler xóa dữ liệu theo từng người khi hết cả hai hạn, giữ bảng số liệu không tên.
+  - `team_settings`: `transcript_retention_days` mặc định 90, chỉ nhận 30, 90, 180, 365; `minutes_retention_days` mặc định `NULL` (không tự xóa), chỉ nhận 180, 365 hoặc `NULL`.
+  - Đổi thời gian lưu của nhóm chỉ áp dụng cho cuộc họp tạo sau thời điểm đổi, giống cách chụp chính sách ở C04 và C05.
+  - Giao diện báo trước khi audio hoặc phiên âm sắp bị xóa, ở màn hình xem lại cuộc họp.
+
+## C14. Máy chạy STT
+
+- Câu hỏi: C03 chọn tự host. Nhóm chạy STT trên máy nào khi dev và khi demo, máy đó có GPU gì?
+- Phương án:
+
+  | Phương án | Được | Mất |
+  |---|---|---|
+  | (a) Máy cá nhân của một thành viên có GPU NVIDIA | Không tốn tiền, có ngay | Phụ thuộc một người; máy phải bật khi cả nhóm test; cần mở mạng cho máy khác gọi tới |
+  | (b) Máy chủ của trường hoặc phòng lab | Chạy ổn định, không dùng máy cá nhân | Phải xin phép; có thể bị hạn chế cài Docker, mở cổng |
+  | (c) Thuê máy GPU theo giờ | Chọn được GPU mạnh, bật khi cần | Tốn tiền; audio nằm trên hạ tầng của bên cho thuê |
+  | (d) Kết hợp: dev chạy CPU, test tích hợp và demo chạy GPU | Mỗi người tự dev được mà không cần GPU | Model khi dev nhỏ hơn model khi demo, chất lượng phiên âm khác nhau |
+
+- Đề xuất: (d).
+  - Khi dev: mỗi người chạy ai-service trên CPU với model nhỏ (`STT_MODEL=small`, kiểu tính `int8`) và file audio mẫu trong repo. Đủ để làm luồng, chưa dùng để đo chất lượng.
+  - Test tích hợp, đo NFR-01 và NFR-03, demo: một máy GPU NVIDIA chung theo (a), hoặc (b) nếu trường cho dùng. Yêu cầu tối thiểu đề xuất là VRAM 8 GB để chạy Whisper large-v3 hoặc PhoWhisper cùng pyannote; con số này cần đo lại trên máy thật.
+  - Dự phòng ngày demo: chuẩn bị sẵn cấu hình (c) và một cuộc họp `IMPORT` đã xử lý xong, để vẫn trình bày được biên bản và công việc nếu máy GPU lỗi.
+- Chốt: (d) theo đề xuất, ngày 2026-12-13, chủ dự án xác nhận.
+- Ảnh hưởng:
+  - `.env.sample` để mặc định `STT_MODEL=small`, `STT_DEVICE=cpu`, `STT_COMPUTE_TYPE=int8` cho dev. Máy GPU dùng giá trị riêng trong `.env` của máy đó.
+  - Repo có thư mục audio mẫu ngắn (tự ghi, không dùng cuộc họp thật) để dev và test.
+  - Có file compose riêng cho máy GPU, bật GPU cho container ai-service. Các service khác vẫn chạy được trên máy không có GPU.
+  - Kết quả đo NFR-01 và NFR-03 chỉ lấy trên máy GPU, không lấy trên cấu hình CPU khi dev.
+  - Việc còn lại: chọn máy GPU chung. Nhóm cần cho biết thành viên nào có GPU NVIDIA, model GPU, VRAM bao nhiêu, và trường có máy GPU cho sinh viên dùng không. Khi có máy, ghi cấu hình máy vào `docs/local-development.md`.

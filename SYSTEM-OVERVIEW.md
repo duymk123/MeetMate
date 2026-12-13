@@ -5,12 +5,13 @@
 | Mục | Giá trị |
 |---|---|
 | Tên sản phẩm | MeetMate |
-| Phiên bản tài liệu | 0.1 (bản nháp) |
+| Phiên bản tài liệu | 0.3 (đã cập nhật theo C01 đến C14) |
 | Ngày lập | 2026-12-13 |
 | Khung kiến trúc | [COMMON-ARCHITECTURE.md](COMMON-ARCHITECTURE.md) |
+| Decision log | [docs/project-clarifications.md](docs/project-clarifications.md) |
 | Tài liệu tiếp theo | Đặc tả hệ thống (use case chi tiết, OpenAPI, Kafka contract, DDL) |
 
-Tài liệu này mô tả bố cục chung của MeetMate: bài toán, actor, kiến trúc, danh mục service, luồng chính, máy trạng thái và danh sách use case. Mọi quy ước kỹ thuật (phân lớp backend, bảo mật, REST, Kafka, Docker) theo COMMON-ARCHITECTURE. Chỗ nào MeetMate làm khác, tài liệu ghi rõ lý do và đưa vào mục 15 để nhóm chốt.
+Tài liệu này mô tả bố cục chung của MeetMate: bài toán, actor, kiến trúc, danh mục service, luồng chính, máy trạng thái và danh sách use case. Mọi quy ước kỹ thuật (phân lớp backend, bảo mật, REST, Kafka, Docker) theo COMMON-ARCHITECTURE. Chỗ nào MeetMate làm khác, tài liệu ghi mã quyết định `Cxx` trong decision log. Mục 15 liệt kê các quyết định đã chốt.
 
 ---
 
@@ -30,7 +31,7 @@ Tài liệu này mô tả bố cục chung của MeetMate: bài toán, actor, ki
 12. [Yêu cầu phi chức năng](#12-yêu-cầu-phi-chức-năng)
 13. [Cấu trúc repository](#13-cấu-trúc-repository)
 14. [Lộ trình triển khai](#14-lộ-trình-triển-khai)
-15. [Câu hỏi cần chốt](#15-câu-hỏi-cần-chốt)
+15. [Quyết định đã chốt](#15-quyết-định-đã-chốt)
 16. [Bộ tài liệu đặc tả sẽ viết](#16-bộ-tài-liệu-đặc-tả-sẽ-viết)
 
 ---
@@ -61,15 +62,17 @@ MeetMate chạy trên máy tính của từng thành viên. Ứng dụng nghe cu
 
 Trong phạm vi:
 
-- Ứng dụng desktop (ưu tiên Windows) cho thành viên và chủ trì.
+- Ứng dụng desktop chạy trên Windows cho thành viên và chủ trì (C09).
 - Backend gồm các service theo COMMON-ARCHITECTURE và một service AI viết bằng Python.
-- Ba cách đưa âm thanh vào hệ thống: mỗi thành viên gửi mic của mình, một máy thu âm cả phòng họp, hoặc nhập file ghi âm có sẵn.
+- Bốn cách đưa âm thanh vào hệ thống, chủ trì chọn cho từng cuộc họp (C02): mỗi thành viên gửi mic của mình, máy chủ trì thu cả âm thanh hệ thống, một máy thu âm cả phòng họp, hoặc nhập file ghi âm có sẵn.
 - Giám sát tập trung xử lý ngay trên máy người tham gia, chỉ gửi sự kiện lên server.
 
 Ngoài phạm vi (giai đoạn đầu):
 
-- MeetMate không tự làm nền tảng gọi video. Nhóm vẫn họp trên Google Meet, Zoom, Teams hoặc họp trực tiếp; MeetMate chạy song song.
+- MeetMate không tự làm nền tảng gọi video. Nhóm vẫn họp trên Google Meet, Zoom, Teams hoặc họp trực tiếp; MeetMate chạy song song (C01).
 - Không gọi API riêng của Zoom, Meet, Teams.
+- Không đồng bộ Google Calendar hay Outlook (C12).
+- Bản macOS làm sau (C09).
 - Không dùng dữ liệu giám sát để chấm điểm hay xử phạt tự động. Hệ thống chỉ nhắc và báo cáo, con người quyết định.
 - Không có bản web và bản di động.
 
@@ -114,8 +117,8 @@ Theo nguyên tắc P4 và P6 của COMMON-ARCHITECTURE, JWT chỉ mang hai role 
 | Hệ thống | Dùng để | Ghi chú |
 |---|---|---|
 | Keycloak | Tài khoản, mật khẩu, phiên, role, token service-to-service | Theo mục 12 COMMON-ARCHITECTURE |
-| Dịch vụ LLM | Tóm tắt, trích xuất công việc | Cấu hình được: API bên ngoài hoặc model chạy nội bộ (xem C04) |
-| Engine STT | Phiên âm tiếng Việt | Chạy trong ai-service (faster-whisper với model PhoWhisper hoặc Whisper large-v3), xem C03 |
+| Dịch vụ LLM | Tóm tắt, trích xuất công việc | Mỗi nhóm chọn API bên ngoài hoặc model chạy nội bộ (C04) |
+| Engine STT | Phiên âm tiếng Việt | Tự host trong ai-service: faster-whisper với model PhoWhisper hoặc Whisper large-v3 (C03) |
 | SMTP (Mailpit khi dev) | Email lời mời, OTP, biên bản, nhắc hạn | |
 | Object storage (MinIO) | Lưu file audio | Thêm mới so với stack chuẩn vì audio không nên nằm trong MySQL |
 | Ứng dụng họp (Meet, Zoom, Teams) | Nơi cuộc họp diễn ra | MeetMate không gọi API của chúng, chỉ chạy cạnh |
@@ -137,7 +140,7 @@ Theo nguyên tắc P4 và P6 của COMMON-ARCHITECTURE, JWT chỉ mang hai role 
 5. Người tham gia mở MeetMate, chọn cuộc họp, đọc và đồng ý điều khoản ghi âm và giám sát. Không đồng ý thì không tham gia được phiên ghi âm.
 6. Chủ trì bấm bắt đầu. Cuộc họp chuyển sang `LIVE`.
 7. Client của từng người gửi luồng audio lên ai-service. ai-service phiên âm và đẩy từng đoạn về cho mọi người tham gia.
-8. Nếu cuộc họp bật giám sát, client theo dõi tín hiệu tập trung ngay trên máy. Tín hiệu vượt ngưỡng thì client nhắc riêng người đó. Kéo dài quá ngưỡng thứ hai thì client gửi cảnh báo lên focus-service, chủ trì thấy cảnh báo.
+8. Nếu cuộc họp bật giám sát, client theo dõi tín hiệu tập trung ngay trên máy. Tín hiệu vượt ngưỡng thì client nhắc riêng người đó. Kéo dài quá ngưỡng thứ hai thì client gửi cảnh báo lên focus-service. Trong lúc họp, chủ trì chỉ thấy số người đang mất tập trung, không thấy tên (C06).
 9. Người tham gia có thể đánh dấu thời điểm quan trọng. Chủ trì có thể tạm dừng và tiếp tục ghi âm.
 10. Chủ trì bấm kết thúc. Cuộc họp chuyển sang `ENDED`.
 
@@ -173,8 +176,8 @@ sequenceDiagram
         NS-->>App: Đoạn phiên âm (STOMP)
         App->>App: Theo dõi tập trung trên máy
         App->>FS: Cảnh báo khi vượt ngưỡng
-        FS-->>NS: focus.warning-raised
-        NS-->>Host: Cảnh báo realtime
+        FS-->>NS: focus.live-status
+        NS-->>Host: Số người đang mất tập trung
     end
     Host->>MS: Kết thúc họp
     MS-->>AI: meeting.ended
@@ -282,13 +285,13 @@ Phần backend Java, Keycloak, Kafka, MySQL, Docker giữ đúng mục 4 COMMON-
 | Tầng | Công nghệ | Lý do |
 |---|---|---|
 | Desktop shell | Electron, electron-vite, electron-builder | Cần truy cập mic, audio hệ thống, camera, cửa sổ đang mở, khay hệ thống; dùng lại được React và TypeScript của nhóm |
-| Renderer | React 19, TypeScript strict, Vite, React Router | Thay Next.js vì ứng dụng desktop không cần server rendering (xem C10). Giữ Tailwind CSS 4, shadcn/ui, TanStack Query 5, React Hook Form + Zod, sonner |
+| Renderer | React 19, TypeScript strict, Vite, React Router | Thay Next.js vì ứng dụng desktop không cần server rendering (C10). Giữ Tailwind CSS 4, shadcn/ui, TanStack Query 5, React Hook Form + Zod, sonner |
 | Theo dõi cửa sổ | Thư viện đọc cửa sổ đang active (`get-windows`), `powerMonitor` của Electron | Lấy tiến trình foreground và thời gian rảnh tay |
 | Thị giác trên máy | MediaPipe Tasks Vision (Face Landmarker) chạy trong Web Worker | Phát hiện có mặt, hướng đầu, không gửi ảnh ra ngoài |
 | Service AI | Python, FastAPI, Uvicorn, PyJWT, PyMySQL | Theo mục 18 COMMON-ARCHITECTURE |
 | STT | faster-whisper (CTranslate2), model PhoWhisper hoặc Whisper large-v3, Silero VAD | Hỗ trợ tiếng Việt, chạy được trên GPU hoặc CPU |
-| Tách người nói | pyannote.audio | Chỉ dùng cho chế độ thu âm cả phòng và file nhập |
-| LLM | Lớp `LlmProvider` có hai bản cài: gọi API bên ngoài, gọi model nội bộ | Đổi nhà cung cấp không sửa pipeline (xem C04) |
+| Tách người nói | pyannote.audio | Chỉ dùng cho chế độ `HOST_LOOPBACK`, `ROOM` và `IMPORT` |
+| LLM | Lớp `LlmProvider` có hai bản cài: gọi API bên ngoài, gọi model nội bộ | Mỗi nhóm chọn một bản cài; đổi nhà cung cấp không sửa pipeline (C04) |
 | Kafka cho Python | aiokafka | Consumer và producer bất đồng bộ trong FastAPI |
 | Lưu file | MinIO (S3 API) | Audio dung lượng lớn, cần xóa theo hạn lưu trữ |
 | Xuất biên bản | Sinh Markdown, DOCX, PDF ở meeting-service | Chi tiết thư viện chốt ở đặc tả |
@@ -352,10 +355,13 @@ Quy tắc bảo mật Electron: `contextIsolation: true`, `nodeIntegration: fals
 | Chế độ | Cách làm | Người nói | Dùng khi |
 |---|---|---|---|
 | `PER_DEVICE` (mặc định) | Mỗi client gửi luồng mic của chính mình | Lấy từ tài khoản sở hữu luồng | Họp online, mỗi người một máy |
+| `HOST_LOOPBACK` | Máy chủ trì gửi mic của mình cộng âm thanh hệ thống (loopback qua `desktopCapturer`) | pyannote tách người nói, chủ trì gán tên | Họp online có người không cài MeetMate |
 | `ROOM` | Một máy thu mic chung của phòng | pyannote tách người nói, chủ trì gán tên | Họp trực tiếp |
 | `IMPORT` | Chủ trì tải file ghi âm lên sau họp | pyannote tách người nói | Cuộc họp đã ghi âm bằng công cụ khác |
 
-Audio được thu ở 16 kHz mono, bật `echoCancellation` và `noiseSuppression` của `getUserMedia`. Client gửi khung audio nhị phân qua WebSocket; ai-service dùng VAD cắt đoạn có tiếng nói trước khi phiên âm. Ở chế độ `PER_DEVICE`, loa của người này có thể lọt vào mic người kia và tạo đoạn trùng. Ứng dụng khuyên dùng tai nghe; xử lý đoạn trùng ở server ghi trong C02.
+Audio được thu ở 16 kHz mono, bật `echoCancellation` và `noiseSuppression` của `getUserMedia`. Client gửi khung audio nhị phân qua WebSocket; ai-service dùng VAD cắt đoạn có tiếng nói trước khi phiên âm. Ở chế độ `PER_DEVICE`, loa của người này có thể lọt vào mic người kia và tạo đoạn trùng. Ứng dụng khuyên dùng tai nghe. ai-service bỏ đoạn có nội dung trùng trong cùng khoảng thời gian (C02).
+
+Chủ trì chọn chế độ khi lên lịch cuộc họp. STT tự host trong ai-service, audio không gửi tới bên thứ ba để phiên âm (C03).
 
 ### 5.3. Theo dõi tập trung trên máy
 
@@ -367,16 +373,18 @@ Audio được thu ở 16 kHz mono, bật `echoCancellation` và `noiseSuppressi
 | S4 | Không tương tác | Không có thao tác chuột, phím và không nói trong thời gian dài | Không | Loại và thời lượng, trọng số thấp vì người nghe cũng ít thao tác |
 | S5 | Dùng điện thoại | Nhận diện điện thoại trong khung hình | Có | Để giai đoạn sau |
 
+Theo C05, S1 và S4 bật mặc định. S2 và S3 chỉ chạy khi chủ trì bật camera cho cuộc họp đó (`cameraEnabled`, mặc định tắt); cuộc họp tắt camera thì desktop không mở camera và không nạp MediaPipe. S5 để giai đoạn sau.
+
 Focus engine gộp tín hiệu theo cửa sổ thời gian thành điểm tập trung. Có hai ngưỡng do chính sách cuộc họp quy định:
 
 1. Vượt ngưỡng nhắc: client hiện thông báo riêng cho người đó. Server không biết.
-2. Vượt ngưỡng cảnh báo (tín hiệu kéo dài thêm): client gửi cảnh báo lên focus-service, chủ trì thấy trong lúc họp và trong báo cáo.
+2. Vượt ngưỡng cảnh báo (tín hiệu kéo dài thêm): client gửi cảnh báo lên focus-service và cập nhật khi tín hiệu kết thúc. Trong lúc họp, chủ trì chỉ thấy số người đang có cảnh báo mở. Tên và chi tiết từng người chỉ có trong báo cáo sau họp (C06).
 
 Ứng dụng họp (Meet, Zoom, Teams) và tài liệu của cuộc họp luôn được coi là hợp lệ. Admin quản lý danh mục mặc định; trưởng nhóm thêm ngoại lệ cho nhóm.
 
 ### 5.4. Phiên đăng nhập trên desktop
 
-COMMON-ARCHITECTURE lưu refresh token trong cookie HttpOnly của trình duyệt. Electron tải giao diện từ file cục bộ nên cookie `SameSite=Strict` với Gateway không dùng được như bản web. Đề xuất cho MeetMate: auth-service có cặp endpoint riêng cho client desktop, trả refresh token trong body; main process mã hóa token bằng `safeStorage` (DPAPI trên Windows) và tự làm mới; renderer chỉ nhận access token trong bộ nhớ qua IPC. Phương án khác là Authorization Code + PKCE mở trình duyệt hệ thống. Nhóm chốt ở C08.
+COMMON-ARCHITECTURE lưu refresh token trong cookie HttpOnly của trình duyệt. Electron tải giao diện từ file cục bộ nên cookie `SameSite=Strict` với Gateway không dùng được như bản web. Theo C08, auth-service có nhóm endpoint riêng cho desktop (đăng nhập, refresh, đăng xuất), trả và nhận refresh token trong body. Main process mã hóa token bằng `safeStorage` (DPAPI trên Windows) và tự làm mới. Renderer chỉ nhận access token trong bộ nhớ qua IPC.
 
 ### 5.5. Cấu trúc thư mục
 
@@ -424,7 +432,7 @@ Các quy tắc UI ở mục 17.5 COMMON-ARCHITECTURE giữ nguyên: không hardc
 | team-service | Java | Nhóm, thành viên, lời mời, chính sách nhóm | auth (tra hồ sơ) | `team.member-invited`, `team.member-joined`, `team.member-removed` | |
 | meeting-service | Java | Cuộc họp, người tham gia, đồng ý, chương trình, đánh dấu, biên bản | team | `meeting.scheduled`, `meeting.updated`, `meeting.cancelled`, `meeting.started`, `meeting.ended`, `participant.joined`, `participant.left`, `minutes.published` | `summary.generated`, `processing.failed` |
 | task-service | Java | Công việc, nguồn gốc, lịch sử | team, meeting | `task.assigned`, `task.status-changed`, `task.due-soon`, `task.overdue` | `actionitems.extracted`, `team.member-removed` |
-| focus-service | Java | Chính sách giám sát cuộc họp, phiên giám sát, cảnh báo, giải trình, báo cáo | meeting, team | `focus.warning-raised`, `focus.report-ready`, `focus.dispute-resolved` | `meeting.started`, `meeting.ended` |
+| focus-service | Java | Chính sách giám sát cuộc họp, phiên giám sát, cảnh báo, giải trình, báo cáo | meeting, team | `focus.live-status`, `focus.report-ready`, `focus.dispute-resolved` | `meeting.started`, `meeting.ended` |
 | notification-service | Java | Thông báo, tùy chọn thông báo, template email | meeting (kiểm quyền subscribe) | | gần như mọi topic ở trên |
 | ai-service | Python | Luồng audio, file audio, đoạn phiên âm, job xử lý, kết quả AI thô | meeting | `transcript.segment-finalized`, `summary.generated`, `actionitems.extracted`, `processing.failed` | `meeting.started`, `meeting.ended` |
 
@@ -432,15 +440,15 @@ Các quy tắc UI ở mục 17.5 COMMON-ARCHITECTURE giữ nguyên: không hardc
 
 auth-service làm đúng mục 12.2 COMMON-ARCHITECTURE, thêm endpoint đăng nhập cho client desktop theo C08. Hồ sơ lưu họ tên, avatar, tên hiển thị dùng khi AI gán người nói.
 
-team-service giữ vai trò `OWNER` và `MEMBER`. Nhóm có đúng một `OWNER` tại một thời điểm. API nội bộ `GET /internal/teams/{teamId}/members/{userId}` trả vai trò, dùng cho meeting-service và task-service kiểm quyền.
+team-service giữ vai trò `OWNER` và `MEMBER`. Nhóm có đúng một `OWNER` tại một thời điểm. `team_settings` lưu chế độ LLM của nhóm (C04) và thời gian lưu phiên âm, biên bản (C07). API nội bộ `GET /internal/teams/{teamId}/members/{userId}` trả vai trò, dùng cho meeting-service và task-service kiểm quyền.
 
-meeting-service sở hữu máy trạng thái cuộc họp và biên bản. Khi nhận `summary.generated`, service lưu nội dung thành phiên bản biên bản ở trạng thái `DRAFT`. Chủ trì sửa tạo phiên bản mới, phát hành chuyển biên bản sang `PUBLISHED`.
+meeting-service sở hữu máy trạng thái cuộc họp và biên bản. Mọi thành viên nhóm tạo được cuộc họp, người tạo là chủ trì (C11). Lúc tạo, service chụp chế độ LLM của nhóm vào cuộc họp và gửi kèm trong `meeting.ended` (C04). Khi nhận `summary.generated`, service lưu nội dung thành phiên bản biên bản ở trạng thái `DRAFT`. Chủ trì sửa tạo phiên bản mới, phát hành chuyển biên bản sang `PUBLISHED`.
 
 ai-service chạy hai việc tách nhau. Việc realtime: nhận audio qua `/ws/audio`, VAD, STT, phát từng đoạn đã chốt. Việc sau họp: khi nhận `meeting.ended`, tạo job theo `meetingId`, ghép phiên âm, gọi LLM theo prompt cố định, kiểm kết quả theo JSON schema, ghi kết quả và outbox trong cùng transaction. Kết quả trích xuất công việc phải có trích đoạn và id đoạn phiên âm làm bằng chứng; mục không có bằng chứng bị loại.
 
 task-service tạo công việc `SUGGESTED` từ `actionitems.extracted`. Người phụ trách AI đoán ra chỉ là gợi ý: service kiểm người đó thuộc nhóm qua team-service, không khớp thì để trống. Hạn viết tương đối ("thứ Sáu tuần sau") được ai-service quy về ngày tuyệt đối theo ngày họp và múi giờ của nhóm.
 
-focus-service chụp lại chính sách giám sát lúc cuộc họp bắt đầu, nên sửa chính sách nhóm sau đó không đổi luật của buổi đang họp. Service nhận cảnh báo từ client, kiểm người gửi đang là người tham gia của cuộc họp `LIVE` và đã đồng ý điều khoản, rồi phát `focus.warning-raised`. Khi cuộc họp kết thúc, service tổng hợp báo cáo.
+focus-service chụp lại chính sách giám sát lúc cuộc họp bắt đầu, nên sửa chính sách nhóm sau đó không đổi luật của buổi đang họp. Service nhận cảnh báo từ client, kiểm người gửi đang là người tham gia của cuộc họp `LIVE` và đã đồng ý điều khoản. Mỗi lần số người có cảnh báo mở thay đổi, service phát `focus.live-status` chỉ gồm hai con số: số người đang mất tập trung và số người đang giám sát (C06). Khi cuộc họp kết thúc, service tổng hợp báo cáo theo từng người. Dữ liệu giám sát bị xóa khi hết hạn giải trình (C07).
 
 notification-service là hub realtime duy nhất. Client mở một kết nối STOMP tới `/ws/realtime`; service đẩy phiên âm, cảnh báo, thông báo theo destination và kiểm quyền ở lệnh `SUBSCRIBE`.
 
@@ -499,7 +507,7 @@ Mọi lời gọi theo mục 7.3 và 12.4 COMMON-ARCHITECTURE: token `client_cre
 | `minutes.published` | meeting | notification | `meetingId` |
 | `task.assigned`, `task.status-changed` | task | notification | `taskId` |
 | `task.due-soon`, `task.overdue` | task (scheduler) | notification | `taskId` |
-| `focus.warning-raised` | focus | notification | `meetingId` |
+| `focus.live-status` | focus | notification | `meetingId` |
 | `focus.report-ready` | focus | notification | `meetingId` |
 | `focus.dispute-resolved` | focus | notification | `warningId` |
 
@@ -512,7 +520,7 @@ Envelope, outbox, DLQ, dedup theo mục 15 COMMON-ARCHITECTURE. `transcript.segm
 | `/ws/audio?meetingId=` | Client → ai-service | Khung audio nhị phân; ai-service trả bản phiên âm tạm (partial) về đúng người gửi | Người tham gia đã xác thực |
 | `/topic/meetings/{id}/transcript` | Server → client | Đoạn phiên âm đã chốt | Người tham gia của cuộc họp |
 | `/topic/meetings/{id}/state` | Server → client | Bắt đầu, tạm dừng, kết thúc, người vào ra | Người tham gia |
-| `/topic/meetings/{id}/focus` | Server → client | Cảnh báo tập trung | Chủ trì (phạm vi hiển thị theo C06) |
+| `/topic/meetings/{id}/focus` | Server → client | Số người đang mất tập trung và số người đang giám sát, không có tên (C06) | Chủ trì |
 | `/user/queue/notifications` | Server → client | Thông báo cá nhân | Chính người đó |
 
 JWT của `/ws/audio` gửi trong frame đầu tiên sau khi mở kết nối; JWT của STOMP gửi trong frame `CONNECT` (mục 16 COMMON-ARCHITECTURE).
@@ -605,9 +613,13 @@ sequenceDiagram
         end
         alt Vượt ngưỡng cảnh báo
             ENG->>FS: POST /focus/warnings (clientEventId)
-            FS->>FS: Lưu cảnh báo RAISED, outbox
-            FS-->>NS: focus.warning-raised
+            FS->>FS: Lưu cảnh báo RAISED, tính lại số người, outbox
+            FS-->>NS: focus.live-status (chỉ số lượng)
             NS-->>H: /topic/meetings/{id}/focus
+        end
+        alt Tín hiệu kết thúc
+            ENG->>FS: PATCH /focus/warnings/{id} (thời điểm kết thúc)
+            FS-->>NS: focus.live-status
         end
     end
     FS->>FS: meeting.ended → tổng hợp báo cáo
@@ -704,8 +716,8 @@ Mỗi service một database (P1). Cột tham chiếu sang service khác chỉ l
 | Service | Bảng chính | Trường đáng chú ý |
 |---|---|---|
 | auth | `user_profiles` | `keycloak_sub`, `display_name`, `avatar_url` |
-| team | `teams`, `team_members`, `team_invitations`, `team_focus_policies`, `team_app_exceptions` | `team_members.role` (`OWNER`, `MEMBER`), `team_invitations.code`, `expires_at` |
-| meeting | `meetings`, `meeting_participants`, `meeting_consents`, `agenda_items`, `meeting_bookmarks`, `minutes`, `minutes_versions` | `meetings.team_id`, `host_id`, `status`, `capture_mode`, `focus_enabled`; `minutes_versions.content` (JSON có cấu trúc), `source` (`AI`, `HOST`) |
+| team | `teams`, `team_members`, `team_invitations`, `team_settings`, `team_focus_policies`, `team_app_exceptions` | `team_members.role` (`OWNER`, `MEMBER`), `team_invitations.code`, `expires_at` |
+| meeting | `meetings`, `meeting_participants`, `meeting_consents`, `agenda_items`, `meeting_bookmarks`, `minutes`, `minutes_versions` | `meetings.team_id`, `host_id`, `status`, `capture_mode`, `focus_enabled`, `camera_enabled`, `llm_mode`; `minutes_versions.content` (JSON có cấu trúc), `source` (`AI`, `HOST`) |
 | ai | `audio_streams`, `audio_chunks`, `recordings`, `transcript_segments`, `processing_jobs`, `ai_results`, `prompt_templates` | `transcript_segments.speaker_user_id`, `start_ms`, `end_ms`, `text`, `confidence`; `recordings.object_key` (MinIO) |
 | task | `tasks`, `task_sources`, `task_history` | `tasks.team_id`, `meeting_id`, `assignee_id`, `due_at`, `status`; `task_sources.segment_ids`, `quote`, `confidence` |
 | focus | `meeting_focus_policies`, `focus_sessions`, `focus_warnings`, `warning_disputes`, `focus_reports` | `focus_warnings.signal_type`, `app_category`, `started_at`, `duration_sec`, `confidence`, `client_event_id` (UNIQUE theo session) |
@@ -816,12 +828,13 @@ Quan hệ kế thừa: Trưởng nhóm, Chủ trì, Người tham gia, Người 
 | UC-TEAM-04 | Quản lý thành viên (xóa, chuyển quyền trưởng nhóm) | Trưởng nhóm | team | S |
 | UC-TEAM-05 | Rời nhóm | Thành viên | team | S |
 | UC-TEAM-06 | Đặt chính sách giám sát mặc định và ngoại lệ ứng dụng của nhóm | Trưởng nhóm | team | S |
+| UC-TEAM-07 | Chọn chế độ LLM và thời gian lưu phiên âm, biên bản của nhóm (C04, C07) | Trưởng nhóm | team | S |
 
 #### Cuộc họp
 
 | Mã | Tên | Actor chính | Service | Ưu tiên |
 |---|---|---|---|---|
-| UC-MEET-01 | Lên lịch cuộc họp (thời gian, chương trình, người mời, chế độ thu âm) | Trưởng nhóm hoặc thành viên được phép (C11) | meeting | M |
+| UC-MEET-01 | Lên lịch cuộc họp (thời gian, chương trình, người mời, chế độ thu âm, bật camera hay không) | Thành viên nhóm, người tạo là chủ trì (C11) | meeting | M |
 | UC-MEET-02 | Sửa, hủy cuộc họp | Chủ trì | meeting | M |
 | UC-MEET-03 | Xem lịch và danh sách cuộc họp | Thành viên | meeting | M |
 | UC-MEET-04 | Đọc và đồng ý điều khoản ghi âm, giám sát | Người tham gia | meeting | M |
@@ -873,7 +886,7 @@ Quan hệ kế thừa: Trưởng nhóm, Chủ trì, Người tham gia, Người 
 | UC-FOCUS-01 | Bật, tắt và cấu hình giám sát cho cuộc họp | Chủ trì | meeting, focus | M |
 | UC-FOCUS-02 | Theo dõi tín hiệu tập trung trên máy | Desktop | (client) | M |
 | UC-FOCUS-03 | Nhắc riêng người đang làm việc riêng | Desktop | (client) | M |
-| UC-FOCUS-04 | Gửi cảnh báo tới chủ trì khi vi phạm kéo dài | Desktop | focus, notification | M |
+| UC-FOCUS-04 | Gửi cảnh báo khi vi phạm kéo dài, chủ trì thấy số người đang mất tập trung (C06) | Desktop | focus, notification | M |
 | UC-FOCUS-05 | Xem báo cáo tập trung của cuộc họp | Chủ trì | focus | M |
 | UC-FOCUS-06 | Xem dữ liệu giám sát của bản thân | Người tham gia | focus | M |
 | UC-FOCUS-07 | Giải trình một cảnh báo | Người tham gia | focus | S |
@@ -903,13 +916,14 @@ Quan hệ kế thừa: Trưởng nhóm, Chủ trì, Người tham gia, Người 
 |---|---|---|---|---|---|---|
 | Tạo nhóm | Có | | | | | |
 | Mời, xóa thành viên | | | Có | | | |
-| Lên lịch họp | | Theo C11 | Có | | | |
+| Lên lịch họp | | Có | Có | | | |
 | Bắt đầu, kết thúc họp | | | | Có | | |
 | Xem phiên âm, biên bản | | | | Có | Có | |
 | Sửa, phát hành biên bản | | | | Có | | |
 | Duyệt công việc gợi ý | | | | Có | | |
 | Cập nhật trạng thái việc | | | Có | Có | | |
-| Xem báo cáo tập trung cả cuộc họp | | | | Có | | |
+| Xem số người mất tập trung trong lúc họp | | | | Có | | |
+| Xem báo cáo tập trung từng người sau họp | | | | Có | | |
 | Xem dữ liệu tập trung của mình | | | | | Có | |
 | Khóa tài khoản | | | | | | Có |
 
@@ -990,29 +1004,33 @@ Mỗi giai đoạn kết thúc bằng một luồng chạy được qua Gateway,
 | 1. Nền | Khung repo, compose, Keycloak realm, Gateway, auth-service, team-service, khung desktop (đăng nhập, danh sách nhóm) | Đăng ký, đăng nhập trên desktop, tạo nhóm, mời và tham gia nhóm |
 | 2. Họp và phiên âm | meeting-service, ai-service phần realtime, notification-service hub STOMP | Hai máy cùng vào một cuộc họp, thấy phiên âm của nhau theo người nói |
 | 3. Biên bản và công việc | Pipeline tóm tắt và trích xuất, biên bản, task-service | Kết thúc họp, nhận biên bản nháp và việc gợi ý, duyệt, phát hành |
-| 4. Tập trung | Focus engine trên desktop, focus-service, báo cáo, giải trình | Mở ứng dụng giải trí trong lúc họp, nhận nhắc riêng, chủ trì thấy cảnh báo |
+| 4. Tập trung | Focus engine trên desktop, focus-service, báo cáo, giải trình | Mở ứng dụng giải trí trong lúc họp, nhận nhắc riêng, chủ trì thấy số người mất tập trung tăng lên |
 | 5. Hoàn thiện | Email, nhắc hạn, xuất biên bản, nhập file, admin, đo NFR, đóng gói cài đặt | Bộ cài Windows chạy được trên máy chưa cài môi trường dev |
 
 ---
 
-## 15. Câu hỏi cần chốt
+## 15. Quyết định đã chốt
 
-Mỗi câu hỏi sẽ thành một mục trong `docs/project-clarifications.md` theo mẫu ở mục 22 COMMON-ARCHITECTURE. Cột "Đề xuất" là ý kiến của tài liệu này, chưa phải quyết định.
+Chủ dự án chốt C01 đến C14 ngày 2026-12-13. Lý do và ảnh hưởng của từng mục ghi trong [docs/project-clarifications.md](docs/project-clarifications.md).
 
-| Mã | Câu hỏi | Phương án | Đề xuất |
-|---|---|---|---|
-| C01 | MeetMate tự làm cuộc gọi video hay chạy cạnh ứng dụng họp có sẵn? | (a) chạy cạnh; (b) tự làm bằng WebRTC | (a), vì (b) tốn thời gian mà không phục vụ ba chức năng lõi |
-| C02 | Lấy audio thế nào và xử lý tiếng lọt giữa các mic? | (a) mỗi máy gửi mic riêng; (b) một máy thu âm hệ thống; (c) cả hai, chủ trì chọn | (c) với mặc định (a); server bỏ đoạn trùng nội dung trong cùng khoảng thời gian |
-| C03 | STT chạy ở đâu? | (a) tự host faster-whisper trên máy chủ có GPU; (b) dịch vụ STT đám mây | (a) nếu nhóm có GPU; đo WER cả hai trước khi chốt |
-| C04 | Dùng LLM nào, dữ liệu họp có được gửi ra ngoài không? | (a) API bên ngoài; (b) model chạy nội bộ; (c) cấu hình theo nhóm | (c), mặc định (a) cho bản demo, điều khoản đồng ý ghi rõ việc gửi nội dung tới nhà cung cấp |
-| C05 | Tín hiệu giám sát nào bật mặc định, camera có bắt buộc không? | Chọn trong S1 đến S5 | S1 và S4 mặc định; camera (S2, S3) tùy chọn theo cuộc họp |
-| C06 | Chủ trì thấy cảnh báo của từng người trong lúc họp, hay chỉ thấy tổng hợp sau họp? | (a) từng người realtime; (b) số người mất tập trung realtime, chi tiết sau họp; (c) chỉ sau họp | (b) |
-| C07 | Giữ audio, phiên âm, dữ liệu giám sát bao lâu? | Số ngày cho từng loại | Audio ngắn nhất, phiên âm và biên bản giữ theo nhóm, dữ liệu giám sát xóa sau khi hết hạn giải trình |
-| C08 | Desktop giữ phiên đăng nhập thế nào? | (a) refresh token trong body, mã hóa bằng safeStorage; (b) Authorization Code + PKCE qua trình duyệt hệ thống | (a) vì giữ được auth-service là facade như COMMON-ARCHITECTURE |
-| C09 | Hỗ trợ hệ điều hành nào? | Windows; Windows và macOS | Windows trước; macOS cần quyền ghi màn hình và trợ năng riêng |
-| C10 | Renderer dùng Next.js như COMMON-ARCHITECTURE hay Vite + React? | (a) Next.js export tĩnh; (b) Vite + React Router | (b) |
-| C11 | Ai được tạo cuộc họp? | (a) chỉ trưởng nhóm; (b) mọi thành viên | (b), người tạo là chủ trì |
-| C12 | Có đồng bộ Google Calendar hoặc Outlook không? | Có; Không | Không ở giai đoạn đầu |
+| Mã | Chủ đề | Chốt |
+|---|---|---|
+| C01 | Mô hình tham gia họp | MeetMate chạy cạnh Meet, Zoom, Teams hoặc họp trực tiếp, không tự làm cuộc gọi video |
+| C02 | Nguồn audio | Chủ trì chọn chế độ: `PER_DEVICE` (mặc định), `HOST_LOOPBACK`, `ROOM`, `IMPORT`; server bỏ đoạn trùng |
+| C03 | Nơi chạy STT | Tự host faster-whisper trong ai-service |
+| C04 | LLM | Mỗi nhóm chọn API bên ngoài hoặc model nội bộ; điều khoản ghi rõ khi nội dung gửi ra ngoài |
+| C05 | Tín hiệu mặc định | S1 và S4 bật mặc định; camera (S2, S3) tùy chọn theo cuộc họp |
+| C06 | Chủ trì thấy gì | Số người mất tập trung trong lúc họp, chi tiết từng người sau họp |
+| C07 | Thời gian lưu | Audio ngắn nhất; phiên âm và biên bản theo cài đặt nhóm; dữ liệu giám sát xóa sau hạn giải trình |
+| C08 | Phiên đăng nhập desktop | Refresh token trong body, main process mã hóa bằng `safeStorage` |
+| C09 | Hệ điều hành | Windows trước, macOS sau |
+| C10 | Renderer | Vite + React Router |
+| C11 | Ai tạo cuộc họp | Mọi thành viên nhóm, người tạo là chủ trì |
+| C12 | Đồng bộ lịch ngoài | Không ở giai đoạn đầu |
+| C13 | Số ngày lưu | Audio 7 ngày (admin chỉnh 0 đến 30); giải trình 7 ngày, chủ trì xử lý thêm 7 ngày; phiên âm mặc định 90 ngày (30, 90, 180, 365); biên bản mặc định không tự xóa (180, 365, không tự xóa) |
+| C14 | Máy chạy STT | Dev chạy CPU với model nhỏ; test tích hợp, đo hiệu năng và demo chạy một máy GPU NVIDIA chung; dự phòng thuê GPU theo giờ |
+
+Việc còn lại sau C14: nhóm chọn máy GPU chung (thành viên nào có GPU NVIDIA, VRAM bao nhiêu, trường có máy cho dùng không).
 
 ---
 
@@ -1020,7 +1038,7 @@ Mỗi câu hỏi sẽ thành một mục trong `docs/project-clarifications.md` 
 
 | Tài liệu | Nội dung | Phụ thuộc |
 |---|---|---|
-| `docs/project-clarifications.md` | Chốt C01 đến C12 | Tài liệu này |
+| `docs/project-clarifications.md` | Đã có C01 đến C14; quyết định mới thêm từ C15 | Tài liệu này |
 | `docs/use-cases/UC-*.md` | Mỗi use case: actor, tiền điều kiện, luồng chính, luồng thay thế, ngoại lệ, hậu điều kiện, quy tắc nghiệp vụ, màn hình liên quan | Decision log |
 | `services.md` | Endpoint từng service theo mẫu `Method, Path, Quyền, Mục đích` | Use case |
 | `docs/api/<service>-openapi.yaml` | OpenAPI 3.0.3 | services.md |
