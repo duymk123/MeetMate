@@ -1,0 +1,54 @@
+# Tiến độ auth-service
+
+| Mục | Nội dung |
+|---|---|
+| Người phụ trách | Minh |
+| Nhánh | `dev/minh` |
+| Tài liệu | [01-auth.md](../docs/use-cases/01-auth.md), [09-admin.md](../docs/use-cases/09-admin.md), [auth-service-openapi.yaml](../docs/api/auth-service-openapi.yaml), [docs/database/auth](../docs/database/auth), [docs/kafka/events.md](../docs/kafka/events.md), [service-skeleton.md](../docs/architecture/service-skeleton.md) |
+
+File này ghi phần code đã làm của service. Link PR, kết quả review và ngày merge vẫn ghi ở file chia việc trên Google Sheet. Cách cập nhật file này ở mục "Cập nhật file tiến độ" của [WORKFLOW.md](../WORKFLOW.md).
+
+Trạng thái dùng chung: `Chưa bắt đầu`, `Đang làm`, `Cần sửa`, `Chờ review`, `Đã merge`, `Tạm hoãn`.
+
+## Việc nền
+
+Việc nền không có dòng riêng trên file chia việc. Người phụ trách theo dõi ở đây.
+
+| Mã | Giai đoạn | Việc | Ưu tiên | Trạng thái |
+|---|---|---|---|---|
+| NEN-AUTH-01 | 1 | API nội bộ users/batch | M | Chưa bắt đầu |
+
+### NEN-AUTH-01 API nội bộ users/batch
+
+`POST /internal/users/batch` trả tên hiển thị, email theo danh sách userId. team-service và notification-service gọi. Cần bảng `user_profiles` của UC-AUTH-01 trước.
+
+- [ ] Endpoint trả mảng `UserSummary` theo auth-service-openapi.yaml, nhận 1 đến 200 userId mỗi lần
+- [ ] Chỉ nhận token `client_credentials` của team-service, notification-service; service khác bị 403
+- [ ] userId không tồn tại thì bỏ qua, không trả lỗi cả lô
+- [ ] Test controller cho trường hợp đúng, danh sách rỗng hoặc quá 200 phần tử, bên gọi sai
+
+Xong khi `.\mvnw.cmd -pl auth-service verify` qua và team-service gọi được (hoặc từ mock).
+
+## Use case
+
+Mã việc lấy theo file chia việc. Cột "Cần nền" là việc nền phải xong trước khi ghép thật.
+
+| Mã việc | Use case | Tên | Giai đoạn | Trạng thái | Cần nền |
+|---|---|---|---|---|---|
+| MINH-01 | UC-AUTH-01 | Đăng ký tài khoản bằng email và OTP | 1 | Chưa bắt đầu | NEN-INFRA-01 (hạ tầng) |
+| MINH-02 | UC-AUTH-02 | Đăng nhập | 1 | Chưa bắt đầu | NEN-DESK-02 (desktop-app) |
+| MINH-03 | UC-AUTH-03 | Đăng xuất | 1 | Chưa bắt đầu | NEN-DESK-02 (desktop-app) |
+| MINH-04 | UC-AUTH-04 | Quên và đặt lại mật khẩu | 1 | Chưa bắt đầu | |
+| MINH-05 | UC-AUTH-05 | Xem và cập nhật hồ sơ | 1 | Chưa bắt đầu | |
+| MINH-29 | UC-ADM-01 | Quản lý người dùng | 5 | Chưa bắt đầu | |
+| MINH-30 | UC-ADM-05 | Xem thống kê sử dụng hệ thống | 5 | Chưa bắt đầu | |
+
+Chi tiết phần việc của từng dòng ở cột "Phần việc cần làm" của file chia việc.
+
+## Nhật ký
+
+Thêm dòng mới ở cuối bảng sau mỗi lần code.
+
+| Ngày | Người | Mã | Đã làm |
+|---|---|---|---|
+| 2026-12-13 | Minh | | Tạo file tiến độ. Repo mới có khung service, chưa có entity nghiệp vụ |

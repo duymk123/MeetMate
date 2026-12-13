@@ -1,0 +1,83 @@
+# Tiến độ ai-service
+
+| Mục | Nội dung |
+|---|---|
+| Người phụ trách | Nam |
+| Nhánh | `dev/nam` |
+| Tài liệu | [04-transcript.md](../docs/use-cases/04-transcript.md), [05-minutes.md](../docs/use-cases/05-minutes.md), [ai-service-openapi.yaml](../docs/api/ai-service-openapi.yaml), [docs/ai](../docs/ai), [docs/database/ai](../docs/database/ai), [docs/kafka/events.md](../docs/kafka/events.md) |
+
+File này ghi phần code đã làm của service. Link PR, kết quả review và ngày merge vẫn ghi ở file chia việc trên Google Sheet. Cách cập nhật file này ở mục "Cập nhật file tiến độ" của [WORKFLOW.md](../WORKFLOW.md).
+
+Trạng thái dùng chung: `Chưa bắt đầu`, `Đang làm`, `Cần sửa`, `Chờ review`, `Đã merge`, `Tạm hoãn`.
+
+## Việc nền
+
+Việc nền không có dòng riêng trên file chia việc. Người phụ trách theo dõi ở đây.
+
+| Mã | Giai đoạn | Việc | Ưu tiên | Trạng thái |
+|---|---|---|---|---|
+| NEN-AI-01 | 1 | Thử STT trên GPU | M | Chưa bắt đầu |
+| NEN-AI-02 | 2 | Image ai-service chạy GPU | M | Chưa bắt đầu |
+| NEN-AI-03 | 3 | Nền LLM, prompt, lưu audio | M | Chưa bắt đầu |
+
+### NEN-AI-01 Thử STT trên GPU
+
+Phiên âm trực tiếp là phần rủi ro lớn nhất của dự án. Nam đo trước khi viết ai-service thật, trên máy có RTX 3050 4 GB.
+
+- [ ] Chuẩn bị file audio mẫu tiếng Việt theo C16, không chứa nội dung họp thật. Hiện docs/ai/examples mới có `sprint-3` dạng văn bản
+- [ ] Chạy faster-whisper bản `small` `int8` cùng pyannote trên GPU
+- [ ] Đo độ trễ mỗi đoạn, VRAM, chất lượng phiên âm tiếng Việt
+- [ ] Ghi kết quả vào [docs/ai/evaluation.md](../docs/ai/evaluation.md)
+- [ ] Kết quả không đạt thì đề xuất model hoặc cách chạy khác để nhóm chốt trước giai đoạn 2
+
+Xong khi docs/ai/evaluation.md có số đo và nhóm chốt cách chạy STT.
+
+### NEN-AI-02 Image ai-service chạy GPU
+
+- [ ] Đổi base image trong `Dockerfile` sang image có CUDA runtime và cuDNN
+- [ ] Thêm thư viện STT và pyannote vào `requirements.txt`
+- [ ] Chạy `docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build`, container nhận GPU (`nvidia-smi` trong container)
+- [ ] Ghi lệnh kiểm vào docs/local-development.md nếu khác hướng dẫn hiện có
+
+Xong khi ai-service chạy trên GPU bằng docker-compose.gpu.yml.
+
+### NEN-AI-03 Nền LLM, prompt, lưu audio
+
+Làm trước UC-SUM-01 và UC-TASK-01.
+
+- [ ] Lớp `LlmProvider` cho hai chế độ `EXTERNAL_API` và `INTERNAL` (C04), có timeout, retry
+- [ ] Prompt có phiên bản, đọc từ bảng `prompt_templates` theo docs/database/ai và docs/ai/prompts
+- [ ] Lưu và đọc audio trên MinIO bucket `meetmate-audio`, URL ký tạm khi trả về
+- [ ] Test cho provider (giả lập API lỗi, hết thời gian), đọc prompt theo phiên bản
+- [ ] Không log nội dung phiên âm hay biên bản (P13)
+
+Xong khi `pytest` trong ai-service qua.
+
+## Use case
+
+Mã việc lấy theo file chia việc. Cột "Cần nền" là việc nền phải xong trước khi ghép thật.
+
+| Mã việc | Use case | Tên | Giai đoạn | Trạng thái | Cần nền |
+|---|---|---|---|---|---|
+| NAM-03 | UC-TRANS-01 | Phiên âm trực tiếp, hiển thị theo người nói | 2 | Chưa bắt đầu | NEN-AI-01, NEN-AI-02; NEN-MEET-02 (meeting-service); NEN-DESK-04 (desktop-app) |
+| NAM-04 | UC-TRANS-02 | Xem lại bản phiên âm, nghe lại đoạn audio | 2 | Chưa bắt đầu | NEN-AI-03 (phần lưu audio); NEN-MEET-02 |
+| NAM-07 | UC-TRANS-03 | Tìm kiếm trong bản phiên âm | 3 | Chưa bắt đầu | NEN-MEET-02 (`/viewable`) |
+| NAM-08 | UC-SUM-01 | Tự động tạo tóm tắt sau họp | 3 | Chưa bắt đầu | NEN-AI-03 |
+| NAM-09 | UC-TASK-01 | Tự động trích xuất công việc từ cuộc họp | 3 | Chưa bắt đầu | NEN-AI-03 |
+| NAM-10 | UC-SUM-04 | Tạo lại tóm tắt | 3 | Chưa bắt đầu | NEN-AI-03 |
+| NAM-13 | UC-TRANS-04 | Sửa lỗi phiên âm, gán tên người nói | 5 | Chưa bắt đầu | |
+| NAM-14 | UC-MEET-10 | Nhập file ghi âm có sẵn để xử lý | 5 | Chưa bắt đầu | NEN-AI-03 (phần lưu audio) |
+| NAM-15 | UC-SUM-07 | Hỏi đáp về nội dung cuộc họp dựa trên phiên âm | 5 | Chưa bắt đầu | NEN-AI-03 |
+| NAM-16 | UC-ADM-02 | Cấu hình AI | 5 | Chưa bắt đầu | NEN-AI-03 |
+| NAM-17 | UC-ADM-04 | Cấu hình thời gian lưu dữ liệu | 5 | Chưa bắt đầu | |
+| NAM-18 | UC-ADM-05 | Xem thống kê sử dụng hệ thống | 5 | Chưa bắt đầu | |
+
+Chi tiết phần việc của từng dòng ở cột "Phần việc cần làm" của file chia việc.
+
+## Nhật ký
+
+Thêm dòng mới ở cuối bảng sau mỗi lần code.
+
+| Ngày | Người | Mã | Đã làm |
+|---|---|---|---|
+| 2026-12-13 | Nam | | Tạo file tiến độ. Repo mới có khung FastAPI (health, outbox, token service), chưa có phần STT và LLM |

@@ -1,0 +1,58 @@
+# Tiến độ focus-service
+
+| Mục | Nội dung |
+|---|---|
+| Người phụ trách | Trường |
+| Nhánh | `dev/truong` |
+| Tài liệu | [07-focus.md](../docs/use-cases/07-focus.md), [focus-service-openapi.yaml](../docs/api/focus-service-openapi.yaml), [focus-engine.md](../docs/architecture/focus-engine.md), [docs/database/focus](../docs/database/focus), [docs/kafka/events.md](../docs/kafka/events.md), [service-skeleton.md](../docs/architecture/service-skeleton.md) |
+
+File này ghi phần code đã làm của service. Link PR, kết quả review và ngày merge vẫn ghi ở file chia việc trên Google Sheet. Cách cập nhật file này ở mục "Cập nhật file tiến độ" của [WORKFLOW.md](../WORKFLOW.md).
+
+Trạng thái dùng chung: `Chưa bắt đầu`, `Đang làm`, `Cần sửa`, `Chờ review`, `Đã merge`, `Tạm hoãn`.
+
+## Việc nền
+
+Việc nền không có dòng riêng trên file chia việc. Người phụ trách theo dõi ở đây.
+
+| Mã | Giai đoạn | Việc | Ưu tiên | Trạng thái |
+|---|---|---|---|---|
+| NEN-FOCUS-01 | 4 | API nội bộ app-catalog | M | Chưa bắt đầu |
+
+### NEN-FOCUS-01 API nội bộ app-catalog
+
+`GET /internal/app-catalog/items?keys=` cho team-service kiểm ngoại lệ ứng dụng của nhóm (UC-TEAM-06). Cần bảng danh mục ứng dụng theo docs/database/focus trước.
+
+- [ ] Endpoint nhận tối đa 50 khóa, trả `found` và `missing` theo focus-service-openapi.yaml
+- [ ] Chỉ nhận token `client_credentials` của team-service, service khác bị 403
+- [ ] Seed `app_catalog_items` theo docs/database/focus/README.md (các mục nhóm `MEETING`, `is_system = TRUE`)
+- [ ] Test controller cho khóa có, khóa không có, quá 50 khóa, bên gọi sai
+
+Xong khi `.\mvnw.cmd -pl focus-service verify` qua. Minh cần endpoint này cho UC-TEAM-06 ở giai đoạn 1, nên làm sớm hơn giai đoạn 4 nếu kịp.
+
+## Use case
+
+Mã việc lấy theo file chia việc. Cột "Cần nền" là việc nền phải xong trước khi ghép thật.
+
+| Mã việc | Use case | Tên | Giai đoạn | Trạng thái | Cần nền |
+|---|---|---|---|---|---|
+| TRUONG-05 | UC-FOCUS-01 | Bật, tắt và cấu hình giám sát cho cuộc họp | 4 | Chưa bắt đầu | |
+| TRUONG-06 | UC-FOCUS-02 | Theo dõi tín hiệu tập trung trên máy | 4 | Chưa bắt đầu | NEN-MEET-02 (meeting-service); NEN-DESK-01 (desktop-app) |
+| TRUONG-08 | UC-FOCUS-04 | Gửi cảnh báo khi vi phạm kéo dài, chủ trì thấy số người mất tập trung | 4 | Chưa bắt đầu | NEN-MEET-02 |
+| TRUONG-09 | UC-FOCUS-05 | Xem báo cáo tập trung của cuộc họp | 4 | Chưa bắt đầu | |
+| TRUONG-10 | UC-FOCUS-06 | Xem dữ liệu giám sát của bản thân | 4 | Chưa bắt đầu | |
+| TRUONG-11 | UC-FOCUS-07 | Giải trình một cảnh báo | 4 | Chưa bắt đầu | |
+| TRUONG-12 | UC-FOCUS-08 | Xử lý giải trình | 4 | Chưa bắt đầu | |
+| TRUONG-15 | UC-ADM-03 | Cấu hình ngưỡng giám sát mặc định và danh mục ứng dụng | 5 | Chưa bắt đầu | |
+| TRUONG-16 | UC-ADM-04 | Cấu hình thời gian lưu dữ liệu | 5 | Chưa bắt đầu | |
+
+UC-FOCUS-03 (TRUONG-07) chạy trên desktop, theo dõi ở [desktop-app/TIEN-DO.md](../desktop-app/TIEN-DO.md).
+
+Chi tiết phần việc của từng dòng ở cột "Phần việc cần làm" của file chia việc.
+
+## Nhật ký
+
+Thêm dòng mới ở cuối bảng sau mỗi lần code.
+
+| Ngày | Người | Mã | Đã làm |
+|---|---|---|---|
+| 2026-12-13 | Trường | | Tạo file tiến độ. Repo mới có khung service, chưa có entity nghiệp vụ |
