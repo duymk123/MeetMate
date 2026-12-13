@@ -53,8 +53,8 @@ Mã việc lấy theo file chia việc. Cột "Cần nền" là việc nền ph�
 
 | Mã việc | Use case | Tên | Giai đoạn | Trạng thái | Cần nền |
 |---|---|---|---|---|---|
-| DUY-01 | UC-MEET-01 | Lên lịch cuộc họp | 1 | Chờ review | NEN-TEAM-01 (team-service) |
-| DUY-02 | UC-MEET-02 | Sửa, hủy cuộc họp | 1 | Đang làm | |
+| DUY-01 | UC-MEET-01 | Lên lịch cuộc họp | 1 | Đã merge | NEN-TEAM-01 (team-service) |
+| DUY-02 | UC-MEET-02 | Sửa, hủy cuộc họp | 1 | Chờ review | NEN-TEAM-01 (team-service) |
 | DUY-03 | UC-MEET-03 | Xem lịch và danh sách cuộc họp | 1 | Đang làm | |
 | DUY-06 | UC-MEET-04 | Đọc và đồng ý điều khoản ghi âm, giám sát | 2 | Chưa bắt đầu | |
 | DUY-07 | UC-MEET-05 | Tham gia cuộc họp | 2 | Chưa bắt đầu | |
@@ -82,3 +82,5 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 |---|---|---|---|
 | 2026-12-13 | Duy | | Tạo file tiến độ. Repo mới có khung service, chưa có entity nghiệp vụ |
 | 2026-12-13 | Duy | DUY-01 | `POST /api/v1/meetings`: Idempotency-Key và `request_hash`, gọi team `/members`, `/meeting-defaults` (`TeamClient`), kiểm người được mời, camera theo chính sách nhóm, chụp cài đặt nhóm, chế độ thu âm, outbox `meeting.scheduled`. Entity `Meeting`, `AgendaItem`, `MeetingParticipant`. Kiểm: `.\mvnw.cmd -pl meeting-service clean verify` qua 30 test; chạy thử với MySQL `meeting-db` thật và team-service giả lập: 201, gửi lặp 200, khác nội dung 409, họp ngay 201, outbox đúng payload. Chưa chạy qua Gateway và Keycloak; chưa ghép team-service thật (NEN-TEAM-01). `meetingVersion` đầu tiên là 0 theo cột `version`, file mẫu ghi 1 |
+| 2026-12-13 | Duy | DUY-01 | PR #3 đã merge vào `main` |
+| 2026-12-13 | Duy | DUY-02 | `PATCH /api/v1/meetings/{id}`: chỉ chủ trì, chỉ khi SCHEDULED (409 `INVALID_STATE` kèm `currentStatus`), kiểm `version` (409 `CONCURRENT_UPDATE`); trường bỏ trống giữ nguyên, `externalMeetingUrl: null` là xóa link; `inviteeIds` là danh sách đầy đủ sau khi sửa, người bị bỏ chuyển `REMOVED` kèm `removed_at`, mời lại dùng lại dòng cũ; đổi `captureMode` hoặc `focusPolicy` thì `termsVersion` tăng; không đổi gì thì không ghi và không phát sự kiện; outbox `meeting.updated`. `POST /api/v1/meetings/{id}/cancel`: cập nhật có điều kiện `status = SCHEDULED`, lý do tối đa 500 ký tự, outbox `meeting.cancelled`; thêm mã `INVALID_STATE`. Kiểm: `.\mvnw.cmd -pl meeting-service clean verify` qua 58 test; chạy thử với MySQL `meeting-db` thật và team-service giả lập: sửa 200, version cũ 409, bỏ rồi mời lại người được mời, thay agenda 2 thành 4 mục, gửi lại không đổi gì 200 không có sự kiện, hủy 200, hủy lần hai và sửa sau hủy 409, outbox đúng payload. Chưa chạy qua Gateway và Keycloak; chưa ghép team-service thật (NEN-TEAM-01) |

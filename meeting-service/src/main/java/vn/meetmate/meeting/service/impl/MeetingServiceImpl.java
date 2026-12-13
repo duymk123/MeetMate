@@ -14,9 +14,12 @@ import vn.meetmate.meeting.common.Actor;
 import vn.meetmate.meeting.common.CaptureMode;
 import vn.meetmate.meeting.common.ErrorCode;
 import vn.meetmate.meeting.common.FocusLevel;
+import vn.meetmate.meeting.common.MeetingStatus;
 import vn.meetmate.meeting.common.ParticipantRole;
+import vn.meetmate.meeting.common.ParticipantStatus;
 import vn.meetmate.meeting.dto.request.CreateMeetingRequest;
 import vn.meetmate.meeting.dto.request.FocusPolicyInput;
+import vn.meetmate.meeting.dto.request.UpdateMeetingRequest;
 import vn.meetmate.meeting.dto.response.MeetingDetailResponse;
 import vn.meetmate.meeting.entity.AgendaItem;
 import vn.meetmate.meeting.entity.Meeting;
@@ -41,6 +44,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -92,17 +96,13 @@ public class MeetingServiceImpl implements MeetingService {
             }
         }
 
-        Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
+        Instant now = now();
         boolean startImmediately = request.scheduledStartAt() == null;
         Instant start = startImmediately ? now : request.scheduledStartAt().truncatedTo(ChronoUnit.MICROS);
-        if (start.isBefore(now.minus(START_TOLERANCE))) {
-            throw new BusinessException(ErrorCode.VALIDATION_ERROR,
-                    "scheduledStartAt: must not be more than 5 minutes in the past");
-        }
+        requireStartNotInPast(start, now);
 
         // E1: không lộ nhóm người gọi không thuộc về, trả NOT_FOUND như nhóm không tồn tại.
-        Map<UUID, InternalMember> members = teamClient.listMembers(request.teamId()).stream()
-                .collect(Collectors.toMap(InternalMember::userId, Function.identity(), (a, b) -> a, LinkedHashMap::new));
+        Map<UUID, InternalMember> members = membersById(request.teamId());
         InternalMember hostMember = members.get(actor.userId());
         if (hostMember == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "Team not found");
@@ -111,13 +111,11 @@ public class MeetingServiceImpl implements MeetingService {
         List<InternalMember> invitees = resolveInvitees(request.inviteeIds(), members, hostMember);
 
         Meeting meeting = buildMeeting(actor, request, defaults, start, key, hash);
-        CaptureMode captureMode = meeting.getCaptureMode();
         for (InternalMember invitee : invitees) {
             boolean isHost = invitee == hostMember;
-            // C02: HOST_LOOPBACK và ROOM chỉ máy chủ trì gửi audio.
-            boolean sendsAudio = captureMode == CaptureMode.PER_DEVICE || isHost;
-            meeting.addParticipant(new MeetingParticipant(UUID.randomUUID(), invitee.userId(),
-                    displayName(invitee), isHost ? ParticipantRole.HOST : ParticipantRole.PARTICIPANT, sendsAudio));
+            meeting.addParticipant(new MeetingParticipant(UUID.randomUUID(), invitee.userId(), displayName(invitee),
+                    isHost ? ParticipantRole.HOST : ParticipantRole.PARTICIPANT,
+                    sendsAudio(meeting.getCaptureMode(), isHost)));
         }
 
         try {
@@ -140,20 +138,197 @@ public class MeetingServiceImpl implements MeetingService {
         }
     }
 
+    @Override
+    public MeetingDetailResponse update(Actor actor, UUID meetingId, UpdateMeetingRequest request) {
+        // Kiểm quyền, trạng thái, version trước khi gọi team-service; transaction ghi kiểm lại lần nữa.
+        Meeting snapshot = readTx.execute(status -> loadEditable(actor, meetingId, request.version()));
+        Map<UUID, InternalMember> members = null;
+        if (request.inviteeIds() != null) {
+            members = membersById(snapshot.getTeamId());
+            requireTeamMembers(request.inviteeIds(), members, actor.userId());
+        }
+        FocusPolicyInput focus = request.focusPolicy();
+        boolean turnsCameraOn = focus != null && Boolean.TRUE.equals(focus.cameraEnabled()) && !snapshot.isCameraEnabled();
+        if (turnsCameraOn && !teamClient.meetingDefaults(snapshot.getTeamId()).focusPolicy().cameraAllowed()) {
+            throw new BusinessException(ErrorCode.CAMERA_NOT_ALLOWED_BY_TEAM, "Team policy does not allow camera");
+        }
+
+        Instant now = now();
+        Map<UUID, InternalMember> teamMembers = members;
+        return tx.execute(status -> {
+            Meeting meeting = loadEditable(actor, meetingId, request.version());
+            MeetingParticipant host = requireHost(meeting, actor);
+            List<String> changed = new ArrayList<>();
+            Instant previousStart = null;
+
+            if (request.title() != null && !request.title().equals(meeting.getTitle())) {
+                meeting.setTitle(request.title());
+                changed.add("title");
+            }
+            if (request.description() != null) {
+                String description = blankToNull(request.description());
+                if (!Objects.equals(description, meeting.getDescription())) {
+                    meeting.setDescription(description);
+                    changed.add("description");
+                }
+            }
+            if (request.scheduledStartAt() != null) {
+                Instant start = request.scheduledStartAt().truncatedTo(ChronoUnit.MICROS);
+                if (!start.equals(meeting.getScheduledStartAt())) {
+                    requireStartNotInPast(start, now);
+                    previousStart = meeting.getScheduledStartAt();
+                    meeting.setScheduledStartAt(start);
+                    changed.add("scheduledStartAt");
+                }
+            }
+            if (request.expectedDurationMinutes() != null
+                    && request.expectedDurationMinutes() != meeting.getExpectedDurationMinutes()) {
+                meeting.setExpectedDurationMinutes(request.expectedDurationMinutes());
+                changed.add("expectedDurationMinutes");
+            }
+            if (request.agenda() != null && replaceAgenda(meeting, request.agenda())) {
+                changed.add("agenda");
+            }
+            InviteeChange invitees = request.inviteeIds() == null ? InviteeChange.NONE
+                    : changeInvitees(meeting, request.inviteeIds(), teamMembers, actor.userId(), now);
+            if (!invitees.isEmpty()) {
+                changed.add("inviteeIds");
+            }
+            boolean captureChanged = request.captureMode() != null && request.captureMode() != meeting.getCaptureMode();
+            if (captureChanged) {
+                meeting.setCaptureMode(request.captureMode());
+                changed.add("captureMode");
+            }
+            boolean focusChanged = focus != null && changeFocusPolicy(meeting, focus);
+            if (focusChanged) {
+                changed.add("focusPolicy");
+            }
+            if (request.externalMeetingUrl() != null) {
+                String url = blankToNull(request.externalMeetingUrl().orElse(null));
+                if (!Objects.equals(url, meeting.getExternalMeetingUrl())) {
+                    meeting.setExternalMeetingUrl(url);
+                    changed.add("externalMeetingUrl");
+                }
+            }
+
+            if (changed.isEmpty()) {
+                // Điều kiện phát meeting.updated: đổi ít nhất một trường. Không đổi gì thì không ghi, không tăng version.
+                return detail(meeting, host);
+            }
+            for (MeetingParticipant participant : activeParticipants(meeting)) {
+                participant.setSendsAudio(sendsAudio(meeting.getCaptureMode(), participant.getRole() == ParticipantRole.HOST));
+            }
+            // BR-MEET-05: đổi chính sách thì termsVersion mới, đồng ý cũ mất hiệu lực vì khác terms_version.
+            boolean termsChanged = captureChanged || focusChanged;
+            if (termsChanged) {
+                meeting.setTermsVersion(meeting.getTermsVersion() + 1);
+            }
+            // Ghi updated_at để dòng meetings luôn đổi, kể cả khi chỉ sửa agenda hoặc người được mời: version tăng
+            // đúng một và meetingVersion của sự kiện tăng theo.
+            meeting.setUpdatedAt(now);
+            Meeting saved = meetings.saveAndFlush(meeting);
+            outbox.append(KafkaTopics.MEETING_UPDATED, saved.getId(), now,
+                    updatedPayload(saved, changed, previousStart, invitees, termsChanged, actor.userId()));
+            return detail(saved, host);
+        });
+    }
+
+    @Override
+    public MeetingDetailResponse cancel(Actor actor, UUID meetingId, String reason) {
+        Instant now = now();
+        String cancelReason = blankToNull(reason);
+        return tx.execute(status -> {
+            Meeting meeting = findMeeting(meetingId);
+            requireHost(meeting, actor);
+            requireScheduled(meeting);
+            // Cập nhật có điều kiện: chỉ bên chuyển được trạng thái mới phát meeting.cancelled (mục 11.2).
+            if (meetings.cancel(meetingId, actor.userId(), cancelReason, now, MeetingStatus.SCHEDULED,
+                    MeetingStatus.CANCELLED) == 0) {
+                throw invalidState(findMeeting(meetingId).getStatus());
+            }
+            Meeting cancelled = findMeeting(meetingId);
+            MeetingParticipant host = requireHost(cancelled, actor);
+            outbox.append(KafkaTopics.MEETING_CANCELLED, cancelled.getId(), now, cancelledPayload(cancelled));
+            return detail(cancelled, host);
+        });
+    }
+
     private Optional<CreateResult> replay(Actor actor, String key, String hash) {
         return readTx.execute(status -> meetings.findByHostIdAndIdempotencyKey(actor.userId(), key).map(meeting -> {
             if (!hash.equals(meeting.getRequestHash())) {
                 throw new BusinessException(ErrorCode.IDEMPOTENCY_KEY_REUSED,
                         "Idempotency-Key was already used with a different request");
             }
-            MeetingParticipant viewer = meeting.getParticipants().stream()
-                    .filter(p -> p.getUserId().equals(actor.userId()))
-                    .findFirst()
-                    .orElseThrow(() -> new IllegalStateException("Host missing from meeting " + meeting.getId()));
-            boolean consentRequired = meetings.countCurrentConsents(meeting.getId().toString(),
-                    actor.userId().toString()) == 0;
-            return new CreateResult(MeetingDetailResponse.from(meeting, viewer, consentRequired), false);
+            return new CreateResult(detail(meeting, requireHost(meeting, actor)), false);
         }));
+    }
+
+    private MeetingDetailResponse detail(Meeting meeting, MeetingParticipant viewer) {
+        boolean consentRequired = meetings.countCurrentConsents(meeting.getId().toString(),
+                viewer.getUserId().toString()) == 0;
+        return MeetingDetailResponse.from(meeting, viewer, consentRequired);
+    }
+
+    private Meeting findMeeting(UUID meetingId) {
+        return meetings.findById(meetingId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "Meeting not found"));
+    }
+
+    /** Cuộc họp chủ trì sửa được: E1 không phải chủ trì, E2 không còn SCHEDULED, E3 version cũ. */
+    private Meeting loadEditable(Actor actor, UUID meetingId, long version) {
+        Meeting meeting = findMeeting(meetingId);
+        requireHost(meeting, actor);
+        requireScheduled(meeting);
+        if (meeting.getVersion() != version) {
+            throw new BusinessException(ErrorCode.CONCURRENT_UPDATE, "Meeting was changed, reload and retry");
+        }
+        return meeting;
+    }
+
+    /** Người không được mời (hoặc đã REMOVED) nhận 404 như cuộc họp không tồn tại; người được mời khác nhận 403. */
+    private static MeetingParticipant requireHost(Meeting meeting, Actor actor) {
+        MeetingParticipant participant = activeParticipants(meeting).stream()
+                .filter(p -> p.getUserId().equals(actor.userId()))
+                .findFirst()
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "Meeting not found"));
+        if (participant.getRole() != ParticipantRole.HOST) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "Only the host can change this meeting");
+        }
+        return participant;
+    }
+
+    private static void requireScheduled(Meeting meeting) {
+        if (meeting.getStatus() != MeetingStatus.SCHEDULED) {
+            throw invalidState(meeting.getStatus());
+        }
+    }
+
+    private static BusinessException invalidState(MeetingStatus current) {
+        return new BusinessException(ErrorCode.INVALID_STATE, "Meeting is " + current,
+                Map.of("currentStatus", current.name()));
+    }
+
+    private static void requireStartNotInPast(Instant start, Instant now) {
+        if (start.isBefore(now.minus(START_TOLERANCE))) {
+            throw new BusinessException(ErrorCode.VALIDATION_ERROR,
+                    "scheduledStartAt: must not be more than 5 minutes in the past");
+        }
+    }
+
+    private Map<UUID, InternalMember> membersById(UUID teamId) {
+        return teamClient.listMembers(teamId).stream()
+                .collect(Collectors.toMap(InternalMember::userId, Function.identity(), (a, b) -> a, LinkedHashMap::new));
+    }
+
+    /** BR-MEET-02, UC-MEET-01 E2: mọi người được mời trừ chủ trì phải là thành viên hiện tại. */
+    private static void requireTeamMembers(List<UUID> inviteeIds, Map<UUID, InternalMember> members, UUID hostId) {
+        List<UUID> notMembers = inviteeIds.stream().distinct()
+                .filter(id -> !id.equals(hostId) && !members.containsKey(id))
+                .toList();
+        if (!notMembers.isEmpty()) {
+            throw new BusinessException(ErrorCode.INVITEE_NOT_TEAM_MEMBER, "Some invitees are not team members",
+                    Map.of("userIds", notMembers));
+        }
     }
 
     /**
@@ -168,15 +343,97 @@ public class MeetingServiceImpl implements MeetingService {
             members.values().stream().filter(member -> member != host).forEach(result::add);
             return result;
         }
-        Set<UUID> requested = new LinkedHashSet<>(inviteeIds);
-        requested.remove(host.userId());
-        List<UUID> notMembers = requested.stream().filter(id -> !members.containsKey(id)).toList();
-        if (!notMembers.isEmpty()) {
-            throw new BusinessException(ErrorCode.INVITEE_NOT_TEAM_MEMBER, "Some invitees are not team members",
-                    Map.of("userIds", notMembers));
-        }
-        requested.forEach(id -> result.add(members.get(id)));
+        requireTeamMembers(inviteeIds, members, host.userId());
+        new LinkedHashSet<>(inviteeIds).stream()
+                .filter(id -> !id.equals(host.userId()))
+                .forEach(id -> result.add(members.get(id)));
         return result;
+    }
+
+    /** Người được thêm và người bị bỏ sau khi sửa. */
+    private record InviteeChange(List<UUID> added, List<UUID> removed) {
+        static final InviteeChange NONE = new InviteeChange(List.of(), List.of());
+
+        boolean isEmpty() {
+            return added.isEmpty() && removed.isEmpty();
+        }
+    }
+
+    /**
+     * inviteeIds là danh sách đầy đủ sau khi sửa; chủ trì luôn được giữ. Bỏ người là chuyển REMOVED, không xóa
+     * dòng; mời lại người đã REMOVED thì dùng lại dòng cũ (uk_meeting_participants_user).
+     */
+    private static InviteeChange changeInvitees(Meeting meeting, List<UUID> inviteeIds,
+                                                Map<UUID, InternalMember> members, UUID hostId, Instant now) {
+        Set<UUID> target = new LinkedHashSet<>();
+        target.add(hostId);
+        target.addAll(inviteeIds);
+        Map<UUID, MeetingParticipant> byUser = meeting.getParticipants().stream()
+                .collect(Collectors.toMap(MeetingParticipant::getUserId, Function.identity()));
+
+        List<UUID> removed = new ArrayList<>();
+        for (MeetingParticipant participant : activeParticipants(meeting)) {
+            if (!target.contains(participant.getUserId())) {
+                participant.setStatus(ParticipantStatus.REMOVED);
+                participant.setRemovedAt(now);
+                removed.add(participant.getUserId());
+            }
+        }
+        List<UUID> added = new ArrayList<>();
+        for (UUID userId : target) {
+            MeetingParticipant existing = byUser.get(userId);
+            if (existing != null && existing.getStatus() != ParticipantStatus.REMOVED) {
+                continue;
+            }
+            InternalMember member = members.get(userId);
+            if (existing == null) {
+                meeting.addParticipant(new MeetingParticipant(UUID.randomUUID(), userId, displayName(member),
+                        ParticipantRole.PARTICIPANT, true));
+            } else {
+                existing.setStatus(ParticipantStatus.INVITED);
+                existing.setRemovedAt(null);
+                existing.setDisplayName(displayName(member));
+            }
+            added.add(userId);
+        }
+        return new InviteeChange(added, removed);
+    }
+
+    /** Sửa từng mục theo thứ tự, giữ position 1..n: không xóa rồi thêm cùng position trong một lần flush. */
+    private static boolean replaceAgenda(Meeting meeting, List<String> titles) {
+        List<AgendaItem> items = meeting.getAgenda();
+        if (items.stream().map(AgendaItem::getTitle).toList().equals(titles)) {
+            return false;
+        }
+        for (int i = 0; i < titles.size(); i++) {
+            if (i < items.size()) {
+                items.get(i).setTitle(titles.get(i));
+            } else {
+                meeting.addAgendaItem(new AgendaItem(UUID.randomUUID(), i + 1, titles.get(i)));
+            }
+        }
+        while (items.size() > titles.size()) {
+            items.removeLast();
+        }
+        return true;
+    }
+
+    /** UC-FOCUS-01 khi sửa: trường bỏ trống giữ giá trị của cuộc họp. Camera chỉ dùng cho giám sát. */
+    private static boolean changeFocusPolicy(Meeting meeting, FocusPolicyInput input) {
+        boolean enabled = input.enabled() != null ? input.enabled() : meeting.isFocusEnabled();
+        FocusLevel level = input.level() != null ? input.level() : meeting.getFocusLevel();
+        boolean camera = input.cameraEnabled() != null ? input.cameraEnabled() : meeting.isCameraEnabled();
+        if (camera && !enabled) {
+            throw new BusinessException(ErrorCode.VALIDATION_ERROR,
+                    "focusPolicy.cameraEnabled: requires focus monitoring to be enabled");
+        }
+        if (enabled == meeting.isFocusEnabled() && level == meeting.getFocusLevel() && camera == meeting.isCameraEnabled()) {
+            return false;
+        }
+        meeting.setFocusEnabled(enabled);
+        meeting.setFocusLevel(level);
+        meeting.setCameraEnabled(camera);
+        return true;
     }
 
     private Meeting buildMeeting(Actor actor, CreateMeetingRequest request, MeetingDefaults defaults, Instant start,
@@ -229,7 +486,36 @@ public class MeetingServiceImpl implements MeetingService {
         meeting.setFocusAppExceptions(team.appExceptions() == null ? new ArrayList<>() : new ArrayList<>(team.appExceptions()));
     }
 
-    /** Payload meeting.scheduled theo docs/kafka/events.md. inviteeIds gồm cả chủ trì. */
+    /** C02: HOST_LOOPBACK và ROOM chỉ máy chủ trì gửi audio. */
+    private static boolean sendsAudio(CaptureMode mode, boolean isHost) {
+        return mode == CaptureMode.PER_DEVICE || isHost;
+    }
+
+    private static List<MeetingParticipant> activeParticipants(Meeting meeting) {
+        return meeting.getParticipants().stream().filter(p -> p.getStatus() != ParticipantStatus.REMOVED).toList();
+    }
+
+    private static List<UUID> inviteeIds(Meeting meeting) {
+        return activeParticipants(meeting).stream()
+                .sorted(MeetingDetailResponse.INVITEE_ORDER)
+                .map(MeetingParticipant::getUserId)
+                .toList();
+    }
+
+    /** Trường chung của sự kiện vòng đời cuộc họp (docs/kafka/events.md). */
+    private static Map<String, Object> commonFields(Meeting meeting) {
+        Map<String, Object> fields = new LinkedHashMap<>();
+        fields.put("meetingId", meeting.getId());
+        fields.put("meetingVersion", meeting.getVersion());
+        fields.put("teamId", meeting.getTeamId());
+        fields.put("teamName", meeting.getTeamName());
+        fields.put("title", meeting.getTitle());
+        fields.put("hostId", meeting.getHostId());
+        fields.put("timezone", meeting.getTimezone());
+        return fields;
+    }
+
+    /** Payload meeting.scheduled. inviteeIds gồm cả chủ trì. */
     private static Map<String, Object> scheduledPayload(Meeting meeting, boolean startImmediately) {
         MeetingParticipant host = meeting.getParticipants().getFirst();
         Map<String, Object> fields = new LinkedHashMap<>();
@@ -250,6 +536,36 @@ public class MeetingServiceImpl implements MeetingService {
         fields.put("externalMeetingUrl", meeting.getExternalMeetingUrl());
         fields.put("startImmediately", startImmediately);
         return fields;
+    }
+
+    /** Payload meeting.updated. previousScheduledStartAt chỉ có khi đổi giờ. */
+    private static Map<String, Object> updatedPayload(Meeting meeting, List<String> changedFields, Instant previousStart,
+                                                      InviteeChange invitees, boolean termsChanged, UUID updatedBy) {
+        Map<String, Object> fields = commonFields(meeting);
+        fields.put("changedFields", List.copyOf(changedFields));
+        fields.put("scheduledStartAt", meeting.getScheduledStartAt());
+        fields.put("previousScheduledStartAt", previousStart);
+        fields.put("inviteeIds", inviteeIds(meeting));
+        fields.put("addedInviteeIds", invitees.added());
+        fields.put("removedInviteeIds", invitees.removed());
+        fields.put("termsVersion", meeting.getTermsVersion());
+        fields.put("termsChanged", termsChanged);
+        fields.put("updatedBy", updatedBy);
+        return fields;
+    }
+
+    /** Payload meeting.cancelled. */
+    private static Map<String, Object> cancelledPayload(Meeting meeting) {
+        Map<String, Object> fields = commonFields(meeting);
+        fields.put("scheduledStartAt", meeting.getScheduledStartAt());
+        fields.put("inviteeIds", inviteeIds(meeting));
+        fields.put("reason", meeting.getCancelReason());
+        fields.put("cancelledBy", meeting.getCancelledBy());
+        return fields;
+    }
+
+    private Instant now() {
+        return clock.instant().truncatedTo(ChronoUnit.MICROS);
     }
 
     private static String normalizeKey(String key) {
@@ -275,7 +591,7 @@ public class MeetingServiceImpl implements MeetingService {
     }
 
     private static String displayName(InternalMember member) {
-        String name = member.displayName() == null ? "" : member.displayName().strip();
+        String name = member == null || member.displayName() == null ? "" : member.displayName().strip();
         return name.length() <= DISPLAY_NAME_MAX ? name : name.substring(0, DISPLAY_NAME_MAX);
     }
 
