@@ -8,6 +8,8 @@ Tài liệu này ghi cách cả nhóm sửa code, kiểm tra và đưa thay đ�
 
 Việc của từng người, tiến độ, link PR và kết quả review nằm ở file chia việc `MeetMate-chia-viec.xlsx` do trưởng nhóm giữ. Trang "Quy trình Git" của file đó tóm tắt tài liệu này.
 
+Việc nền (API nội bộ, consumer dùng chung, khung desktop, CI, hạ tầng) không có dòng trên file chia việc. Mỗi service, `desktop-app` và `infrastructure` có file `TIEN-DO.md` ghi việc nền, use case và phần code đã làm (mục "Cập nhật file tiến độ").
+
 ## Nhánh
 
 | Nhánh | Của ai | Ghi chú |
@@ -63,9 +65,9 @@ Theo mục 23.4 COMMON-ARCHITECTURE, thêm mã việc và mã use case:
 |---|---|
 | Loại | `feat`, `fix`, `docs`, `test`, `refactor`, `chore` |
 | Phạm vi | Tên service bỏ hậu tố `-service` (`auth`, `team`, `meeting`, `task`, `focus`, `notification`, `ai`), hoặc `gateway`, `desktop`, `infra`, `docs` |
-| Mã việc | Cột Mã việc ở file chia việc, ví dụ `MINH-03` |
+| Mã việc | Cột Mã việc ở file chia việc, ví dụ `MINH-03`. Việc nền dùng mã trong TIEN-DO.md, ví dụ `NEN-MEET-01` |
 
-Ví dụ: `feat(meeting): DUY-03 UC-MEET-01 tạo cuộc họp có Idempotency-Key`.
+Ví dụ: `feat(meeting): DUY-03 UC-MEET-01 tạo cuộc họp có Idempotency-Key`, `feat(meeting): NEN-MEET-01 nghe team.member-removed`.
 
 Mỗi commit gói một thay đổi kiểm tra được. Migration và hợp đồng đi cùng commit với code dùng chúng.
 
@@ -164,3 +166,25 @@ Trưởng nhóm, hoặc người giữ quyền admin repo, cài một lần:
 | Dời hoặc dừng việc | Trưởng nhóm | Tiến độ: Tạm hoãn; lý do ở Ghi chú |
 
 Cột Cảnh báo tự báo khi việc trễ hạn, sắp tới hạn, thiếu link PR, hoặc đã merge mà chưa Approve.
+
+## Cập nhật file tiến độ
+
+Mỗi thư mục dưới có một file `TIEN-DO.md`. File chia việc giữ link PR, review và ngày merge. TIEN-DO.md ghi phần code đã làm, việc nền và use case nào cần việc nền nào.
+
+| Thư mục | Người phụ trách |
+|---|---|
+| [api-gateway](api-gateway/TIEN-DO.md), [meeting-service](meeting-service/TIEN-DO.md), [task-service](task-service/TIEN-DO.md) | Duy |
+| [infrastructure](infrastructure/TIEN-DO.md), [auth-service](auth-service/TIEN-DO.md), [team-service](team-service/TIEN-DO.md), [notification-service](notification-service/TIEN-DO.md) | Minh |
+| [ai-service](ai-service/TIEN-DO.md) | Nam |
+| [focus-service](focus-service/TIEN-DO.md), [desktop-app](desktop-app/TIEN-DO.md) | Trường |
+
+| Khi | Ai | Sửa trong TIEN-DO.md |
+|---|---|---|
+| Bắt đầu một việc | Người làm | Trạng thái: `Đang làm` |
+| Code xong một phần và đã kiểm | Người làm hoặc AI agent | Đánh `[x]` mục checklist; thêm một dòng Nhật ký |
+| Mở PR | Người làm | Trạng thái: `Chờ review` |
+| PR đã merge | Người làm, sau khi đồng bộ nhánh (bước 10) | Trạng thái: `Đã merge` |
+
+Việc nền của ai thì người đó làm. Use case có cột "Cần nền" chưa `Đã merge` thì ghép thật sau, trong lúc chờ dùng mock.
+
+Code bằng AI agent thì agent tự cập nhật TIEN-DO.md trong cùng commit với code, theo [AGENTS.md](AGENTS.md). `CLAUDE.md` nạp AGENTS.md cho Claude Code. Người làm đọc lại phần agent đã sửa trước khi commit.

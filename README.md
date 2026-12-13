@@ -264,6 +264,7 @@ Realm Keycloak `meetmate` import sẵn một user cho mỗi vai trò (`USER`, `A
 - Quyết định mới ghi vào decision log với mã `Cxx`; comment trong code trỏ về mã đó.
 - Không commit `.env`, API key, file audio hay dữ liệu cuộc họp thật.
 - Mỗi người làm trên một nhánh cố định `dev/<tên>`, xong mỗi việc thì mở pull request vào `main`. Trưởng nhóm review mọi PR; không ai tự approve PR của mình. Chi tiết ở [WORKFLOW.md](WORKFLOW.md).
+- Mỗi service, `desktop-app` và `infrastructure` có `TIEN-DO.md` ghi việc nền, use case và phần code đã làm. AI agent đọc [AGENTS.md](AGENTS.md) và cập nhật file này sau mỗi lần code.
 
 ## Lộ trình
 
