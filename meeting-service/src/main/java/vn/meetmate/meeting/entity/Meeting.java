@@ -131,6 +131,16 @@ public class Meeting extends BaseEntity {
     @Column(name = "end_reason", length = 16)
     private EndReason endReason;
 
+    @Column(name = "cancelled_at")
+    private Instant cancelledAt;
+
+    @JdbcTypeCode(SqlTypes.CHAR)
+    @Column(name = "cancelled_by", length = 36)
+    private UUID cancelledBy;
+
+    @Column(name = "cancel_reason", length = 500)
+    private String cancelReason;
+
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "processing_status", nullable = false, length = 16)

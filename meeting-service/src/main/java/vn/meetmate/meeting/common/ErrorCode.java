@@ -14,6 +14,8 @@ public enum ErrorCode {
     FORBIDDEN(403),
     NOT_FOUND(404),
     METHOD_NOT_ALLOWED(405),
+    /** Thao tác không hợp lệ ở trạng thái hiện tại của cuộc họp, kèm currentStatus. */
+    INVALID_STATE(409),
     /** Cùng Idempotency-Key, nội dung khác. */
     IDEMPOTENCY_KEY_REUSED(409),
     /** Sai version (khóa lạc quan), lock timeout hoặc deadlock; thử lại an toàn. */

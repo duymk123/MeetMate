@@ -58,7 +58,8 @@ public record MeetingDetailResponse(
     /** V06: chủ trì bắt đầu được từ 30 phút trước giờ hẹn. */
     public static final Duration OPENS_BEFORE_START = Duration.ofMinutes(30);
 
-    private static final Comparator<MeetingParticipant> INVITEE_ORDER = Comparator
+    /** Chủ trì trước, rồi theo tên hiển thị. */
+    public static final Comparator<MeetingParticipant> INVITEE_ORDER = Comparator
             .comparing((MeetingParticipant p) -> p.getRole() != ParticipantRole.HOST)
             .thenComparing(MeetingParticipant::getDisplayName, String.CASE_INSENSITIVE_ORDER)
             .thenComparing(MeetingParticipant::getUserId);

@@ -69,6 +69,10 @@ public class MeetingParticipant extends BaseEntity {
     @Column(name = "last_joined_at")
     private Instant lastJoinedAt;
 
+    /** Có khi status là REMOVED (CHECK của bảng). */
+    @Column(name = "removed_at")
+    private Instant removedAt;
+
     @Version
     @Column(nullable = false)
     private Long version;
