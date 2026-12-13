@@ -1,10 +1,13 @@
 # Kế hoạch giai đoạn 1: Nền
 
-Giai đoạn 1 dựng khung repo, hạ tầng, Gateway, auth-service, team-service và khung desktop. Kết thúc giai đoạn, người dùng đăng ký, đăng nhập trên desktop, tạo nhóm, mời và tham gia nhóm qua Gateway (mục 14 SYSTEM-OVERVIEW). Tài liệu này chia việc cho 4 thành viên, ghi thứ tự làm, mốc kiểm chứng và bảng đối chiếu với code.
+Giai đoạn 1 dựng khung repo, hạ tầng, Gateway, auth-service, team-service và khung desktop. Kết thúc giai đoạn, người dùng đăng ký, đăng nhập trên desktop, tạo nhóm, mời và tham gia nhóm qua Gateway (mục 14 SYSTEM-OVERVIEW). Tài liệu này ghi việc của từng người trong giai đoạn 1, thứ tự làm, mốc kiểm chứng và bảng đối chiếu với code. Danh sách việc theo từng use case, tiến độ và link PR nằm ở file sheet chia việc `MeetMate-chia-viec.xlsx` do trưởng nhóm giữ.
 
 | Phiên bản | Ngày | Trạng thái |
 |---|---|---|
 | 0.1 | 2026-12-13 | Bản nháp. Chưa gán tên người và ngày cho các mốc |
+| 0.2 | 2026-12-13 | Gán tên người theo file chia việc. Bốn người làm song song phần của mình. Chưa có ngày cho các mốc |
+| 0.3 | 2026-12-13 | Chuyển api-gateway từ Minh sang Duy |
+| 0.4 | 2026-12-13 | Mỗi người một nhánh `dev/<tên>`; trưởng nhóm review mọi PR (WORKFLOW.md) |
 
 Nguồn: [SYSTEM-OVERVIEW](../../SYSTEM-OVERVIEW.md) mục 13 và 14, [COMMON-ARCHITECTURE](../../COMMON-ARCHITECTURE.md) mục 5, 19, 23, 24, [01-auth.md](../use-cases/01-auth.md), [02-team.md](../use-cases/02-team.md), [OpenAPI auth](../api/auth-service-openapi.yaml), [OpenAPI team](../api/team-service-openapi.yaml), [Kafka](../kafka/events.md), [database](../database/README.md), [desktop.md](../architecture/desktop.md), [local-development.md](../local-development.md).
 
@@ -22,7 +25,7 @@ Giai đoạn 1 xong khi kịch bản dưới chạy được trên máy sạch: 
 8. Trưởng nhóm thấy 3 thành viên ở SCR-06, chuyển quyền trưởng nhóm cho Minh. Hà rời nhóm.
 9. Đổi mật khẩu bằng luồng quên mật khẩu, đăng nhập bằng mật khẩu mới.
 
-Bước 5 cần notification-service bản tối thiểu (mục "Người A"). Nếu phần đó trễ, bước 5 vẫn đạt khi lời mời hiện ở SCR-05; email bổ sung ở giai đoạn 2.
+Bước 5 cần notification-service bản tối thiểu (phần của Minh). Nếu phần đó trễ, bước 5 vẫn đạt khi lời mời hiện ở SCR-05; email bổ sung ở giai đoạn 2.
 
 ## Phạm vi
 
@@ -32,7 +35,7 @@ Bước 5 cần notification-service bản tối thiểu (mục "Người A"). N
 | UC-AUTH-02 Đăng nhập | Có | Endpoint `/auth/desktop/*` (C08) |
 | UC-AUTH-03 Đăng xuất | Có | |
 | UC-AUTH-04 Quên và đặt lại mật khẩu | Có | Dùng chung phần OTP với UC-AUTH-01 |
-| UC-AUTH-05 Hồ sơ | Có | Ảnh đại diện lưu MinIO; làm sau cùng trong phần của người B |
+| UC-AUTH-05 Hồ sơ | Có | Ảnh đại diện lưu MinIO; Minh làm sau cùng trong phần auth |
 | UC-TEAM-01 đến UC-TEAM-05 | Có | |
 | UC-TEAM-06 Chính sách giám sát nhóm | Một phần | Tạo `team_focus_policies` mặc định khi tạo nhóm. Endpoint và SCR-07 ở giai đoạn 4, vì cần danh mục ứng dụng của focus-service |
 | UC-TEAM-07 Chế độ LLM, thời gian lưu | Một phần | Tạo `team_settings` mặc định khi tạo nhóm, `llm_mode = EXTERNAL_API` (C04). Endpoint và SCR-07 ở giai đoạn 3, vì cần `/internal/llm-modes` của ai-service |
@@ -42,7 +45,7 @@ Bước 5 cần notification-service bản tối thiểu (mục "Người A"). N
 | Thành phần | Vào giai đoạn 1 |
 |---|---|
 | Endpoint `/internal/users/batch` của auth | Có, team-service cần để lấy tên thành viên |
-| Endpoint `/internal/teams/**` của team | Có, làm cuối giai đoạn. meeting-service dùng ở giai đoạn 2 |
+| Endpoint `/internal/teams/**` của team | Có, làm sớm trong phần team vì Duy dùng cho meeting-service |
 | Topic `user.registered`, `team.member-invited`, `team.member-joined`, `team.member-removed` | Phát qua outbox. Consumer ở notification-service bản tối thiểu |
 | Realm Keycloak | Đủ client cho cả 7 service ngay từ đầu, để giai đoạn sau không phải sửa realm |
 | `init-topics.sh` | Đủ 29 topic và 5 DLQ |
@@ -51,25 +54,32 @@ Bước 5 cần notification-service bản tối thiểu (mục "Người A"). N
 
 ## Chia việc
 
-Bốn phần dưới làm song song được. Mỗi người làm theo lát dọc (mục 5 bước 7 COMMON-ARCHITECTURE): migration, entity, repository, service, controller, route Gateway, rồi màn hình nếu có.
+Mỗi người phụ trách service của mình từ đầu đến cuối dự án và làm độc lập, song song ngay từ giai đoạn 1. Giai đoạn chỉ là mốc ghép thử các phần với nhau, không bắt ai chờ ai. Phần của ai chưa xong thì người khác dùng mock hoặc message mẫu (mục "Làm song song").
 
-### Người A: hạ tầng, Gateway, notification tối thiểu
+| Người | Phụ trách cả dự án | Việc trong giai đoạn 1 |
+|---|---|---|
+| Minh | Hạ tầng, auth-service, team-service, notification-service; màn hình SCR-01 đến SCR-07, SCR-18 | Chạy thử khung, CI, auth-service, team-service, notification tối thiểu, màn hình SCR-01 đến SCR-06 |
+| Duy | api-gateway, meeting-service, task-service; màn hình cuộc họp, biên bản, công việc | Nhận và đối chiếu Gateway; bắt đầu meeting-service: lên lịch, sửa, hủy, xem cuộc họp |
+| Nam | ai-service; màn hình phiên âm, hỏi đáp | Thử STT trên GPU, ghi kết quả đo |
+| Trường | focus-service, khung desktop-app, focus engine | Vỏ Electron, IPC, phiên đăng nhập, api client và layout chung |
+
+Mỗi người tự làm màn hình desktop cho use case của mình, gắn vào khung của Trường. Mỗi phần làm theo lát dọc (mục 5 bước 7 COMMON-ARCHITECTURE): migration, entity, repository, service, controller, route Gateway, rồi màn hình nếu có.
+
+Mỗi người làm trên một nhánh cố định: `dev/minh`, `dev/duy`, `dev/nam`, `dev/truong`. Xong một việc thì mở pull request từ nhánh đó vào `main`. Trưởng nhóm review mọi PR; PR của trưởng nhóm do người được chọn ở trang Tổng quan của file chia việc review. Người làm dán link PR vào file chia việc, người review ghi kết quả và comment bên cạnh. Quy trình đầy đủ ở [WORKFLOW.md](../../WORKFLOW.md), bản tóm tắt ở trang "Quy trình Git" của file chia việc.
+
+### Minh: hạ tầng, notification tối thiểu
+
+Khung repo, compose, `init-topics.sh`, realm Keycloak, bucket MinIO và seed demo đã dựng sẵn ở commit `5bf8b65` (xem docs/architecture/service-skeleton.md). Minh giữ phần này và làm tiếp các việc dưới.
 
 | Việc | Đầu ra |
 |---|---|
-| Khung repo | POM gốc nhiều module, Maven Wrapper, `.gitattributes` (`*.sh text eol=lf`), `.gitignore` bổ sung, `.dockerignore`, `.env.sample` theo local-development.md |
-| Compose | `docker-compose.yml`, `docker-compose.local.yml`, `docker-compose.gpu.yml` (khung, chưa có ai-service). Kafka, Kafka UI, Keycloak và Postgres, Mailpit, MinIO, MySQL của auth, team, notification |
-| Kafka | `infrastructure/kafka/init-topics.sh` theo docs/kafka/events.md: 29 topic, 5 DLQ, `transcript.segment-finalized` 6 partition |
-| Keycloak | `infrastructure/keycloak/meetmate-realm.json`: realm role `USER`, `ADMIN`; audience mapper `meetmate-api`; client confidential cho auth-service bật direct access grant; client `client_credentials` cho từng service với role `SVC_<TÊN>`; 4 user demo với `sub` cố định |
-| MinIO | `infrastructure/minio/`: tạo bucket lúc khởi động |
-| Seed | `db/demo/R__demo_seed.sql` trong auth, team, notification, chạy với profile `demo`: `user_profiles` của 4 user demo, "Nhóm demo" với 3 thành viên, `user_directory` |
-| api-gateway | Route theo bảng ở docs/api/README.md, kiểm JWT, `ADMIN` cho `/api/v1/admin/**`, `denyAll` cho `/internal/**`, `X-Request-Id`. CORS cho dev server Vite `http://localhost:5173`. Bản đóng gói tải giao diện từ `file://` nên gửi `Origin: null`; cách xử lý chốt khi đóng gói ở giai đoạn 5 |
+| Chạy thử khung | `docker compose up -d --build` lên đủ container; Flyway chạy xong 7 database; Keycloak import realm; `kafka-init` thoát với mã 0. Phần Gateway chạy thử cùng Duy |
 | notification-service tối thiểu | Consumer `user.registered` ghi `user_directory`; consumer `team.member-invited` gửi email `TEAM_INVITED` qua Mailpit, ghi `email_deliveries`; dedup `processed_events`; DLQ `notification.dlq` |
-| CI, nếu kịp | GitHub Actions chạy `.\mvnw.cmd -B verify` và `npm run lint`, `npm run build` của desktop khi push |
+| CI và bảo vệ nhánh | Cài GitHub theo mục "Cài đặt GitHub" của WORKFLOW.md: `main` bắt buộc PR và ít nhất 1 approve, chỉ cho merge commit. GitHub Actions chạy `.\mvnw.cmd -B verify`, pytest của ai-service, `npm run lint` và `npm run build` của desktop |
 
 Thông báo trong app, STOMP và các loại thông báo khác của notification-service ở giai đoạn 2.
 
-### Người B: auth-service
+### Minh: auth-service
 
 | Việc | Đầu ra |
 |---|---|
@@ -81,19 +91,60 @@ Thông báo trong app, STOMP và các loại thông báo khác của notificatio
 | Outbox | `user.registered` trong transaction tạo `user_profiles` |
 | Admin, nếu kịp | `/admin/users`, `/admin/users/{id}`, `/disable`, `/enable`, ghi `admin_audit_logs` |
 
-### Người C: team-service
+### Minh: team-service
 
 | Việc | Đầu ra |
 |---|---|
-| Nền | Như người B, `V1__init.sql` từ docs/database/team/init.sql |
+| Nền | Như auth-service, `V1__init.sql` từ docs/database/team/init.sql |
 | Tạo nhóm | `teams`, `team_members` (người tạo là `OWNER`), `team_settings` và `team_focus_policies` mặc định trong cùng transaction |
 | Endpoint | `/teams` GET, POST; `/teams/{id}` GET, PATCH; `/teams/join`; `/members`; `/members/{userId}` DELETE; `/ownership-transfer`; `/leave`; `/invitations` GET, POST; `/revoke`; `/resend`; `/invite-code` POST, DELETE; `/team-invitations/me`; `/accept`; `/decline` |
 | Quy tắc | Tối đa 50 thành viên (V04); mã mời 8 ký tự, lời mời và mã hiệu lực 7 ngày (V05); `OWNER` không rời nhóm khi chưa chuyển quyền (`OWNER_CANNOT_LEAVE`), không tự xóa mình (`CANNOT_REMOVE_SELF`) |
 | Tên thành viên | Gọi auth `/internal/users/batch` bằng token `client_credentials`, có timeout và cache ngắn |
 | Outbox | `team.member-invited`, `team.member-joined`, `team.member-removed` |
-| Nội bộ | `/internal/teams/{id}/members`, `/members/{userId}`, `/meeting-defaults` |
+| Nội bộ | `/internal/teams/{id}/members`, `/members/{userId}`, `/meeting-defaults`. Duy dùng cho meeting-service nên làm sớm trong phần team |
 
-### Người D: desktop
+### Minh: màn hình
+
+| Việc | Đầu ra |
+|---|---|
+| Màn hình | SCR-01 đăng nhập, SCR-02 đăng ký và OTP, SCR-03 quên mật khẩu, SCR-04 hồ sơ, SCR-05 danh sách nhóm và lời mời, SCR-06 chi tiết nhóm |
+| Cách làm | Dùng layout, router, api client và kênh IPC `auth:*` của Trường. Trước khi khung xong, dựng giao diện với mock sinh từ OpenAPI |
+
+### Duy: api-gateway
+
+Khung Gateway đã code xong ở commit `5bf8b65`, build và test qua, nhưng chưa chạy thử trong Docker và chưa đối chiếu với tài liệu. Duy nhận và giữ phần này trong cả dự án.
+
+| Việc | Đầu ra |
+|---|---|
+| Đối chiếu | Route theo bảng ở docs/api/README.md, kiểm JWT, `ADMIN` cho `/api/v1/admin/**`, `denyAll` cho `/internal/**`, `X-Request-Id`. CORS cho dev server Vite `http://localhost:5173`. Bản đóng gói tải giao diện từ `file://` nên gửi `Origin: null`; cách xử lý chốt khi đóng gói ở giai đoạn 5 |
+| Chạy thử ở M1 | Cùng Minh: Gateway trả `UP`, kiểm được token user demo, gọi `/internal/**` qua Gateway bị chặn, gọi `/admin/**` bằng `USER` bị 403 |
+| Giữ route | Thêm route khi service mở endpoint hoặc WebSocket mới; review PR có sửa route của người khác |
+
+Giai đoạn 5 Duy thay luật theo tiền tố bằng luật theo method và path, thêm timeout riêng cho upload và LLM, chốt CORS cho bản đóng gói.
+
+### Duy: bắt đầu meeting-service
+
+Phần meeting-service không nằm trong tiêu chí xong của giai đoạn 1. Duy làm sớm để giai đoạn 2 chỉ còn ghép với ai-service và desktop.
+
+| Việc | Đầu ra |
+|---|---|
+| Nền | Entity, repository theo docs/database/meeting; `V1__init.sql` đã có trong khung |
+| Lên lịch, sửa, hủy, xem | UC-MEET-01, UC-MEET-02, UC-MEET-03 theo docs/api/meeting-service-openapi.yaml; outbox `meeting.scheduled`, `meeting.updated`, `meeting.cancelled` |
+| Gọi team-service | Client cho `/internal/teams/{id}/members/{userId}` và `/meeting-defaults`. Khi team-service chưa xong, test bằng mock sinh từ docs/api/team-service-openapi.yaml |
+| Nghe `team.member-removed` | Consumer bỏ người khỏi cuộc họp chưa kết thúc; dedup `processed_events`; test bằng docs/kafka/samples/team.member-removed.json |
+
+### Nam: thử STT trên GPU
+
+Phiên âm trực tiếp là phần rủi ro lớn nhất của dự án, nên Nam đo trước khi viết ai-service thật.
+
+| Việc | Đầu ra |
+|---|---|
+| Thử STT | faster-whisper bản `small` `int8` trên RTX 3050 4 GB, chạy cùng pyannote, với file mẫu ở docs/ai/examples |
+| Đo | Độ trễ mỗi đoạn, VRAM, chất lượng phiên âm tiếng Việt; ghi vào docs/ai/evaluation.md |
+| Đề xuất | Nếu kết quả không đạt, đề xuất model hoặc cách chạy khác để nhóm chốt trước giai đoạn 2 |
+| Nếu kịp | Dockerfile ai-service dùng image có CUDA và cuDNN, kiểm với docker-compose.gpu.yml |
+
+### Trường: khung desktop
 
 | Việc | Đầu ra |
 |---|---|
@@ -101,31 +152,30 @@ Thông báo trong app, STOMP và các loại thông báo khác của notificatio
 | IPC | `src/shared/ipc.ts` với các kênh `auth:*`; kiểm tham số bằng Zod; preload công bố `window.meetmate` |
 | Phiên đăng nhập | `TokenStore` với `safeStorage`, `AuthManager` có khóa refresh, sự kiện `auth:token-refreshed`, `auth:session-ended` |
 | Renderer | React Router, layout, TanStack Query, api client theo mục 17 COMMON-ARCHITECTURE và desktop.md, bảng lỗi theo `code`, `useAction` |
-| Màn hình | SCR-01 đăng nhập, SCR-02 đăng ký và OTP, SCR-03 quên mật khẩu, SCR-04 hồ sơ, SCR-05 danh sách nhóm và lời mời, SCR-06 chi tiết nhóm |
+| Hướng dẫn | Ghi cách thêm một màn hình mới vào khung, để Minh, Duy, Nam tự gắn màn hình của mình |
 | Hồ sơ dev | Biến `MEETMATE_PROFILE` để chạy hai tài khoản trên một máy |
 | Kiểm | Vitest cho adapter, schema IPC, khóa refresh; checklist bảo mật trong desktop.md phần áp dụng được |
 
-Tray, thông báo Windows, deep link và updater ở giai đoạn 5.
+Tray, thông báo Windows, deep link và updater ở giai đoạn 5. Khung xong ở M2 thì Trường bắt đầu focus-service và focus engine, không chờ giai đoạn 4.
 
 ## Thứ tự và mốc
 
 ```mermaid
 flowchart LR
-    A1[A: khung repo, compose hạ tầng, realm, topic] --> M1{{M1: khung chạy}}
-    B1[B: nền auth, Keycloak client] --> M1
-    C1[C: nền team] --> M1
-    D1[D: vỏ Electron, IPC, api client] --> M1
-    M1 --> B2[B: đăng ký, đăng nhập, hồ sơ]
-    M1 --> D2[D: SCR-01 đến SCR-04]
+    A1[Minh: chạy thử khung, nền auth, nền team] --> M1{{M1: khung chạy}}
+    D1[Trường: vỏ Electron, IPC, api client] --> M1
+    M1 --> B2[Minh: đăng ký, đăng nhập, hồ sơ, SCR-01 đến SCR-04]
     B2 --> M2{{M2: đăng nhập trên desktop}}
-    D2 --> M2
-    M1 --> A2[A: Gateway đủ route, notification tối thiểu]
-    M2 --> C2[C: nhóm, lời mời, thành viên]
-    M2 --> D3[D: SCR-05, SCR-06]
+    M1 --> A2[Minh: notification tối thiểu]
+    M1 --> G1[Duy: Gateway đủ route, đối chiếu docs]
+    G1 --> M2
+    M2 --> C2[Minh: nhóm, lời mời, thành viên, SCR-05, SCR-06]
     A2 --> M3{{M3: nhóm trên desktop}}
     C2 --> M3
-    D3 --> M3
     M3 --> M4{{M4: kiểm chứng giai đoạn 1}}
+    E1[Duy: meeting-service với mock team] -.-> G2[[Giai đoạn 2]]
+    F1[Nam: thử STT trên GPU] -.-> G2
+    M2 -.-> T2[Trường: bắt đầu focus-service] -.-> G2
 ```
 
 | Mốc | Xong khi | Ngày |
@@ -135,10 +185,16 @@ flowchart LR
 | M3. Nhóm | Bước 5 đến 8 chạy qua Gateway | Chưa gán |
 | M4. Kiểm chứng | Cả kịch bản và bảng kiểm chứng dưới đạt trên máy sạch | Chưa gán |
 
-Trước M1, người B, C, D không phải chờ người A:
+Đường nét đứt là việc làm song song, không chặn mốc nào của giai đoạn 1. Ngày của mốc M4 là deadline giai đoạn 1 trong file chia việc.
 
-- B và C chạy service bằng IDE với `docker-compose.local.yml` bản tạm (chỉ MySQL của mình và Keycloak dùng realm tạm).
-- D dựng màn hình với mock server sinh từ OpenAPI, ví dụ `npx @stoplight/prism-cli mock docs/api/auth-service-openapi.yaml`. Mock chỉ để làm giao diện; M2 phải chạy với service thật.
+### Làm song song
+
+Không ai phải chờ phần của người khác:
+
+- Minh, Duy chạy service bằng IDE với `docker-compose.local.yml`, chỉ có hạ tầng trong Docker.
+- Khi cần gọi service chưa xong, dùng mock sinh từ OpenAPI, ví dụ `npx @stoplight/prism-cli mock docs/api/team-service-openapi.yaml`. Màn hình cũng dựng với mock trước. Mốc M2 và M3 phải chạy với service thật.
+- Consumer Kafka test bằng message mẫu ở docs/kafka/samples/, không cần service phát chạy thật.
+- Đổi hợp đồng (OpenAPI, Kafka, database) thì sửa docs/ trước, trong cùng PR, và cần người phụ trách bên bị ảnh hưởng approve.
 
 ## Kiểm chứng
 
@@ -162,32 +218,38 @@ Cập nhật khi xong từng phần. "Đã đối chiếu" nghĩa là đã so co
 
 | Phần | Người | Đã code | Đã đối chiếu | Ghi chú |
 |---|---|---|---|---|
-| Khung repo, compose, `.env.sample` | A | Có | Chưa | Dựng sẵn cả 6 service Java và ai-service (xem docs/architecture/service-skeleton.md) |
-| `init-topics.sh` | A | Có | Chưa | |
-| Realm Keycloak, seed | A | Có | Chưa | |
-| api-gateway | A | Có | Chưa | Route và quyền theo tiền tố path |
-| notification-service tối thiểu | A | Chưa | Chưa | |
-| auth-service: đăng ký, OTP | B | Chưa | Chưa | |
-| auth-service: đăng nhập, refresh, đăng xuất | B | Chưa | Chưa | |
-| auth-service: hồ sơ, ảnh, đổi mật khẩu | B | Chưa | Chưa | |
-| auth-service: quên mật khẩu | B | Chưa | Chưa | |
-| auth-service: `/internal/users/batch` | B | Chưa | Chưa | |
-| auth-service: admin | B | Chưa | Chưa | Nếu kịp |
-| team-service: nhóm, cài đặt mặc định | C | Chưa | Chưa | |
-| team-service: lời mời, mã mời | C | Chưa | Chưa | |
-| team-service: thành viên, chuyển quyền, rời nhóm | C | Chưa | Chưa | |
-| team-service: `/internal/teams/**` | C | Chưa | Chưa | |
-| desktop: vỏ Electron, IPC, phiên đăng nhập | D | Chưa | Chưa | |
-| desktop: SCR-01 đến SCR-04 | D | Chưa | Chưa | |
-| desktop: SCR-05, SCR-06 | D | Chưa | Chưa | |
+| Khung repo, compose, `.env.sample` | Minh | Có | Chưa | Dựng sẵn cả 6 service Java và ai-service (xem docs/architecture/service-skeleton.md) |
+| `init-topics.sh` | Minh | Có | Chưa | |
+| Realm Keycloak, seed | Minh | Có | Chưa | |
+| api-gateway | Duy | Có | Chưa | Route và quyền theo tiền tố path |
+| notification-service tối thiểu | Minh | Chưa | Chưa | |
+| auth-service: đăng ký, OTP | Minh | Chưa | Chưa | |
+| auth-service: đăng nhập, refresh, đăng xuất | Minh | Chưa | Chưa | |
+| auth-service: hồ sơ, ảnh, đổi mật khẩu | Minh | Chưa | Chưa | |
+| auth-service: quên mật khẩu | Minh | Chưa | Chưa | |
+| auth-service: `/internal/users/batch` | Minh | Chưa | Chưa | |
+| auth-service: admin | Minh | Chưa | Chưa | Nếu kịp |
+| team-service: nhóm, cài đặt mặc định | Minh | Chưa | Chưa | |
+| team-service: lời mời, mã mời | Minh | Chưa | Chưa | |
+| team-service: thành viên, chuyển quyền, rời nhóm | Minh | Chưa | Chưa | |
+| team-service: `/internal/teams/**` | Minh | Chưa | Chưa | |
+| desktop: vỏ Electron, IPC, phiên đăng nhập | Trường | Chưa | Chưa | |
+| desktop: SCR-01 đến SCR-04 | Minh | Chưa | Chưa | |
+| desktop: SCR-05, SCR-06 | Minh | Chưa | Chưa | |
+| meeting-service: lên lịch, sửa, hủy, xem | Duy | Chưa | Chưa | Làm song song, ghép ở giai đoạn 2 |
+| Thử STT trên GPU | Nam | Chưa | Không áp dụng | Kết quả ở docs/ai/evaluation.md |
 
 ## Câu hỏi cần nhóm chốt
 
 | Câu hỏi | Vì sao cần | Đề xuất |
 |---|---|---|
-| Ai làm phần A, B, C, D | Bảng đối chiếu và mốc cần tên người | Người quen Docker và Spring Cloud làm A; người làm desktop nên là người sẽ làm focus engine ở giai đoạn 4 |
-| Ngày cho từng mốc | Mốc chưa có ngày thì khó biết trễ | Nhóm tự ước lượng sau khi xem bảng chia việc |
-| Làm thẳng trên `main` hay qua pull request | Mục 23.4 COMMON-ARCHITECTURE để chủ repo chốt, ghi vào `WORKFLOW.md` | Bốn người cùng sửa, nên dùng nhánh và pull request; ít nhất một người khác xem trước khi merge |
+| Ngày cho từng mốc | Mốc chưa có ngày thì khó biết trễ | Trưởng nhóm điền deadline giai đoạn ở trang Tổng quan của file chia việc, rồi chép ngày M1 đến M4 vào đây |
 | Giữ test tự động ở mức nào | Mục 23.3 COMMON-ARCHITECTURE để dự án quyết định | Unit test cho `ServiceImpl` và `SecurityConfig` của mỗi service, Vitest cho phần desktop đã ghi ở trên |
 
-Các câu trả lời cần ghi vào decision log từ C17.
+Đã chốt ngày 2026-12-13, cần ghi vào decision log từ C17:
+
+| Nội dung | Quyết định |
+|---|---|
+| Người phụ trách | Minh: hạ tầng, auth, team, notification. Duy: api-gateway, meeting, task. Nam: ai-service. Trường: focus-service, khung desktop, focus engine |
+| Cách làm | Mỗi người làm độc lập, song song phần của mình; giai đoạn là mốc ghép thử |
+| Git | Mỗi người một nhánh cố định `dev/<tên>`, mỗi nhánh một PR mở tại một thời điểm, merge bằng merge commit. Trưởng nhóm review mọi PR. Link PR và kết quả review ghi ở file chia việc |

@@ -1000,7 +1000,7 @@ meetmate/
 ├── docker-compose.yml, docker-compose.local.yml, docker-compose.gpu.yml, .env.sample
 ├── COMMON-ARCHITECTURE.md
 ├── SYSTEM-OVERVIEW.md              # tài liệu này
-├── README.md, SKILL.md, WORKFLOW.md
+├── README.md, WORKFLOW.md
 ```
 
 ---

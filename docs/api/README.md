@@ -52,7 +52,7 @@ Thay cho bảng ở mục 7.1 SYSTEM-OVERVIEW. Route cụ thể đặt trước 
 | `/api/v1/admin/teams/**` | team | `ADMIN` |
 | `/api/v1/meetings/**` | meeting | Gồm biên bản `/meetings/{id}/minutes/**` |
 | `/api/v1/admin/meetings/**` | meeting | `ADMIN` |
-| `/api/v1/transcripts/**`, `/api/v1/recordings/**`, `/api/v1/ai/**` | ai | Upload file dùng timeout dài (route riêng) |
+| `/api/v1/transcripts/**`, `/api/v1/recordings/**`, `/api/v1/ai/**` | ai | `/recordings/uploads/**`, `/transcripts/{meetingId}/questions` và `/admin/ai/settings/test` đi route riêng timeout 120 giây; route khác 10 giây |
 | `/api/v1/admin/ai/**` | ai | `ADMIN` |
 | `/api/v1/tasks/**` | task | |
 | `/api/v1/admin/tasks/**` | task | `ADMIN` |
@@ -62,6 +62,10 @@ Thay cho bảng ở mục 7.1 SYSTEM-OVERVIEW. Route cụ thể đặt trước 
 | `/ws/audio` | ai | WebSocket nhị phân, handshake `permitAll`, JWT trong frame đầu |
 | `/ws/realtime` | notification | STOMP, handshake `permitAll`, JWT trong frame `CONNECT` |
 | `/internal/**` | Không route | `denyAll` |
+
+Gateway chỉ cho phép đúng các path trên; path khác bị chặn (403, hoặc 401 khi chưa đăng nhập). Thêm endpoint ngoài các tiền tố này thì sửa cả bảng, `application.yml` và `SecurityConfig` của api-gateway. Test `GatewayRouteSecurityTest` kiểm bảng này.
+
+CORS chỉ bật ở Gateway. Header request được phép: `Authorization`, `Content-Type`, `Idempotency-Key`, `If-None-Match`, `Accept`. Header response cho renderer đọc: `X-Request-Id`, `WWW-Authenticate`, `Content-Disposition`, `ETag`. Thêm header vào OpenAPI thì thêm vào danh sách này.
 
 ## REST nội bộ
 

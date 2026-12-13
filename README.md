@@ -138,6 +138,7 @@ MeetMate/
 ├── .env.sample
 ├── COMMON-ARCHITECTURE.md
 ├── SYSTEM-OVERVIEW.md
+├── WORKFLOW.md
 └── README.md
 ```
 
@@ -243,6 +244,7 @@ Realm Keycloak `meetmate` import sẵn một user cho mỗi vai trò (`USER`, `A
 |---|---|
 | [SYSTEM-OVERVIEW.md](SYSTEM-OVERVIEW.md) | Bài toán, actor, kiến trúc, luồng xử lý, máy trạng thái, danh sách use case, câu hỏi cần chốt |
 | [COMMON-ARCHITECTURE.md](COMMON-ARCHITECTURE.md) | Quy ước kiến trúc và code dùng chung: phân lớp backend, bảo mật, REST, Kafka, Docker, checklist |
+| [WORKFLOW.md](WORKFLOW.md) | Quy trình Git của nhóm: nhánh `dev/<tên>`, commit, pull request, review, merge, cài đặt GitHub |
 | [docs/project-clarifications.md](docs/project-clarifications.md) | Decision log: C01 đến C16 đã chốt (C16 thay C14) |
 | [docs/use-cases/](docs/use-cases/README.md) | Đặc tả 57 use case theo 9 nhóm chức năng, danh sách màn hình, mã lỗi dùng chung |
 | [docs/api/](docs/api/README.md) | OpenAPI 3.0.3 của 7 service, quy ước REST, route Gateway, giao thức WebSocket |
@@ -261,7 +263,7 @@ Realm Keycloak `meetmate` import sẵn một user cho mỗi vai trò (`USER`, `A
 - Hợp đồng trước, code sau: sửa OpenAPI, Kafka contract hoặc migration trong cùng thay đổi với code.
 - Quyết định mới ghi vào decision log với mã `Cxx`; comment trong code trỏ về mã đó.
 - Không commit `.env`, API key, file audio hay dữ liệu cuộc họp thật.
-- Mỗi tính năng làm trên một nhánh riêng, mở pull request để thành viên khác review trước khi merge.
+- Mỗi người làm trên một nhánh cố định `dev/<tên>`, xong mỗi việc thì mở pull request vào `main`. Trưởng nhóm review mọi PR; không ai tự approve PR của mình. Chi tiết ở [WORKFLOW.md](WORKFLOW.md).
 
 ## Lộ trình
 

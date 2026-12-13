@@ -2415,7 +2415,7 @@ Decision/câu hỏi → migration → entity → repository/CAS → DTO/mapper �
 - Mỗi thay đổi tập trung một mục kiểm tra được; migration và hợp đồng đi cùng code.
 - Không force-push nhánh dùng chung; không commit `.env`, token, mật khẩu.
 - Mô tả PR: vấn đề, kết quả, cách kiểm tra, phụ thuộc còn mở.
-- Chính sách nhánh (làm thẳng main hay qua PR) do chủ repo chốt và ghi vào `WORKFLOW.md`.
+- Chính sách nhánh (làm thẳng main hay qua PR) do chủ repo chốt và ghi vào `WORKFLOW.md`. MeetMate đã chốt ở [WORKFLOW.md](WORKFLOW.md).
 
 ---
 

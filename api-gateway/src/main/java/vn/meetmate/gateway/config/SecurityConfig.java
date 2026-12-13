@@ -123,8 +123,10 @@ public class SecurityConfig {
         CorsConfiguration cors = new CorsConfiguration();
         cors.setAllowedOrigins(allowed);
         cors.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        cors.setAllowedHeaders(List.of("Authorization", "Content-Type", "Idempotency-Key", "Accept"));
-        cors.setExposedHeaders(List.of("X-Request-Id", "WWW-Authenticate", "Content-Disposition"));
+        // Theo header khai trong OpenAPI: Idempotency-Key (team, meeting, task), If-None-Match (danh mục ứng dụng của
+        // focus); ETag do ai (từng phần file ghi âm) và focus (danh mục) trả, Content-Disposition khi xuất biên bản.
+        cors.setAllowedHeaders(List.of("Authorization", "Content-Type", "Idempotency-Key", "If-None-Match", "Accept"));
+        cors.setExposedHeaders(List.of("X-Request-Id", "WWW-Authenticate", "Content-Disposition", "ETag"));
         cors.setAllowCredentials(false);
         cors.setMaxAge(3600L);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
