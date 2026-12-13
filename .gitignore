@@ -1,0 +1,55 @@
+# Secret và biến môi trường (chỉ commit file mẫu)
+.env
+.env.*
+!.env.sample
+!.env.example
+
+# IDE và hệ điều hành
+.idea/
+*.iml
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Java / Maven
+target/
+!.mvn/wrapper/maven-wrapper.jar
+*.class
+hs_err_pid*.log
+
+# Node / Electron (desktop-app)
+node_modules/
+desktop-app/out/
+desktop-app/dist/
+desktop-app/release/
+*.tsbuildinfo
+npm-debug.log*
+
+# Python (ai-service)
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Model AI tải về khi chạy (faster-whisper, pyannote, MediaPipe)
+ai-service/models/
+.cache/
+
+# Dữ liệu cục bộ khi dev: audio ghi thật, volume Docker gắn ra thư mục
+/data/
+/recordings/
+
+# Log
+logs/
+*.log
+
+# Ghi chú trạng thái cá nhân (mục 22 COMMON-ARCHITECTURE)
+*-STATUS.md
+
+# Cấu hình cá nhân của Claude Code
+.claude/settings.local.json
