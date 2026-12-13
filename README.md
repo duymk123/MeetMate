@@ -111,7 +111,7 @@ flowchart LR
 | Desktop | Electron, electron-vite, React 19, TypeScript, Tailwind CSS 4, shadcn/ui, TanStack Query, React Hook Form + Zod |
 | Xử lý trên máy | MediaPipe Tasks Vision (khuôn mặt, hướng đầu), theo dõi cửa sổ foreground và thời gian rảnh tay |
 | Backend | Java 21, Spring Boot 3.5, Spring Cloud Gateway, Spring Security OAuth2 Resource Server, Spring Data JPA, Flyway |
-| AI | Python, FastAPI, faster-whisper (PhoWhisper hoặc Whisper large-v3), Silero VAD, pyannote.audio, lớp LLM provider đổi được |
+| AI | Python, FastAPI, faster-whisper (PhoWhisper hoặc Whisper, cỡ model chốt sau khi đo theo C16), Silero VAD, pyannote.audio, lớp LLM provider đổi được |
 | Dữ liệu | MySQL 8.4 (mỗi service một DB), MinIO cho audio |
 | Messaging | Kafka (KRaft), Spring Kafka, aiokafka |
 | Identity | Keycloak 26 |
@@ -152,7 +152,7 @@ Hiện repo mới có ba file Markdown ở gốc và `docs/project-clarification
 | JDK 21 | Build và chạy service Java bằng IDE |
 | Node.js 20 trở lên | Chạy ứng dụng desktop |
 | Python 3.11 | Chạy ai-service ngoài Docker |
-| GPU NVIDIA + CUDA (tùy chọn) | Phiên âm nhanh hơn; không có GPU thì faster-whisper chạy trên CPU |
+| GPU NVIDIA | Laptop của nhóm có RTX 3050 4 GB (C16). Docker Desktop dùng GPU qua WSL 2. Không có GPU thì faster-whisper chạy CPU |
 
 ### Cấu hình
 
@@ -165,8 +165,9 @@ Copy-Item .env.sample .env
 | Biến | Dùng cho |
 |---|---|
 | `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL` | ai-service gọi LLM |
-| `STT_MODEL`, `STT_DEVICE`, `STT_COMPUTE_TYPE` | Model phiên âm và nơi chạy. Mặc định khi dev là `small`, `cpu`, `int8`; máy GPU chung dùng model lớn với `cuda` |
+| `STT_MODEL`, `STT_DEVICE`, `STT_COMPUTE_TYPE`, `DIARIZATION_DEVICE` | Model phiên âm và nơi chạy. Mặc định `small`, `cuda`, `int8`, `cuda` (C16); model đổi khi nhóm chốt. Máy không có GPU NVIDIA đặt `cpu` |
 | `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD` | MinIO |
+| `HF_TOKEN` | Tải model tách người nói pyannote (chế độ `HOST_LOOPBACK`, `ROOM`, `IMPORT`) |
 | `VITE_API_BASE_URL` | Desktop gọi Gateway, mặc định `http://localhost:8080` |
 
 `.env` không được commit. Không đưa API key thật vào `.env.sample`.
@@ -174,8 +175,10 @@ Copy-Item .env.sample .env
 ### Chạy toàn bộ bằng Docker
 
 ```powershell
-docker compose up -d --build
+docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build
 ```
+
+Máy không có GPU NVIDIA bỏ `-f docker-compose.gpu.yml`.
 
 Sau đó chạy ứng dụng desktop:
 
@@ -189,7 +192,7 @@ npm --prefix desktop-app run dev
 
 ### Chạy service bằng IDE
 
-Bật hạ tầng (Kafka, Keycloak, Mailpit, MinIO):
+Bật hạ tầng (Kafka, Keycloak, Mailpit, MinIO, 7 MySQL):
 
 ```powershell
 docker compose -f docker-compose.local.yml up -d
@@ -211,7 +214,7 @@ Không chạy `docker-compose.yml` và `docker-compose.local.yml` cùng lúc vì
 
 ### Tài khoản demo
 
-Realm Keycloak `meetmate` import sẵn một user cho mỗi vai trò (`USER`, `ADMIN`). Tên đăng nhập và mật khẩu demo ghi trong `docs/local-development.md`, chỉ dùng khi dev.
+Realm Keycloak `meetmate` import sẵn một user cho mỗi vai trò (`USER`, `ADMIN`). Tên đăng nhập và mật khẩu demo ghi trong [docs/local-development.md](docs/local-development.md#tài-khoản-demo), chỉ dùng khi dev.
 
 ## Lệnh hữu ích
 
@@ -239,14 +242,15 @@ Realm Keycloak `meetmate` import sẵn một user cho mỗi vai trò (`USER`, `A
 |---|---|
 | [SYSTEM-OVERVIEW.md](SYSTEM-OVERVIEW.md) | Bài toán, actor, kiến trúc, luồng xử lý, máy trạng thái, danh sách use case, câu hỏi cần chốt |
 | [COMMON-ARCHITECTURE.md](COMMON-ARCHITECTURE.md) | Quy ước kiến trúc và code dùng chung: phân lớp backend, bảo mật, REST, Kafka, Docker, checklist |
-| [docs/project-clarifications.md](docs/project-clarifications.md) | Decision log: C01 đến C15 đã chốt |
+| [docs/project-clarifications.md](docs/project-clarifications.md) | Decision log: C01 đến C16 đã chốt (C16 thay C14) |
 | [docs/use-cases/](docs/use-cases/README.md) | Đặc tả 57 use case theo 9 nhóm chức năng, danh sách màn hình, mã lỗi dùng chung |
 | [docs/api/](docs/api/README.md) | OpenAPI 3.0.3 của 7 service, quy ước REST, route Gateway, giao thức WebSocket |
 | [docs/kafka/](docs/kafka/events.md) | Hợp đồng 29 topic Kafka, sơ đồ luồng, file mẫu JSON |
 | [docs/database/](docs/database/README.md) | DDL, ERD, ràng buộc, thời gian lưu của 7 database |
 | [docs/ai/](docs/ai/README.md) | Prompt tóm tắt, trích xuất việc, hỏi đáp; JSON schema đầu ra; cách đánh giá; cuộc họp mẫu |
+| [docs/architecture/desktop.md](docs/architecture/desktop.md) | Desktop app: process, bảo mật Electron, IPC, đăng nhập, thu âm, deep link `meetmate://`, đóng gói |
 | [docs/architecture/focus-engine.md](docs/architecture/focus-engine.md) | Focus engine trên desktop: tín hiệu S1 đến S4, bộ đếm và ngưỡng, danh mục ứng dụng, tỉ lệ tập trung, quyền riêng tư |
-| `docs/local-development.md` | Hướng dẫn chạy chi tiết, tài khoản demo (sẽ tạo) |
+| [docs/local-development.md](docs/local-development.md) | Chạy trên máy dev: hai cách chạy, biến môi trường, Keycloak, tài khoản demo, kiểm hệ thống, GPU laptop và máy demo, lỗi hay gặp |
 
 ## Quy ước làm việc
 
@@ -260,7 +264,7 @@ Realm Keycloak `meetmate` import sẵn một user cho mỗi vai trò (`USER`, `A
 
 | Giai đoạn | Nội dung | Trạng thái |
 |---|---|---|
-| 0. Thiết kế | Kiến trúc chung, tổng quan hệ thống, đặc tả 57 use case, OpenAPI, Kafka contract, database, tài liệu prompt AI, focus engine, decision log C01 đến C15 | Đang làm (các bản nháp đã có; còn chọn máy GPU) |
+| 0. Thiết kế | Kiến trúc chung, tổng quan hệ thống, decision log C01 đến C16, đặc tả 57 use case. Hợp đồng: OpenAPI, Kafka, database, prompt AI. Kiến trúc: focus engine, desktop, hướng dẫn chạy local | Đang làm (các bản nháp đã có; còn đo model STT và chọn máy demo) |
 | 1. Nền | Khung repo, Docker Compose, Keycloak, Gateway, auth, team, đăng nhập trên desktop | Chưa bắt đầu |
 | 2. Họp và phiên âm | meeting-service, phiên âm trực tiếp, hub realtime | Chưa bắt đầu |
 | 3. Biên bản và công việc | Tóm tắt, trích xuất công việc, duyệt và giao việc | Chưa bắt đầu |

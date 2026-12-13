@@ -44,7 +44,7 @@ erDiagram
 | Bảng | Nội dung | Ghi chú |
 |---|---|---|
 | `user_directory` | Email, tên để gửi thông báo | Dựng từ `user.registered`; gặp `userId` chưa có thì gọi auth-service rồi lưu |
-| `notifications` | Thông báo trong app | 19 loại, khớp `NotificationType` |
+| `notifications` | Thông báo trong app | 19 loại, khớp `NotificationType`. `link` theo bảng deep link ở [desktop.md](../../architecture/desktop.md#liên-kết-meetmate) |
 | `notification_preferences` | Tùy chọn khác mặc định | Không có dòng là dùng mặc định |
 | `email_deliveries` | Hàng đợi và trạng thái email | Thử tối đa 5 lần; hết lượt thì `FAILED` |
 | `meeting_reminders` | Lịch nhắc 15 phút trước giờ họp | Một dòng mỗi cuộc họp `SCHEDULED` |

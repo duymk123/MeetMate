@@ -67,7 +67,7 @@ Dữ liệu cấu hình:
 |---|---|
 | Chế độ LLM `EXTERNAL_API` | Bật hay tắt; tên nhà cung cấp và model; trạng thái key (đã cấu hình hay chưa, theo BR-ADM-02) |
 | Chế độ LLM `INTERNAL` | Bật hay tắt; địa chỉ model nội bộ, tên model |
-| Model STT | Chọn trong các model đã cài trên máy STT (C14) |
+| Model STT | Chọn trong các model đã cài trên máy STT (C16) |
 | Phiên bản prompt | Chọn phiên bản đang dùng cho tóm tắt và trích xuất; prompt được sửa qua pull request trong `ai-service/app/prompts/`, không sửa trên giao diện |
 
 Luồng chính:

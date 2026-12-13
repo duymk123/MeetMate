@@ -4,7 +4,7 @@ Mỗi service một file OpenAPI 3.0.3. File này ghi quy ước chung, bảng r
 
 | Phiên bản | Ngày | Trạng thái |
 |---|---|---|
-| 0.1 | 2026-12-13 | Bản nháp, theo đặc tả use case 0.2 và decision log C01 đến C15 |
+| 0.1 | 2026-12-13 | Bản nháp, theo đặc tả use case 0.2 và decision log C01 đến C15 (C16 chỉ đổi máy chạy STT, không đổi API) |
 
 ## Danh sách file
 

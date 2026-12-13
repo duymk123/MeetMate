@@ -5,7 +5,7 @@
 | Mục | Giá trị |
 |---|---|
 | Tên sản phẩm | MeetMate |
-| Phiên bản tài liệu | 0.4 (đã cập nhật theo C01 đến C15) |
+| Phiên bản tài liệu | 0.4 (đã cập nhật theo C01 đến C16) |
 | Ngày lập | 2026-12-13 |
 | Khung kiến trúc | [COMMON-ARCHITECTURE.md](COMMON-ARCHITECTURE.md) |
 | Decision log | [docs/project-clarifications.md](docs/project-clarifications.md) |
@@ -118,7 +118,7 @@ Theo nguyên tắc P4 và P6 của COMMON-ARCHITECTURE, JWT chỉ mang hai role 
 |---|---|---|
 | Keycloak | Tài khoản, mật khẩu, phiên, role, token service-to-service | Theo mục 12 COMMON-ARCHITECTURE |
 | Dịch vụ LLM | Tóm tắt, trích xuất công việc | Mỗi nhóm chọn API bên ngoài hoặc model chạy nội bộ (C04) |
-| Engine STT | Phiên âm tiếng Việt | Tự host trong ai-service: faster-whisper với model PhoWhisper hoặc Whisper large-v3 (C03) |
+| Engine STT | Phiên âm tiếng Việt | Tự host trong ai-service: faster-whisper với model PhoWhisper hoặc Whisper (C03), cỡ model chốt sau khi đo trên laptop của nhóm (C16) |
 | SMTP (Mailpit khi dev) | Email lời mời, OTP, biên bản, nhắc hạn | |
 | Object storage (MinIO) | Lưu file audio | Thêm mới so với stack chuẩn vì audio không nên nằm trong MySQL |
 | Ứng dụng họp (Meet, Zoom, Teams) | Nơi cuộc họp diễn ra | MeetMate không gọi API của chúng, chỉ chạy cạnh |
@@ -289,7 +289,7 @@ Phần backend Java, Keycloak, Kafka, MySQL, Docker giữ đúng mục 4 COMMON-
 | Theo dõi cửa sổ | Thư viện đọc cửa sổ đang active (`get-windows`), `powerMonitor` của Electron | Lấy tiến trình foreground và thời gian rảnh tay |
 | Thị giác trên máy | MediaPipe Tasks Vision (Face Landmarker) chạy trong Web Worker | Phát hiện có mặt, hướng đầu, không gửi ảnh ra ngoài |
 | Service AI | Python, FastAPI, Uvicorn, PyJWT, PyMySQL | Theo mục 18 COMMON-ARCHITECTURE |
-| STT | faster-whisper (CTranslate2), model PhoWhisper hoặc Whisper large-v3, Silero VAD | Hỗ trợ tiếng Việt, chạy được trên GPU hoặc CPU |
+| STT | faster-whisper (CTranslate2), model PhoWhisper hoặc Whisper cỡ vừa với 4 GB VRAM (C16), Silero VAD | Hỗ trợ tiếng Việt, chạy được trên GPU hoặc CPU |
 | Tách người nói | pyannote.audio | Chỉ dùng cho chế độ `HOST_LOOPBACK`, `ROOM` và `IMPORT` |
 | LLM | Lớp `LlmProvider` có hai bản cài: gọi API bên ngoài, gọi model nội bộ | Mỗi nhóm chọn một bản cài; đổi nhà cung cấp không sửa pipeline (C04) |
 | Kafka cho Python | aiokafka | Consumer và producer bất đồng bộ trong FastAPI |
@@ -337,7 +337,7 @@ flowchart LR
         UI[Màn hình]
         API[lib/api/client.ts]
         AUD[AudioWorklet<br/>thu và nén audio]
-        ENG[Focus engine<br/>tính điểm, nhắc riêng]
+        ENG[Focus engine<br/>bộ đếm, nhắc riêng]
         VIS[Web Worker<br/>MediaPipe]
     end
     UI --> API
@@ -348,7 +348,7 @@ flowchart LR
     BRIDGE <--> Main
 ```
 
-Quy tắc bảo mật Electron: `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, có Content Security Policy, renderer chỉ gọi được các hàm preload công bố. Renderer không đọc file hệ thống và không giữ refresh token.
+Quy tắc bảo mật Electron: `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, có Content Security Policy, renderer chỉ gọi được các hàm preload công bố. Renderer không đọc file hệ thống và không giữ refresh token. Kênh IPC, CSP, thu âm, deep link, đóng gói ở [desktop.md](docs/architecture/desktop.md).
 
 ### 5.2. Thu âm
 
@@ -1022,7 +1022,7 @@ Mỗi giai đoạn kết thúc bằng một luồng chạy được qua Gateway,
 
 ## 15. Quyết định đã chốt
 
-Chủ dự án chốt C01 đến C15 ngày 2026-12-13. Lý do và ảnh hưởng của từng mục ghi trong [docs/project-clarifications.md](docs/project-clarifications.md).
+Chủ dự án chốt C01 đến C16 ngày 2026-12-13; C16 thay C14. Lý do và ảnh hưởng của từng mục ghi trong [docs/project-clarifications.md](docs/project-clarifications.md).
 
 | Mã | Chủ đề | Chốt |
 |---|---|---|
@@ -1039,10 +1039,11 @@ Chủ dự án chốt C01 đến C15 ngày 2026-12-13. Lý do và ảnh hưởng
 | C11 | Ai tạo cuộc họp | Mọi thành viên nhóm, người tạo là chủ trì |
 | C12 | Đồng bộ lịch ngoài | Không ở giai đoạn đầu |
 | C13 | Số ngày lưu | Audio 7 ngày (admin chỉnh 0 đến 30); giải trình 7 ngày, chủ trì xử lý thêm 7 ngày; phiên âm mặc định 90 ngày (30, 90, 180, 365); biên bản mặc định không tự xóa (180, 365, không tự xóa) |
-| C14 | Máy chạy STT | Dev chạy CPU với model nhỏ; test tích hợp, đo hiệu năng và demo chạy một máy GPU NVIDIA chung; dự phòng thuê GPU theo giờ |
+| C14 | Máy chạy STT | Đã được thay bởi C16 |
 | C15 | Giá trị trong đặc tả use case | V01 đến V16 theo đề xuất (OTP, giới hạn nhóm, thời lượng họp, quyền xem, ngưỡng tập trung, nhắc hạn...) |
+| C16 | Máy chạy STT | Dev và demo trên laptop RTX 3050 4 GB của nhóm; STT chạy GPU, model cỡ vừa `int8` chốt sau khi đo; pyannote chuyển CPU được khi thiếu VRAM; dự phòng thuê GPU theo giờ. Thay C14 |
 
-Việc còn lại sau C14: nhóm chọn máy GPU chung (thành viên nào có GPU NVIDIA, VRAM bao nhiêu, trường có máy cho dùng không).
+Việc còn lại sau C16: đo các model STT trên laptop để chốt model, chọn laptop làm máy demo.
 
 ---
 
@@ -1050,7 +1051,7 @@ Việc còn lại sau C14: nhóm chọn máy GPU chung (thành viên nào có GP
 
 | Tài liệu | Nội dung | Phụ thuộc |
 |---|---|---|
-| `docs/project-clarifications.md` | Đã có C01 đến C15; quyết định mới thêm từ C16 | Tài liệu này |
+| `docs/project-clarifications.md` | Đã có C01 đến C16 (C16 thay C14); quyết định mới thêm từ C17 | Tài liệu này |
 | [docs/use-cases/](docs/use-cases/README.md) | Đã có bản 0.2: 57 use case, mỗi nhóm chức năng một file; actor, tiền điều kiện, luồng chính, luồng thay thế, ngoại lệ, hậu điều kiện, quy tắc nghiệp vụ, màn hình; giá trị V01 đến V16 đã chốt ở C15 | Decision log |
 | `services.md` | Không tạo riêng: mục lục endpoint theo mẫu `Method, Path, Quyền, Use case` nằm trong `docs/api/README.md` | |
 | [docs/api/](docs/api/README.md) | Đã có bản 0.1: OpenAPI 3.0.3 cho 7 service, quy ước chung, bảng route Gateway, REST nội bộ, giao thức `/ws/audio` và `/ws/realtime`. Mục lục endpoint trong README của thư mục này thay cho `services.md` | Use case |
@@ -1058,5 +1059,6 @@ Việc còn lại sau C14: nhóm chọn máy GPU chung (thành viên nào có GP
 | [docs/database/](docs/database/README.md) | Đã có bản 0.1: `init.sql` và README (ERD, ràng buộc, quy tắc ghi, ánh xạ OpenAPI) cho 7 database, 61 bảng; đã chạy thử trên MySQL 8.0 | Use case, OpenAPI, Kafka contract |
 | [docs/ai/](docs/ai/README.md) | Đã có bản 0.1: prompt `summary-v1`, `extraction-v1`, `qa-v1`; JSON schema đầu ra; bước kiểm tra sau LLM; cách đánh giá; cuộc họp mẫu `sprint-3` | Use case nhóm SUM, TASK |
 | [docs/architecture/focus-engine.md](docs/architecture/focus-engine.md) | Đã có bản 0.1: thành phần trên desktop, điều kiện từng tín hiệu, bộ đếm và ngưỡng V14, danh mục seed, công thức tỉ lệ tập trung, quyền riêng tư, kịch bản test | C05, C06, V14 |
-| `docs/architecture/desktop.md` | IPC, bảo mật Electron, thu âm, đóng gói, cập nhật | C08, C09, C10 |
+| [docs/architecture/desktop.md](docs/architecture/desktop.md) | Đã có bản 0.1: process, cấu hình bảo mật Electron, kênh IPC, phiên đăng nhập, realtime, thu âm, nhập file, deep link, đóng gói và cập nhật | C02, C08, C09, C10 |
+| [docs/local-development.md](docs/local-development.md) | Đã có bản 0.1, viết trước khi có code: hai cách chạy, biến môi trường, Keycloak, tài khoản demo, kiểm hệ thống, GPU laptop và máy demo (chưa chọn), lỗi hay gặp | C09, C16, mục 19 COMMON-ARCHITECTURE |
 | Thiết kế giao diện | Danh sách màn hình và luồng chuyển màn hình | Use case |

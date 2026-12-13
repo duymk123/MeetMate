@@ -19,8 +19,9 @@ Muốn đổi một quyết định đã chốt thì thêm mục mới, ghi rõ 
 | [C11](#c11-mọi-thành-viên-tạo-được-cuộc-họp) | Ai tạo cuộc họp | Mọi thành viên nhóm | 2026-12-13 |
 | [C12](#c12-không-đồng-bộ-lịch-ngoài-ở-giai-đoạn-đầu) | Đồng bộ lịch ngoài | Không ở giai đoạn đầu | 2026-12-13 |
 | [C13](#c13-số-ngày-lưu-cụ-thể) | Số ngày lưu cụ thể | Audio 7 ngày, giải trình 7 + 7 ngày, phiên âm 90 ngày, biên bản không tự xóa | 2026-12-13 |
-| [C14](#c14-máy-chạy-stt) | Máy chạy STT | Dev chạy CPU, test tích hợp và demo chạy một máy GPU chung | 2026-12-13 |
+| [C14](#c14-máy-chạy-stt) | Máy chạy STT | Đã được thay bởi C16 | 2026-12-13 |
 | [C15](#c15-giá-trị-v01-đến-v16-trong-đặc-tả-use-case) | Giá trị trong đặc tả use case | V01 đến V16 theo đề xuất | 2026-12-13 |
+| [C16](#c16-stt-chạy-trên-laptop-rtx-3050-của-nhóm) | Máy chạy STT | Dev và demo trên laptop RTX 3050 4 GB của nhóm, model chốt sau khi đo. Thay C14 | 2026-12-13 |
 
 ---
 
@@ -168,6 +169,7 @@ Muốn đổi một quyết định đã chốt thì thêm mục mới, ghi rõ 
 
 ## C14. Máy chạy STT
 
+- Trạng thái: đã được thay bởi [C16](#c16-stt-chạy-trên-laptop-rtx-3050-của-nhóm) ngày 2026-12-13. Nội dung dưới giữ để tra cứu.
 - Câu hỏi: C03 chọn tự host. Nhóm chạy STT trên máy nào khi dev và khi demo, máy đó có GPU gì?
 - Phương án:
 
@@ -218,3 +220,27 @@ Muốn đổi một quyết định đã chốt thì thêm mục mới, ghi rõ 
 
   - Các giá trị này đi vào cấu hình của service sở hữu (`application.yml` hoặc bảng cấu hình), không viết cứng rải rác trong code. Comment trong code trỏ về `C15 Vxx`.
   - V07, V14 và giới hạn của V08 được viết vào OpenAPI và `docs/architecture/focus-engine.md` khi tạo các file đó.
+
+## C16. STT chạy trên laptop RTX 3050 của nhóm
+
+- Thay [C14](#c14-máy-chạy-stt).
+- Câu hỏi: C14 đề xuất máy GPU chung có VRAM 8 GB. Cả 4 máy của nhóm là laptop giống nhau: NVIDIA GeForce RTX 3050 Laptop, 4 GB VRAM, 16 GB RAM. `nvidia-smi` trên một máy ngày 2026-12-13 báo driver 566.07, CUDA 12.7. Chạy STT thế nào?
+- Phương án:
+
+  | Phương án | Được | Mất |
+  |---|---|---|
+  | (a) Giữ C14: dev chạy CPU, tìm máy 8 GB VRAM ở trường hoặc thuê | Chạy được model lớn nhất | Chưa có máy; phụ thuộc trường hoặc tốn tiền |
+  | (b) Dùng chính 4 laptop: dev chạy GPU với model cỡ vừa, demo trên một laptop của nhóm | Có ngay, không tốn tiền, mọi người dev trên cấu hình giống máy demo | Model lớn có thể không vừa 4 GB VRAM; chất lượng phiên âm phụ thuộc kết quả đo |
+
+- Chốt: (b), ngày 2026-12-13, chủ dự án xác nhận.
+- Ảnh hưởng:
+  - Khi dev: mỗi người chạy ai-service với `STT_DEVICE=cuda`, `STT_COMPUTE_TYPE=int8`. `.env.sample` để các giá trị này làm mặc định. Máy không có GPU NVIDIA đổi `STT_DEVICE=cpu` trong `.env` của máy đó.
+  - Model chưa chốt. Nhóm đo trên laptop các ứng viên: Whisper `small`, Whisper `medium`, PhoWhisper-medium, và Whisper `large-v3` với `int8` để xem có vừa không. Tiêu chí theo thứ tự: vừa VRAM khi chạy cùng pyannote, đạt NFR-01, WER thấp nhất (NFR-03). Kết quả đo và model chốt ghi thành một mục mới trong decision log.
+  - Đến khi có kết quả đo, `.env.sample` để `STT_MODEL=small`.
+  - PhoWhisper phát hành ở định dạng Hugging Face Transformers. Phải chuyển sang định dạng CTranslate2 bằng `ct2-transformers-converter` thì faster-whisper mới dùng được. Script chuyển đặt trong `ai-service/scripts/`.
+  - pyannote chỉ chạy ở chế độ `HOST_LOOPBACK`, `ROOM`, `IMPORT`. Biến `DIARIZATION_DEVICE` (`cuda` hoặc `cpu`) cho phép đẩy pyannote sang CPU khi STT và pyannote không vừa chung 4 GB VRAM.
+  - Máy demo là một trong 4 laptop. Máy này chạy toàn bộ hệ thống, cắm sạc khi chạy, và không dùng để tham gia cuộc họp demo. Mức dùng RAM của toàn bộ hệ thống trên 16 GB được đo khi có file compose.
+  - Đo NFR-01 và NFR-03 trên máy demo. Không đạt NFR-01 với model đủ chất lượng thì nhóm chọn model nhỏ hơn, hoặc thêm mục mới đề xuất sửa NFR-01.
+  - Giữ từ C14: repo có thư mục audio mẫu ngắn (tự ghi, không dùng cuộc họp thật) để dev và test; có file compose riêng bật GPU cho container ai-service.
+  - Dự phòng ngày demo giữ như C14: chuẩn bị cấu hình thuê GPU theo giờ và một cuộc họp `IMPORT` đã xử lý xong.
+  - Việc còn lại: chọn laptop làm máy demo, ghi người giữ máy và địa chỉ trong mạng nhóm vào `docs/local-development.md`.

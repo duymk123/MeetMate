@@ -19,7 +19,7 @@ Mỗi cuộc họp đánh giá là một thư mục trong `examples/`, cùng c�
 Nguồn dữ liệu:
 
 - Cuộc họp nhóm tự đóng vai theo kịch bản, ghi âm bằng desktop app hoặc nhập file (UC-MEET-10). Phiên âm lấy từ STT thật, không gõ tay, để đo được ảnh hưởng của lỗi phiên âm.
-- Không dùng cuộc họp thật của người không đồng ý cho việc đánh giá. File audio mẫu theo C14 nằm trong repo và không chứa nội dung thật.
+- Không dùng cuộc họp thật của người không đồng ý cho việc đánh giá. File audio mẫu theo C16 nằm trong repo và không chứa nội dung thật.
 - `sprint-3` là cuộc họp viết tay, chỉ để minh họa định dạng và test bước kiểm tra. Nó không thay cho cuộc họp ghi âm.
 
 Các tình huống bộ dữ liệu cần có:
