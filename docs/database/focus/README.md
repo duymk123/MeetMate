@@ -91,7 +91,8 @@ erDiagram
 | Nhận cảnh báo | `INSERT` với `uk_focus_warnings_client_event`; trùng thì trả cảnh báo đã có (200 thay vì 201) |
 | Số liệu trực tiếp | Đếm `focus_sessions` `ACTIVE` và người có cảnh báo `ended_at IS NULL`; tăng `live_sequence` trong cùng transaction rồi ghi outbox |
 | `participant.left`, `meeting.ended` | Đóng phiên, đóng khoảng tự tạm dừng, đặt `ended_at` cho cảnh báo còn mở bằng thời điểm của message |
-| Tạo báo cáo | Sau `meeting.ended`: tính `focus_participant_reports` từ phiên và cảnh báo, ghi `focus_reports`, ghi outbox `focus.report-ready` |
+| Tạo báo cáo | Sau `meeting.ended`: tính `focus_participant_reports` từ phiên, khoảng tự tạm dừng, cảnh báo và `pauses` của message (trừ thời gian cuộc họp `PAUSED`), ghi `focus_reports`, ghi outbox `focus.report-ready`. Công thức ở [focus-engine.md](../../architecture/focus-engine.md#tỉ-lệ-tập-trung) |
+| Chủ trì bỏ cảnh báo (`DISMISS`) | Tính lại dòng `focus_participant_reports` của người đó trong cùng transaction với `warning_disputes` |
 | Hết `dispute_deadline` | Từ chối giải trình mới (`DISPUTE_WINDOW_CLOSED`) bằng cách so thời gian, không cần job |
 | Hết `review_deadline` | Job tính `anonymous_summary` (bỏ cảnh báo `DISMISSED` và `DISPUTED` chưa xử lý), xóa cứng `focus_participant_reports`, `focus_self_pauses`, rồi `focus_sessions` (kéo theo cảnh báo và giải trình), đặt `purged_at` |
 

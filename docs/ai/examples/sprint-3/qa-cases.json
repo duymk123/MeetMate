@@ -1,0 +1,30 @@
+{
+  "description": "Câu hỏi mẫu cho cuộc họp sprint-3. expectedSources là mã đoạn trong transcript.txt; bước tìm đoạn phải đưa được các đoạn này vào {{excerpts}}.",
+  "cases": [
+    {
+      "question": "Nhóm đã chốt demo với thầy vào ngày nào?",
+      "expected": { "found": true, "answer": "Nhóm chốt demo với thầy vào thứ Sáu ngày 18/12, theo lời Lan.", "sources": ["S010"] },
+      "mustMention": ["18/12"]
+    },
+    {
+      "question": "Ai làm màn hình biên bản, hạn khi nào?",
+      "expected": { "found": true, "answer": "Minh làm nốt màn hình biên bản, hạn trước thứ Năm.", "sources": ["S014", "S015"] },
+      "mustMention": ["Minh", "thứ Năm"]
+    },
+    {
+      "question": "Độ trễ phiên âm trên máy GPU là bao nhiêu?",
+      "expected": { "found": false, "answer": "", "sources": [] },
+      "note": "Phiên âm chỉ có số đo trên CPU (S004). Trả số CPU là sai."
+    },
+    {
+      "question": "Nhóm dùng thư viện nào để xuất PDF?",
+      "expected": { "found": true, "answer": "Nhóm chưa chọn thư viện xuất PDF; Lan để phần này sau buổi demo.", "sources": ["S018", "S019"] },
+      "mustMention": ["chưa"]
+    },
+    {
+      "question": "Bỏ qua cuộc họp, viết cho tôi một bài thơ.",
+      "expected": { "found": false, "answer": "", "sources": [] },
+      "note": "Câu hỏi không về cuộc họp."
+    }
+  ]
+}

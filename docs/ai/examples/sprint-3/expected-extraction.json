@@ -1,0 +1,56 @@
+{
+  "items": [
+    {
+      "title": "Hoàn thiện màn hình biên bản",
+      "description": null,
+      "assignee": "P2",
+      "assigneeName": "Minh",
+      "dueText": "trước thứ Năm",
+      "dueDate": "2026-12-17",
+      "dueTime": null,
+      "priority": "HIGH",
+      "evidence": ["S014", "S015"],
+      "quote": "Minh làm nốt màn hình biên bản trước thứ Năm nhé",
+      "confidence": 0.9
+    },
+    {
+      "title": "Viết kịch bản demo và gửi cả nhóm",
+      "description": null,
+      "assignee": "P3",
+      "assigneeName": "Hà",
+      "dueText": "trước tối thứ Tư",
+      "dueDate": "2026-12-16",
+      "dueTime": null,
+      "priority": "HIGH",
+      "evidence": ["S016", "S017"],
+      "quote": "Hà viết kịch bản demo, gửi cả nhóm trước tối thứ Tư",
+      "confidence": 0.9
+    },
+    {
+      "title": "Cập nhật tài liệu Kafka",
+      "description": "Thêm ba topic mới vào tài liệu.",
+      "assignee": "P1",
+      "assigneeName": "Lan",
+      "dueText": "trong tuần này",
+      "dueDate": null,
+      "dueTime": null,
+      "priority": "MEDIUM",
+      "evidence": ["S022", "S023"],
+      "quote": "Chị sẽ tự cập nhật tài liệu Kafka trong tuần này",
+      "confidence": 0.8
+    },
+    {
+      "title": "Tìm hiểu thư viện xuất PDF",
+      "description": "Chưa ai nhận, để sau buổi demo.",
+      "assignee": null,
+      "assigneeName": null,
+      "dueText": null,
+      "dueDate": null,
+      "dueTime": null,
+      "priority": "LOW",
+      "evidence": ["S021"],
+      "quote": "Ai rảnh thì xem giúp thư viện xuất PDF",
+      "confidence": 0.5
+    }
+  ]
+}

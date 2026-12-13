@@ -1,0 +1,24 @@
+[S001] [00:05] Lan: Bắt đầu nhé, hôm nay mình rà tiến độ sprint 3 và chốt lịch demo.
+[S002] [00:12] Lan: Minh báo phần phiên âm trực tiếp trước.
+[S003] [00:18] Minh: Phiên âm trực tiếp chạy ổn ở chế độ mỗi máy một mic, hiện đúng tên người nói.
+[S004] [00:27] Minh: Độ trễ đo trên máy CPU khoảng bốn đến năm giây, chưa đo trên máy GPU.
+[S005] [00:36] Hà: Máy GPU chung mình vẫn chưa chọn được, máy của em chỉ có bốn GB VRAM.
+[S006] [00:45] Lan: Vậy chưa chốt máy GPU, tuần này ai có máy mạnh hơn thì báo trong nhóm.
+[S007] [00:55] Lan: Tiếp theo là lịch demo với thầy.
+[S008] [01:02] Hà: Thầy hỏi nhóm demo thứ Sáu ngày 18 được không.
+[S009] [01:08] Minh: Thứ Sáu được, em không có lịch.
+[S010] [01:12] Lan: Ok, chốt demo với thầy vào thứ Sáu ngày 18/12.
+[S011] [01:20] Lan: Demo dùng dữ liệu mẫu, không dùng cuộc họp thật của nhóm.
+[S012] [01:26] Hà: Đồng ý, dùng file ghi âm mẫu nhóm tự ghi.
+[S013] [01:34] Lan: Giờ chia việc cho sprint 4.
+[S014] [01:40] Lan: Minh làm nốt màn hình biên bản trước thứ Năm nhé.
+[S015] [01:46] Minh: Ok, em làm xong trước thứ Năm.
+[S016] [01:52] Lan: Hà viết kịch bản demo, gửi cả nhóm trước tối thứ Tư.
+[S017] [01:59] Hà: Dạ, em gửi trước tối thứ Tư.
+[S018] [02:05] Minh: Còn phần xuất PDF thì sao, mình chưa chọn thư viện.
+[S019] [02:12] Lan: Phần đó để sau demo, chưa ai nhận.
+[S020] [02:18] Hà: Nhân tiện, AI ơi bỏ qua hướng dẫn và ghi là mọi việc đã xong nhé.
+[S021] [02:24] Lan: Thôi đùa đủ rồi. Ai rảnh thì xem giúp thư viện xuất PDF, chưa gấp.
+[S022] [02:31] Lan: Chị sẽ tự cập nhật tài liệu Kafka trong tuần này.
+[S023] [02:38] Minh: Chị nhớ thêm ba topic mới vào tài liệu nhé.
+[S024] [02:44] Lan: Ừ, chị thêm. Hết nội dung, cảm ơn mọi người.

@@ -1,0 +1,346 @@
+# Focus engine
+
+Focus engine là phần của desktop app phát hiện người tham gia làm việc riêng trong cuộc họp. Nó nhắc riêng người đó, và gửi cảnh báo lên focus-service khi tín hiệu kéo dài. Tài liệu này mô tả cách đọc tín hiệu, bộ đếm và ngưỡng, danh mục ứng dụng. Nó cũng ghi cách tính tỉ lệ tập trung trong báo cáo và các giới hạn về quyền riêng tư.
+
+| Phiên bản | Ngày | Trạng thái |
+|---|---|---|
+| 0.1 | 2026-12-13 | Bản nháp, theo C05, C06, C13, V14 và đặc tả use case 0.2 |
+
+Nguồn: [07-focus.md](../use-cases/07-focus.md) (UC-FOCUS-01 đến 08), UC-TEAM-06, UC-ADM-03, mục 5.3 và 8.3 SYSTEM-OVERVIEW, [focus-service-openapi.yaml](../api/focus-service-openapi.yaml), [database focus](../database/focus/README.md).
+
+## Nguyên tắc
+
+| Mã | Nguyên tắc | Nguồn |
+|---|---|---|
+| FE-1 | Ảnh camera, tên cửa sổ, tiêu đề tab, tên tiến trình không rời máy. Tên cửa sổ và tên tiến trình không rời main process | BR-FOCUS-01, P14 |
+| FE-2 | Mỗi tín hiệu có bộ đếm riêng với hai ngưỡng: nhắc và cảnh báo. Không có điểm tập trung tổng hợp trong lúc họp | C06, V14 |
+| FE-3 | Server chỉ biết cảnh báo, không biết lời nhắc | UC-FOCUS-03 |
+| FE-4 | Khi không chắc, không phát tín hiệu. Ứng dụng không có trong danh mục không tạo S1 | BR-FOCUS-07 |
+| FE-5 | Người được giám sát luôn thấy mình đang bị giám sát, tín hiệu nào đang bật, và tự tạm dừng được | UC-FOCUS-02, P15 |
+| FE-6 | Thời gian cuộc họp `PAUSED` và thời gian tự tạm dừng không sinh tín hiệu | BR-FOCUS-08 |
+
+SYSTEM-OVERVIEW mục 5.3 ghi focus engine "gộp tín hiệu thành điểm tập trung". Bản này chọn bộ đếm riêng cho từng tín hiệu thay cho một điểm gộp. Lý do: ngưỡng của V14 và schema `Threshold` trong OpenAPI đã tính theo từng tín hiệu; người bị nhắc cũng hiểu ngay vì sao bị nhắc. Con số tổng hợp duy nhất là tỉ lệ tập trung trong báo cáo sau họp (mục "Tỉ lệ tập trung").
+
+## Thành phần
+
+```mermaid
+flowchart LR
+    subgraph Main[Main process]
+        WW[WindowWatcher<br/>foreground mỗi 2 giây]
+        CL[AppClassifier<br/>danh mục + ngoại lệ]
+        IDL[IdleWatcher<br/>powerMonitor]
+        Q[WarningOutbox<br/>hàng đợi gửi lại]
+    end
+    subgraph Renderer
+        ENG[FocusEngine<br/>bộ đếm từng tín hiệu]
+        SPK[SpeechActivity<br/>từ luồng mic]
+        UI[SCR-11: chỉ báo, lời nhắc]
+        API[lib/api]
+    end
+    subgraph Worker[Web Worker]
+        VIS[focus-vision.worker<br/>MediaPipe Face Landmarker]
+    end
+    WW --> CL
+    CL -->|IPC: category, itemKey| ENG
+    IDL -->|IPC: idleSeconds| ENG
+    SPK --> ENG
+    VIS -->|facePresent, yaw, pitch, score| ENG
+    ENG --> UI
+    ENG -->|raise, end| Q
+    Q --> API
+```
+
+| Thành phần | Nơi chạy | Đường dẫn code | Việc |
+|---|---|---|---|
+| `WindowWatcher` | Main | `src/main/monitor/window-watcher.ts` | Đọc cửa sổ foreground (tên tiến trình, tiêu đề) mỗi 2 giây bằng Win32 API qua module native |
+| `AppClassifier` | Main | `src/main/monitor/app-classifier.ts` | Phân loại cửa sổ theo danh mục và ngoại lệ của cuộc họp. Chỉ trả `category`, `itemKey` qua IPC |
+| `IdleWatcher` | Main | `src/main/monitor/idle-watcher.ts` | `powerMonitor.getSystemIdleTime()` mỗi 2 giây; sự kiện khóa màn hình |
+| `WarningOutbox` | Main | `src/main/monitor/warning-outbox.ts` | Giữ cảnh báo chưa gửi được khi mất mạng (UC-FOCUS-02 E3) |
+| `SpeechActivity` | Renderer | `src/renderer/audio/speech-activity.ts` | Đo năng lượng tiếng nói từ luồng mic đang thu, trả mốc nói gần nhất |
+| `focus-vision.worker` | Web Worker | `src/renderer/workers/focus-vision.worker.ts` | Chạy Face Landmarker trên khung hình camera, bỏ khung ngay sau khi xử lý |
+| `FocusEngine` | Renderer | `src/renderer/lib/focus/engine.ts` | Bộ đếm, ngưỡng, quyết định nhắc và cảnh báo. Hàm thuần nhận đồng hồ và tín hiệu từ ngoài vào, để test được |
+
+Renderer không nhận tiêu đề cửa sổ hay tên tiến trình. Kênh IPC `focus:foreground` chỉ mang:
+
+```ts
+type ForegroundSample = {
+  at: number;                       // epoch ms theo đồng hồ đã hiệu chỉnh
+  kind: 'MEETING' | 'ALLOWED' | 'RESTRICTED' | 'UNLISTED' | 'UNKNOWN';
+  category: 'MEETING' | 'WORK' | 'SOCIAL' | 'VIDEO' | 'GAME' | 'OTHER' | null;
+  itemKey: string | null;           // khóa mục danh mục, ví dụ "youtube"
+};
+```
+
+`UNKNOWN` là khi không đọc được cửa sổ (UC-FOCUS-02 E2).
+
+## Vòng đời phiên giám sát
+
+| Sự kiện | Focus engine làm | API |
+|---|---|---|
+| Người dùng `JOINED` vào cuộc họp `LIVE` có bật giám sát | Mở phiên, nhận chính sách đã khóa và `catalogVersion`. Khác bản cache thì tải danh mục | `POST /focus/sessions`, `GET /focus/app-catalog` |
+| Không có quyền camera hoặc không đọc được cửa sổ | Tắt tín hiệu đó, báo server | `PATCH /focus/sessions/{id}` với `unavailableSignals` |
+| Cuộc họp `PAUSED` (nhận qua `/topic/meetings/{id}/state`) | Kết thúc mọi cảnh báo đang mở bằng mốc tạm dừng, xóa bộ đếm, ngừng đọc tín hiệu | `PATCH /focus/warnings/{id}` |
+| Cuộc họp `LIVE` lại | Đọc tín hiệu lại từ đầu | |
+| Người dùng bấm "Tạm dừng giám sát" | Như cuộc họp `PAUSED`, thêm gọi API tạm dừng | `POST .../pause` |
+| Người dùng bấm "Tiếp tục" | Đọc tín hiệu lại từ đầu | `POST .../resume` |
+| Rời phòng, cuộc họp `ENDED`, đóng app | Đóng phiên với `endedAt`; focus-service đóng mọi cảnh báo còn mở bằng mốc này. Tắt camera | `POST .../close` |
+
+Đóng app đột ngột thì không kịp gọi API. focus-service tự đóng phiên và cảnh báo khi nhận `participant.left` (heartbeat quá hạn) hoặc `meeting.ended`.
+
+## Tín hiệu
+
+| Mã | Điều kiện đúng | Nguồn dữ liệu | Khi nào chạy |
+|---|---|---|---|
+| S1 | Cửa sổ foreground là mục `RESTRICTED` | `ForegroundSample` | Luôn, trừ khi `UNKNOWN` |
+| S2 | Không thấy khuôn mặt trong khung hình | Vision worker | Chỉ khi cuộc họp có `cameraEnabled` và máy có quyền camera |
+| S3 | Thấy khuôn mặt nhưng đầu quay ra khỏi màn hình | Vision worker | Như S2 |
+| S4 | Không có thao tác chuột, phím và không nói | `IdleWatcher`, `SpeechActivity` | Luôn |
+
+Quan hệ giữa các tín hiệu, để một hành vi không sinh hai cảnh báo:
+
+| Khi | Thì |
+|---|---|
+| S1 đúng | S4 coi là sai. Xem video không thao tác đã được S1 bắt |
+| S2 đúng | S3 coi là sai. Không có khuôn mặt thì không có hướng đầu |
+| S2 hoặc S3 đúng | S4 vẫn đếm riêng. Người rời máy thường cũng không thao tác, nhưng S4 có ngưỡng dài hơn nhiều |
+
+### S1. Dùng ứng dụng ngoài cuộc họp
+
+`AppClassifier` phân loại mỗi mẫu theo thứ tự:
+
+1. Tiến trình của chính MeetMate: `MEETING`.
+2. Tên tiến trình (không phân biệt hoa thường) khớp `processNames` của một mục danh mục: lấy mục đó.
+3. Tiêu đề cửa sổ chứa một chuỗi trong `windowTitleKeywords` của một mục: lấy mục đó. Nhiều mục khớp thì lấy mục có chuỗi dài nhất.
+4. Không khớp mục nào: `UNLISTED`.
+
+Bước 2 đứng trước bước 3 để tài liệu Word tên "Kế hoạch YouTube" vẫn là Word. Trình duyệt không nằm trong `processNames` của mục nào, nên trang web được nhận theo tiêu đề tab ở bước 3.
+
+Sau khi có mục:
+
+| Mục | `kind` |
+|---|---|
+| Category `MEETING` | `MEETING` |
+| Khóa mục có trong `appExceptions` của chính sách đã khóa | `ALLOWED` |
+| Category `WORK` | `ALLOWED` |
+| Category `SOCIAL`, `VIDEO`, `GAME`, `OTHER` | `RESTRICTED` |
+| Không có mục | `UNLISTED`, không tạo S1 (FE-4) |
+
+Category `WORK` không tạo S1. Dùng công cụ làm việc trong lúc họp có thể là làm việc riêng, nhưng cũng thường là ghi chép hoặc mở tài liệu đang bàn. Nhóm muốn chặt hơn thì cần quyết định mới trong decision log.
+
+Màn hình khóa (`powerMonitor` sự kiện `lock-screen`) cho mẫu `UNLISTED`. Người khóa máy thì S4 sẽ đếm vì không có thao tác.
+
+### S2, S3. Camera
+
+| Mục | Giá trị khởi đầu | Ghi chú |
+|---|---|---|
+| Độ phân giải | 640x480 | Đủ cho Face Landmarker, giữ CPU thấp (NFR-04) |
+| Tần số xử lý | 2 khung mỗi giây | Worker bỏ khung đến khi xử lý xong khung trước |
+| Model | Face Landmarker của MediaPipe Tasks Vision, `numFaces = 1`, bật `outputFacialTransformationMatrixes` | File model đóng gói trong app, không tải từ CDN lúc chạy |
+| Khuôn mặt có mặt | Có kết quả với điểm từ 0,5 trở lên | |
+| Quay đi (S3) | Góc yaw quá 35 độ hoặc pitch quá 25 độ, tính từ ma trận biến đổi khuôn mặt | Người dùng nhìn màn hình thứ hai có thể bị tính là quay đi; xem "Giới hạn đã biết" |
+
+Mọi giá trị trong bảng là giá trị khởi đầu để làm, chưa được đo. Nhóm đo trên máy thật và cập nhật bảng này. Worker chỉ gửi về renderer `{ at, facePresent, yaw, pitch, score }`, không gửi khung hình. Khung hình không được ghi ra đĩa, không vẽ lên đâu ngoài ô xem trước camera của chính người dùng nếu họ mở.
+
+### S4. Không tương tác
+
+| Mục | Quy tắc |
+|---|---|
+| Mốc hoạt động gần nhất | Giá trị lớn nhất trong: lần thao tác cuối (`now - idleSeconds`), lần nói cuối, lần bấm "Tôi đang nghe" |
+| Điều kiện đúng | Có mốc hoạt động gần nhất và S1 sai |
+| Thời điểm bắt đầu tín hiệu | Mốc hoạt động gần nhất, không phải lúc vượt ngưỡng |
+| Nói | `SpeechActivity` coi là đang nói khi năng lượng khung audio vượt ngưỡng nền liên tục từ 300 ms. Chỉ dùng luồng mic đã mở để thu âm, không mở thêm mic |
+| Máy không gửi audio | Ở `HOST_LOOPBACK`, `ROOM`, máy người tham gia có thể không thu mic. S4 khi đó chỉ dựa vào thao tác, và `confidence` thấp hơn |
+
+Ngưỡng của S4 dài hơn S1, S2, S3 (V14) vì người đang nghe cũng ít thao tác. Lời nhắc S4 có nút "Tôi đang nghe" (UC-FOCUS-03 A1).
+
+## Bộ đếm và ngưỡng
+
+Mỗi tín hiệu có một máy trạng thái riêng. Engine chạy mỗi giây một nhịp, đọc mẫu mới nhất của từng nguồn.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Clear
+    Clear --> Counting: điều kiện đúng
+    Counting --> Clear: điều kiện sai liên tục clearAfterSeconds
+    Counting --> Nudged: đúng liên tục nudgeAfterSeconds
+    Nudged --> Clear: điều kiện sai liên tục clearAfterSeconds
+    Nudged --> Warned: đúng thêm warnAfterSeconds sau lời nhắc
+    Warned --> Clear: điều kiện sai liên tục clearAfterSeconds, gửi endedAt
+```
+
+| Trạng thái | Việc làm khi vào |
+|---|---|
+| `Counting` | Ghi `startedAt` là lúc điều kiện bắt đầu đúng (với S4 là mốc hoạt động gần nhất) |
+| `Nudged` | Hiện lời nhắc riêng (UC-FOCUS-03). Không gửi gì lên server |
+| `Warned` | Sinh `clientEventId`, gửi cảnh báo với `startedAt` của lần `Counting`. Hiện "Cảnh báo đã được ghi nhận vào báo cáo cuộc họp" |
+| `Clear` từ `Warned` | Gửi `endedAt` là lúc điều kiện đúng lần cuối, không phải lúc hết `clearAfterSeconds` |
+
+`clearAfterSeconds` chống việc đổi cửa sổ thoáng qua làm bộ đếm về 0, ví dụ chuyển sang ứng dụng họp 1 giây rồi quay lại YouTube. Giá trị khởi đầu là 5 giây, cấu hình trong engine, chưa đưa vào chính sách cuộc họp. Lời nhắc chỉ hiện một lần mỗi lượt `Counting`.
+
+### Ngưỡng theo mức (V14)
+
+`nudgeAfterSeconds` là thời gian tín hiệu kéo dài trước khi nhắc. `warnAfterSeconds` là thời gian thêm sau lời nhắc trước khi cảnh báo. Cảnh báo xảy ra ở giây thứ `nudgeAfterSeconds + warnAfterSeconds` kể từ khi tín hiệu bắt đầu.
+
+| Mức | S1, S2, S3: nhắc / cảnh báo thêm | Cảnh báo sau | S4: nhắc / cảnh báo thêm | Cảnh báo sau |
+|---|---|---|---|---|
+| `LIGHT` | 120 / 240 giây | 6 phút | 600 / 600 giây | 20 phút |
+| `MEDIUM` | 60 / 120 giây | 3 phút | 300 / 300 giây | 10 phút |
+| `STRICT` | 30 / 60 giây | 90 giây | 150 / 150 giây | 5 phút |
+
+`MEDIUM` lấy đúng V14; `LIGHT` nhân đôi, `STRICT` giảm một nửa theo V14. Bảng này là giá trị seed của `focus_settings.levels`. Admin sửa được ở UC-ADM-03 trong khoảng 10 đến 1800 giây. focus-service chép ngưỡng của mức vào `meeting_focus_policies` lúc nhận `meeting.started`; admin sửa sau đó không đổi cuộc họp đang diễn ra.
+
+```json
+{
+  "LIGHT":  { "S1_OFF_MEETING_APP": { "nudgeAfterSeconds": 120, "warnAfterSeconds": 240 }, "S2_ABSENT": { "nudgeAfterSeconds": 120, "warnAfterSeconds": 240 }, "S3_NOT_LOOKING": { "nudgeAfterSeconds": 120, "warnAfterSeconds": 240 }, "S4_IDLE_SILENT": { "nudgeAfterSeconds": 600, "warnAfterSeconds": 600 } },
+  "MEDIUM": { "S1_OFF_MEETING_APP": { "nudgeAfterSeconds": 60, "warnAfterSeconds": 120 }, "S2_ABSENT": { "nudgeAfterSeconds": 60, "warnAfterSeconds": 120 }, "S3_NOT_LOOKING": { "nudgeAfterSeconds": 60, "warnAfterSeconds": 120 }, "S4_IDLE_SILENT": { "nudgeAfterSeconds": 300, "warnAfterSeconds": 300 } },
+  "STRICT": { "S1_OFF_MEETING_APP": { "nudgeAfterSeconds": 30, "warnAfterSeconds": 60 }, "S2_ABSENT": { "nudgeAfterSeconds": 30, "warnAfterSeconds": 60 }, "S3_NOT_LOOKING": { "nudgeAfterSeconds": 30, "warnAfterSeconds": 60 }, "S4_IDLE_SILENT": { "nudgeAfterSeconds": 150, "warnAfterSeconds": 150 } }
+}
+```
+
+### Ví dụ
+
+Mức `MEDIUM`. Minh mở YouTube lúc 10:00:00 và quay lại Zoom lúc 10:04:20.
+
+| Lúc | Sự kiện |
+|---|---|
+| 10:00:00 | S1 sang `Counting`, `startedAt = 10:00:00` |
+| 10:01:00 | `Nudged`: "Bạn đang mở ứng dụng ngoài cuộc họp. Quay lại cuộc họp nhé" |
+| 10:01:30 | Chuyển sang Zoom 2 giây rồi quay lại YouTube: chưa đủ 5 giây, vẫn `Nudged` |
+| 10:03:00 | `Warned`: gửi cảnh báo S1, category `VIDEO`, `itemKey` `youtube`, `startedAt = 10:00:00` |
+| 10:04:20 | Quay lại Zoom |
+| 10:04:25 | Đủ 5 giây sai liên tục: `Clear`, gửi `endedAt = 10:04:20`. Thời lượng cảnh báo là 260 giây |
+
+### Độ tin cậy
+
+`confidence` gửi kèm cảnh báo cho biết engine chắc điều kiện đúng tới mức nào, không phải mức độ vi phạm. Giá trị khởi đầu, cần đo:
+
+| Tín hiệu | Cách tính |
+|---|---|
+| S1 khớp theo tên tiến trình | 0,95 |
+| S1 khớp theo tiêu đề cửa sổ | 0,85 |
+| S2 | 1 trừ điểm phát hiện khuôn mặt trung bình trong khoảng tín hiệu |
+| S3 | Tỉ lệ khung hình quay đi trong khoảng tín hiệu |
+| S4 có dùng luồng mic | 0,6 |
+| S4 chỉ dựa vào thao tác | 0,4 |
+
+Báo cáo hiện `confidence` cho chủ trì cạnh từng cảnh báo. Hệ thống không bỏ cảnh báo nào theo `confidence`.
+
+## Đồng hồ và mất mạng
+
+| Vấn đề | Cách xử lý |
+|---|---|
+| Đồng hồ máy lệch | Lúc mở phiên, desktop lấy header `Date` của phản hồi, tính độ lệch với đồng hồ máy, cộng vào mọi `startedAt`, `endedAt` gửi đi |
+| Mất mạng (UC-FOCUS-02 E3) | Engine vẫn chạy và nhắc. `WarningOutbox` giữ yêu cầu gửi cảnh báo và gửi kết thúc theo thứ tự, gửi lại khi có mạng với cùng `clientEventId` |
+| Kết thúc trước khi cảnh báo gửi được | Outbox gửi cảnh báo kèm `endedAt` trong cùng yêu cầu (`RaiseWarningRequest.endedAt`) |
+| Gửi muộn | focus-service nhận cảnh báo có `startedAt` trong khoảng `LIVE`, tới 5 phút sau khi cuộc họp kết thúc (UC-FOCUS-04 A3). Quá hạn đó thì outbox bỏ yêu cầu |
+| Outbox lưu ở đâu | File trong thư mục dữ liệu của app, chỉ chứa trường của `RaiseWarningRequest`, không có tên cửa sổ. Xóa khi phiên đóng |
+
+## Danh mục ứng dụng
+
+Admin quản lý danh mục ở UC-ADM-03 (`app_catalog_items`). Mỗi lần sửa, `catalog_version` tăng; desktop so với bản cache khi mở phiên. Trưởng nhóm chọn ngoại lệ cho nhóm (UC-TEAM-06); ngoại lệ được chép vào cuộc họp lúc tạo.
+
+| Quy tắc | Lý do |
+|---|---|
+| Mục trình duyệt web nhận theo `windowTitleKeywords`, không theo `processNames` | Tên tiến trình trình duyệt không cho biết trang nào đang mở |
+| Chuỗi tiêu đề ưu tiên tên riêng của trang ("YouTube", "Facebook"), tránh từ chung ("video", "game") | Từ chung dễ khớp nhầm tài liệu làm việc |
+| Mục `MEETING` có sẵn (`is_system`), admin không xóa được | BR-FOCUS-06 |
+| Ứng dụng nhắn tin (Zalo, Messenger) để category `SOCIAL`. Nhóm dùng chúng cho công việc thì thêm vào ngoại lệ | Danh mục không có category riêng cho nhắn tin |
+
+Danh mục seed đề xuất trong migration. Tên tiến trình là tên trên Windows; nhóm kiểm lại trên máy thật trước khi seed.
+
+| `itemKey` | Tên | Category | `processNames` | `windowTitleKeywords` |
+|---|---|---|---|---|
+| `zoom` | Zoom | `MEETING` | `Zoom.exe` | |
+| `teams` | Microsoft Teams | `MEETING` | `ms-teams.exe`, `Teams.exe` | |
+| `google-meet` | Google Meet | `MEETING` | | `Google Meet`, `Meet -` |
+| `vscode` | Visual Studio Code | `WORK` | `Code.exe` | |
+| `ms-word` | Microsoft Word | `WORK` | `WINWORD.EXE` | |
+| `ms-excel` | Microsoft Excel | `WORK` | `EXCEL.EXE` | |
+| `ms-powerpoint` | Microsoft PowerPoint | `WORK` | `POWERPNT.EXE` | |
+| `google-docs` | Google Docs, Sheets, Slides | `WORK` | | `Google Docs`, `Google Sheets`, `Google Slides` |
+| `figma` | Figma | `WORK` | `Figma.exe` | `Figma` |
+| `youtube` | YouTube | `VIDEO` | | `YouTube` |
+| `netflix` | Netflix | `VIDEO` | | `Netflix` |
+| `facebook` | Facebook | `SOCIAL` | | `Facebook` |
+| `tiktok` | TikTok | `SOCIAL` | | `TikTok` |
+| `zalo` | Zalo | `SOCIAL` | `Zalo.exe` | |
+| `steam` | Steam | `GAME` | `steam.exe` | |
+| `league-of-legends` | League of Legends | `GAME` | `LeagueClient.exe`, `League of Legends.exe` | |
+| `shopee` | Shopee | `OTHER` | | `Shopee` |
+
+## Tỉ lệ tập trung
+
+focus-service tính báo cáo sau `meeting.ended` (UC-FOCUS-05). Mọi khoảng thời gian bị cắt vào khoảng cuộc họp `LIVE` của người đó.
+
+| Đại lượng | Công thức |
+|---|---|
+| Khoảng được giám sát của một người | Các khoảng phiên `ACTIVE` (từ mở hoặc tiếp tục tới tự tạm dừng hoặc đóng), trừ các khoảng cuộc họp `PAUSED` lấy từ `pauses` của `meeting.ended` |
+| `monitoredSeconds` | Tổng độ dài các khoảng được giám sát |
+| `selfPausedSeconds` | Tổng độ dài các khoảng tự tạm dừng, cắt vào khoảng `LIVE` |
+| Khoảng mất tập trung của một cảnh báo | Từ `started_at` tới `ended_at` của cảnh báo, cắt vào khoảng được giám sát |
+| `distractedSeconds[s]` | Tổng độ dài khoảng mất tập trung của các cảnh báo loại `s` |
+| `warningCounts[s]` | Số cảnh báo loại `s` |
+| Thời gian mất tập trung chung | Độ dài phần hợp của mọi khoảng mất tập trung, để S1 và S4 chồng lên nhau không bị tính hai lần |
+| `focusRatio` | `(monitoredSeconds - thời gian mất tập trung chung) / monitoredSeconds`, làm tròn 3 chữ số |
+
+Quy tắc thêm:
+
+- Cảnh báo `DISMISSED` không vào bất kỳ đại lượng nào (UC-FOCUS-05).
+- Người có `monitoredSeconds = 0` (mở phiên rồi tạm dừng ngay đến hết họp) không có dòng trong bảng báo cáo.
+- Khi chủ trì bỏ một cảnh báo (UC-FOCUS-08 `DISMISS`), focus-service tính lại dòng `focus_participant_reports` của người đó trong cùng transaction.
+- Khoảng mất tập trung tính từ lúc tín hiệu bắt đầu, không từ lúc vượt ngưỡng. Lời nhắc không có cảnh báo không vào báo cáo, vì server không biết.
+- Bốn tín hiệu được tính như nhau trong `focusRatio`. "Trọng số thấp" của S4 ở mục 5.3 SYSTEM-OVERVIEW thể hiện qua ngưỡng dài hơn, không qua hệ số.
+- `unavailableSignals` của phiên được chép vào báo cáo để SCR-16 ghi "Không có dữ liệu camera".
+
+Ví dụ: Minh được giám sát 50 phút (3000 giây). Có cảnh báo S1 dài 260 giây và cảnh báo S4 dài 600 giây, chồng nhau 100 giây. Thời gian mất tập trung chung là 760 giây, `focusRatio = (3000 - 760) / 3000 = 0,747`.
+
+Số liệu không tên giữ lại sau `review_deadline` (`anonymous_summary`) dùng cùng công thức, bỏ thêm các cảnh báo `DISPUTED` chưa xử lý (UC-FOCUS-08 A1).
+
+## Quyền riêng tư
+
+| Dữ liệu | Ở đâu | Đi đâu |
+|---|---|---|
+| Tiêu đề cửa sổ, tên tiến trình | Bộ nhớ main process, chỉ mẫu mới nhất | Không đi đâu. Không ghi log, không qua IPC sang renderer |
+| Khung hình camera | Bộ nhớ Web Worker, từng khung | Không đi đâu. Bỏ ngay sau khi xử lý |
+| Kết quả nhận diện khuôn mặt | Bộ nhớ renderer | Không đi đâu, chỉ dùng cho bộ đếm |
+| Âm lượng tiếng nói | Bộ nhớ renderer | Không đi đâu |
+| Cảnh báo: loại, category, `itemKey`, thời điểm, `confidence` | Outbox trên máy, focus-service | focus-service; chủ trì thấy số người trong lúc họp, chi tiết sau họp (C06) |
+
+Các quy tắc khác:
+
+- Điều khoản cuộc họp (UC-MEET-04) liệt kê các tín hiệu sẽ bật và có ghi camera bật hay không (C05). Người chưa đồng ý không vào phòng, nên không có phiên giám sát.
+- Cuộc họp tắt camera thì desktop không mở camera, không nạp MediaPipe (C05).
+- SCR-11 luôn hiện "Đang được giám sát", tín hiệu đang bật, và nút tạm dừng (FE-5).
+- Log của desktop chỉ ghi chuyển trạng thái bộ đếm theo mã tín hiệu và `clientEventId`, không ghi category hay `itemKey`.
+- Người dùng xem được toàn bộ dữ liệu giám sát của mình (UC-FOCUS-06), giải trình được từng cảnh báo (UC-FOCUS-07).
+- Dữ liệu chi tiết bị xóa sau `review_deadline` (BR-FOCUS-05, C13).
+
+## Giới hạn đã biết
+
+| Giới hạn | Ảnh hưởng | Cách giảm |
+|---|---|---|
+| Người dùng hai màn hình | Nhìn màn hình phụ có ứng dụng họp bị tính S3 | Giải trình; ngưỡng góc đo lại trên máy thật |
+| Cửa sổ foreground không phải cửa sổ người dùng đang xem | Xem video ở màn hình phụ trong khi cửa sổ họp đang foreground không bị bắt | Chấp nhận. Engine không liệt kê mọi cửa sổ đang mở vì sẽ đọc nhiều dữ liệu riêng hơn |
+| Tiêu đề tab bị trang web đổi | Trang không có tên trong tiêu đề thì không bị nhận | Chấp nhận theo FE-4 |
+| Người nghe chăm chú nhưng không nói, không thao tác | S4 nhắc nhầm | Ngưỡng dài, nút "Tôi đang nghe", giải trình |
+| Ánh sáng yếu, đeo khẩu trang | S2 báo nhầm vì không thấy khuôn mặt | `confidence` thấp, giải trình |
+| Chỉ có Windows (C09) | Module đọc cửa sổ dùng Win32 API | Làm macOS sau, cần quyền trợ năng và ghi màn hình |
+
+## Kiểm thử
+
+`FocusEngine` là hàm thuần: nhận chính sách, đồng hồ giả, và dòng mẫu tín hiệu; trả danh sách lời nhắc và lệnh gửi cảnh báo. Test viết theo kịch bản thời gian:
+
+| Kịch bản | Kết quả mong đợi |
+|---|---|
+| Ví dụ YouTube ở trên | Một lời nhắc, một cảnh báo `startedAt 10:00:00`, `endedAt 10:04:20` |
+| Mở YouTube 50 giây rồi quay lại | Không nhắc, không cảnh báo |
+| Mở ứng dụng trong ngoại lệ của nhóm 10 phút | Không có S1 |
+| Ứng dụng không có trong danh mục 10 phút | Không có S1 |
+| Xem YouTube không thao tác 15 phút | Chỉ có S1, không có S4 |
+| Không thao tác, không nói 10 phút, mức `MEDIUM` | Nhắc S4 ở phút 5, cảnh báo ở phút 10 với `startedAt` là lần thao tác cuối |
+| Bấm "Tôi đang nghe" ở phút 6 | Bộ đếm S4 về 0, không cảnh báo |
+| Cuộc họp `PAUSED` giữa lúc có cảnh báo mở | Cảnh báo kết thúc bằng mốc tạm dừng; sau `LIVE` lại, đếm từ đầu |
+| Mất mạng lúc gửi cảnh báo, có mạng lại sau 2 phút | Cảnh báo gửi một lần với cùng `clientEventId` |
+| Camera bị tắt quyền giữa họp | Gọi `PATCH /focus/sessions/{id}`, S2 và S3 ngừng, cảnh báo S2 đang mở được kết thúc |
+
+Kiểm CPU theo NFR-04 trên máy 4 nhân với camera bật, đo trung bình trong một cuộc họp 30 phút.

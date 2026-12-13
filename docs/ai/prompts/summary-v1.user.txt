@@ -1,0 +1,23 @@
+Cuộc họp: {{meetingTitle}}
+Ngày họp: {{meetingDate}}
+
+Chương trình họp:
+{{agenda}}
+
+Người tham gia:
+{{participants}}
+
+Đánh dấu của người họp (thời điểm họ cho là quan trọng):
+{{bookmarks}}
+
+<phien_am>
+{{transcript}}
+</phien_am>
+
+Viết biên bản theo schema:
+{
+  "overview": "string",
+  "topics": [{ "title": "string", "points": [{ "text": "string", "evidence": ["S001"] }], "evidence": ["S001"] }],
+  "decisions": [{ "text": "string", "evidence": ["S001"] }],
+  "openIssues": [{ "text": "string", "mentioned": ["P1"] }]
+}

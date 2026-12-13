@@ -287,23 +287,18 @@ CREATE TABLE ai_results (
   CHECK (llm_mode IN ('EXTERNAL_API','INTERNAL'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- Hỏi đáp về cuộc họp (UC-SUM-07). Đếm theo asked_date để áp 20 câu mỗi ngày (V15). Xóa cùng phiên âm.
-CREATE TABLE qa_questions (
-  id CHAR(36) PRIMARY KEY,
+-- Hạn mức hỏi đáp (UC-SUM-07, V15): 20 câu mỗi người mỗi cuộc họp mỗi ngày.
+-- Chỉ đếm số câu. Không lưu câu hỏi, câu trả lời, đoạn tìm được (V15).
+CREATE TABLE qa_usage (
   meeting_id CHAR(36) NOT NULL,
   user_id CHAR(36) NOT NULL,
-  asked_date DATE NOT NULL,                   -- ngày theo múi giờ nhóm
-  question VARCHAR(500) NOT NULL,
-  found BOOLEAN NOT NULL,
-  answer TEXT NOT NULL,
-  sources JSON NOT NULL,                      -- [{"segmentId": .., "startMs": ..}]
-  llm_mode VARCHAR(16) NULL,                  -- NULL khi found = FALSE, LLM không được gọi
-  created_at DATETIME(6) NOT NULL,
+  usage_date DATE NOT NULL,                   -- ngày theo múi giờ nhóm
+  question_count INT NOT NULL DEFAULT 0,
+  updated_at DATETIME(6) NOT NULL,
+  PRIMARY KEY (meeting_id, user_id, usage_date),
   FOREIGN KEY (meeting_id) REFERENCES meeting_contexts(meeting_id) ON DELETE CASCADE,
-  CHECK (CHAR_LENGTH(question) >= 5),
-  CHECK (found = TRUE OR llm_mode IS NULL),
-  INDEX idx_qa_questions_quota (user_id, asked_date),
-  INDEX idx_qa_questions_meeting (meeting_id, created_at)
+  CHECK (question_count BETWEEN 0 AND 20),
+  INDEX idx_qa_usage_date (usage_date)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Nhật ký đổi cấu hình AI (BR-ADM-03). Chỉ thêm.

@@ -653,7 +653,7 @@ Trường dùng chung `participants[]` trong `meeting.started` và `meeting.ende
   "republished": false,
   "publishedBy": "11111111-1111-4111-8111-111111111111",
   "overview": "Nhóm demo phần phiên âm trực tiếp và phân việc cho sprint 4.",
-  "decisions": ["Demo với giảng viên vào thứ Sáu ngày 19/12", "Minh phụ trách màn hình biên bản"],
+  "decisions": ["Demo với giảng viên vào thứ Sáu ngày 18/12", "Minh phụ trách màn hình biên bản"],
   "aiGenerated": false
 }
 ```
@@ -767,7 +767,7 @@ Trường dùng chung `participants[]` trong `meeting.started` và `meeting.ende
       }
     ],
     "decisions": [
-      { "text": "Demo với giảng viên vào thứ Sáu ngày 19/12", "evidence": ["eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1"] }
+      { "text": "Demo với giảng viên vào thứ Sáu ngày 18/12", "evidence": ["eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1"] }
     ],
     "openIssues": [
       { "text": "Chưa chọn máy GPU chung cho buổi demo", "mentionedUserIds": [] }
@@ -837,7 +837,7 @@ Trường của `items[]`:
       "description": "Thêm nút phát hành và nhãn Do AI tạo",
       "suggestedAssigneeId": "22222222-2222-4222-8222-222222222222",
       "suggestedAssigneeName": "Minh",
-      "dueAt": "2026-12-18T10:00:00Z",
+      "dueAt": "2026-12-17T10:00:00Z",
       "originalDueText": "trước thứ Năm",
       "priority": "HIGH",
       "segmentIds": ["eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee2"],
@@ -996,7 +996,7 @@ Trường dùng chung để notification-service chọn người nhận, có tro
   "taskVersion": 2,
   "teamId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   "title": "Hoàn thiện màn hình biên bản",
-  "dueAt": "2026-12-18T10:00:00Z",
+  "dueAt": "2026-12-17T10:00:00Z",
   "meetingId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
   "meetingHostId": "11111111-1111-4111-8111-111111111111",
   "createdBy": null,
@@ -1033,7 +1033,7 @@ Trường dùng chung để notification-service chọn người nhận, có tro
   "taskVersion": 4,
   "teamId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   "title": "Hoàn thiện màn hình biên bản",
-  "dueAt": "2026-12-18T10:00:00Z",
+  "dueAt": "2026-12-17T10:00:00Z",
   "meetingId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
   "meetingHostId": "11111111-1111-4111-8111-111111111111",
   "createdBy": null,
@@ -1064,12 +1064,12 @@ Trường dùng chung để notification-service chọn người nhận, có tro
 {
   "messageId": "00000000-0000-4000-8000-000000000505",
   "eventType": "task.due-soon",
-  "occurredAt": "2026-12-17T10:00:00Z",
+  "occurredAt": "2026-12-16T10:00:00Z",
   "taskId": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
   "taskVersion": 3,
   "teamId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   "title": "Hoàn thiện màn hình biên bản",
-  "dueAt": "2026-12-18T10:00:00Z",
+  "dueAt": "2026-12-17T10:00:00Z",
   "meetingId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
   "meetingHostId": "11111111-1111-4111-8111-111111111111",
   "createdBy": null,
@@ -1082,12 +1082,12 @@ Trường dùng chung để notification-service chọn người nhận, có tro
 {
   "messageId": "00000000-0000-4000-8000-000000000506",
   "eventType": "task.overdue",
-  "occurredAt": "2026-12-18T10:15:00Z",
+  "occurredAt": "2026-12-17T10:15:00Z",
   "taskId": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
   "taskVersion": 3,
   "teamId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   "title": "Hoàn thiện màn hình biên bản",
-  "dueAt": "2026-12-18T10:00:00Z",
+  "dueAt": "2026-12-17T10:00:00Z",
   "meetingId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
   "meetingHostId": "11111111-1111-4111-8111-111111111111",
   "createdBy": null,

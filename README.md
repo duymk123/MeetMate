@@ -244,7 +244,8 @@ Realm Keycloak `meetmate` import sẵn một user cho mỗi vai trò (`USER`, `A
 | [docs/api/](docs/api/README.md) | OpenAPI 3.0.3 của 7 service, quy ước REST, route Gateway, giao thức WebSocket |
 | [docs/kafka/](docs/kafka/events.md) | Hợp đồng 29 topic Kafka, sơ đồ luồng, file mẫu JSON |
 | [docs/database/](docs/database/README.md) | DDL, ERD, ràng buộc, thời gian lưu của 7 database |
-| `docs/ai/` | Prompt, JSON schema đầu ra, cách đánh giá AI (sẽ tạo) |
+| [docs/ai/](docs/ai/README.md) | Prompt tóm tắt, trích xuất việc, hỏi đáp; JSON schema đầu ra; cách đánh giá; cuộc họp mẫu |
+| [docs/architecture/focus-engine.md](docs/architecture/focus-engine.md) | Focus engine trên desktop: tín hiệu S1 đến S4, bộ đếm và ngưỡng, danh mục ứng dụng, tỉ lệ tập trung, quyền riêng tư |
 | `docs/local-development.md` | Hướng dẫn chạy chi tiết, tài khoản demo (sẽ tạo) |
 
 ## Quy ước làm việc
@@ -259,7 +260,7 @@ Realm Keycloak `meetmate` import sẵn một user cho mỗi vai trò (`USER`, `A
 
 | Giai đoạn | Nội dung | Trạng thái |
 |---|---|---|
-| 0. Thiết kế | Kiến trúc chung, tổng quan hệ thống, đặc tả 57 use case, OpenAPI, Kafka contract, database, decision log C01 đến C15 | Đang làm (OpenAPI, Kafka contract, database bản nháp đã có; còn chọn máy GPU) |
+| 0. Thiết kế | Kiến trúc chung, tổng quan hệ thống, đặc tả 57 use case, OpenAPI, Kafka contract, database, tài liệu prompt AI, focus engine, decision log C01 đến C15 | Đang làm (các bản nháp đã có; còn chọn máy GPU) |
 | 1. Nền | Khung repo, Docker Compose, Keycloak, Gateway, auth, team, đăng nhập trên desktop | Chưa bắt đầu |
 | 2. Họp và phiên âm | meeting-service, phiên âm trực tiếp, hub realtime | Chưa bắt đầu |
 | 3. Biên bản và công việc | Tóm tắt, trích xuất công việc, duyệt và giao việc | Chưa bắt đầu |

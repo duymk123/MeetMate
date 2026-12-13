@@ -1,0 +1,43 @@
+{
+  "overview": "Nhóm rà tiến độ sprint 3, chốt lịch demo và chia việc cho sprint 4. Phiên âm trực tiếp đã chạy ở chế độ mỗi máy một mic. Nhóm chốt demo với thầy vào thứ Sáu 18/12 bằng dữ liệu mẫu.",
+  "topics": [
+    {
+      "title": "Tiến độ phiên âm trực tiếp",
+      "points": [
+        { "text": "Phiên âm trực tiếp chạy ổn ở chế độ mỗi máy một mic và hiện đúng tên người nói.", "evidence": ["S003"] },
+        { "text": "Độ trễ đo trên máy CPU khoảng 4 đến 5 giây; chưa đo trên máy GPU.", "evidence": ["S004"] }
+      ],
+      "evidence": ["S003", "S004"]
+    },
+    {
+      "title": "Máy GPU chung",
+      "points": [
+        { "text": "Nhóm chưa chọn được máy GPU chung; máy của Hà chỉ có 4 GB VRAM.", "evidence": ["S005"] },
+        { "text": "Ai có máy mạnh hơn thì báo trong nhóm trong tuần này.", "evidence": ["S006"] }
+      ]
+    },
+    {
+      "title": "Lịch demo",
+      "points": [
+        { "text": "Thầy đề nghị demo vào thứ Sáu ngày 18, Minh không vướng lịch.", "evidence": ["S008", "S009"] },
+        { "text": "Demo dùng file ghi âm mẫu nhóm tự ghi, không dùng cuộc họp thật.", "evidence": ["S011", "S012"] }
+      ]
+    },
+    {
+      "title": "Chia việc sprint 4",
+      "points": [
+        { "text": "Minh làm nốt màn hình biên bản, Hà viết kịch bản demo.", "evidence": ["S014", "S016"] },
+        { "text": "Lan cập nhật tài liệu Kafka, gồm ba topic mới.", "evidence": ["S022", "S023"] }
+      ]
+    }
+  ],
+  "decisions": [
+    { "text": "Demo với thầy vào thứ Sáu ngày 18/12.", "evidence": ["S010"] },
+    { "text": "Demo dùng dữ liệu mẫu, không dùng cuộc họp thật của nhóm.", "evidence": ["S011", "S012"] },
+    { "text": "Phần xuất PDF để sau buổi demo.", "evidence": ["S019"] }
+  ],
+  "openIssues": [
+    { "text": "Chưa chọn máy GPU chung.", "mentioned": [] },
+    { "text": "Chưa chọn thư viện xuất PDF và chưa ai nhận phần này.", "mentioned": [] }
+  ]
+}

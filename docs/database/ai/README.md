@@ -14,7 +14,7 @@ erDiagram
     meeting_contexts ||--o| processing_jobs : has
     processing_jobs ||--o{ ai_results : produces
     prompt_templates ||--o{ ai_results : uses
-    meeting_contexts ||--o{ qa_questions : has
+    meeting_contexts ||--o{ qa_usage : counts
     recordings ||--o{ recording_upload_parts : has
     meeting_contexts {
         CHAR36 meeting_id PK
@@ -73,11 +73,11 @@ erDiagram
         VARCHAR prompt_version PK
         VARCHAR kind
     }
-    qa_questions {
-        CHAR36 id PK
-        CHAR36 meeting_id FK
-        CHAR36 user_id
-        DATE asked_date
+    qa_usage {
+        CHAR36 meeting_id PK
+        CHAR36 user_id PK
+        DATE usage_date PK
+        INT question_count
     }
     recordings {
         CHAR36 id PK
@@ -109,7 +109,7 @@ erDiagram
 | `transcript_segment_edits` | Lịch sử sửa đoạn | Chỉ thêm |
 | `processing_jobs` | Job AI sau họp | Một job mỗi cuộc họp |
 | `ai_results` | Kết quả LLM đã kiểm schema | Một dòng mỗi loại và `generation` |
-| `qa_questions` | Câu hỏi, câu trả lời | Đếm hạn mức V15 |
+| `qa_usage` | Số câu hỏi đáp mỗi người mỗi cuộc họp mỗi ngày | Không lưu câu hỏi, câu trả lời (V15) |
 | `admin_audit_logs` | Nhật ký đổi cấu hình AI | BR-ADM-03 |
 | `outbox_events` | `transcript.segment-finalized`, `processing.progressed`, `summary.generated`, `actionitems.extracted`, `processing.failed` | Gửi bằng aiokafka sau commit |
 | `processed_events` | Dedup `meeting.started`, `meeting.paused`, `meeting.resumed`, `participant.left`, `meeting.ended` | |
@@ -134,9 +134,19 @@ Trạng thái `recordings.status` gộp `Upload.status` và `Recording.status` c
 | Worker nhận job | `SELECT ... WHERE status IN (...) AND next_attempt_at <= now AND (locked_until IS NULL OR locked_until < now) FOR UPDATE SKIP LOCKED`, đặt `locked_by`, `locked_until` |
 | Đổi bước job | Tăng `sequence`, ghi outbox `processing.progressed` cùng transaction |
 | Tạo lại (`/internal/meetings/{id}/reprocess`) | Tăng `generation`, `reprocess_count`; đặt `reextract_tasks`; về `SUMMARIZING` |
-| Hạn mức hỏi đáp | Đếm `qa_questions` theo `(user_id, asked_date)` trong transaction thêm câu hỏi |
+| Hạn mức hỏi đáp | Một câu lệnh, xem bên dưới bảng. Số dòng bị ảnh hưởng bằng 0 thì trả `RATE_LIMITED`. Chi tiết ở [docs/ai/qa.md](../../ai/qa.md) |
 | Dọn audio | Khi `audio_expires_at` tới: xóa object MinIO, xóa `audio_chunks`, đặt `audio_purged_at`. `audio_retention_days = 0` thì làm ngay khi job `COMPLETED` |
-| Dọn phiên âm | Khi `transcript_expires_at` tới: xóa `transcript_segments` (kéo theo lịch sử sửa), `speaker_labels`, `ai_results`, `qa_questions`; đặt `transcript_purged_at`. Giữ `meeting_contexts` và `processing_jobs` cho thống kê |
+| Dọn phiên âm | Khi `transcript_expires_at` tới: xóa `transcript_segments` (kéo theo lịch sử sửa), `speaker_labels`, `ai_results`, `qa_usage`; đặt `transcript_purged_at`. Giữ `meeting_contexts` và `processing_jobs` cho thống kê |
+
+Câu lệnh tăng hạn mức hỏi đáp. MySQL gán từ trái sang phải, nên `updated_at` phải đứng trước `question_count`; đặt ngược thì `updated_at` so với giá trị đã tăng. Khi đã đủ 20, không cột nào đổi và số dòng bị ảnh hưởng là 0 (đã chạy thử trên MySQL 8.0):
+
+```sql
+INSERT INTO qa_usage (meeting_id, user_id, usage_date, question_count, updated_at)
+VALUES (?, ?, ?, 1, ?)
+ON DUPLICATE KEY UPDATE
+  updated_at = IF(question_count < 20, VALUES(updated_at), updated_at),
+  question_count = IF(question_count < 20, question_count + 1, question_count);
+```
 
 FULLTEXT `ngram` dùng `ngram_token_size` mặc định 2 của MySQL. Tìm kiếm tiếng Việt có dấu cần đo lại khi có dữ liệu thật; nếu kết quả kém, tách tìm kiếm sang công cụ riêng là quyết định cần ghi vào decision log.
 
@@ -147,7 +157,7 @@ FULLTEXT `ngram` dùng `ngram_token_size` mặc định 2 của MySQL. Tìm ki�
 | `Segment`, `SegmentSlice` | `transcript_segments` có `status = 'FINAL'`, tên người nói từ `speaker_labels` và `audio_streams.display_name`; `audioAvailable` là `audio_purged_at IS NULL` |
 | `SpeakerLabel` | `speaker_labels`, đếm đoạn theo `idx_transcript_segments_label` |
 | `ProcessingJob` | `processing_jobs` |
-| `Answer` | `qa_questions`; `remainingToday` là 20 trừ số câu trong ngày |
+| `Answer` | Không lưu; `remainingToday` là 20 trừ `qa_usage.question_count` |
 | `Upload`, `Recording` | `recordings`, `recording_upload_parts` |
 | `AiSettings`, `LlmModeAvailability` | `ai_settings` |
 | `AiStats` | `processing_jobs` theo `idx_processing_jobs_stats`, tổng thời lượng từ `meeting_contexts` |

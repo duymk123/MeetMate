@@ -375,12 +375,12 @@ Chủ trì chọn chế độ khi lên lịch cuộc họp. STT tự host trong 
 
 Theo C05, S1 và S4 bật mặc định. S2 và S3 chỉ chạy khi chủ trì bật camera cho cuộc họp đó (`cameraEnabled`, mặc định tắt); cuộc họp tắt camera thì desktop không mở camera và không nạp MediaPipe. S5 để giai đoạn sau.
 
-Focus engine gộp tín hiệu theo cửa sổ thời gian thành điểm tập trung. Có hai ngưỡng do chính sách cuộc họp quy định:
+Focus engine đếm thời gian riêng cho từng tín hiệu, không gộp thành một điểm trong lúc họp. Mỗi tín hiệu có hai ngưỡng do chính sách cuộc họp quy định (V14):
 
 1. Vượt ngưỡng nhắc: client hiện thông báo riêng cho người đó. Server không biết.
 2. Vượt ngưỡng cảnh báo (tín hiệu kéo dài thêm): client gửi cảnh báo lên focus-service và cập nhật khi tín hiệu kết thúc. Trong lúc họp, chủ trì chỉ thấy số người đang có cảnh báo mở. Tên và chi tiết từng người chỉ có trong báo cáo sau họp (C06).
 
-Ứng dụng họp (Meet, Zoom, Teams) và tài liệu của cuộc họp luôn được coi là hợp lệ. Admin quản lý danh mục mặc định; trưởng nhóm thêm ngoại lệ cho nhóm.
+Ứng dụng họp (Meet, Zoom, Teams) và tài liệu của cuộc họp luôn được coi là hợp lệ. Admin quản lý danh mục mặc định; trưởng nhóm thêm ngoại lệ cho nhóm. Tín hiệu, bộ đếm, danh mục seed và công thức tỉ lệ tập trung trong báo cáo ở [focus-engine.md](docs/architecture/focus-engine.md).
 
 ### 5.4. Phiên đăng nhập trên desktop
 
@@ -729,7 +729,7 @@ Mỗi service một database (P1). Cột tham chiếu sang service khác chỉ l
 | auth | `user_profiles`, `otp_challenges`, `admin_audit_logs` | `user_profiles.id` bằng `sub` Keycloak, `display_name`, `avatar_object_key`; `otp_challenges.otp_hash`, `failed_attempts` |
 | team | `teams`, `team_members`, `team_invitations`, `team_invite_codes`, `team_settings`, `team_focus_policies`, `team_app_exceptions` | `team_members.role` (`OWNER`, `MEMBER`), `team_invite_codes.code`, `expires_at`, `team_settings.llm_mode` |
 | meeting | `meetings`, `agenda_items`, `meeting_participants`, `meeting_consents`, `meeting_pauses`, `meeting_bookmarks`, `minutes`, `minutes_versions` | `meetings.team_id`, `host_id`, `status`, `capture_mode`, `focus_enabled`, `camera_enabled`, `llm_mode`, `terms_version`; `minutes_versions.content` (JSON có cấu trúc), `source` (`AI`, `HOST`) |
-| ai | `meeting_contexts`, `audio_streams`, `audio_chunks`, `recordings`, `recording_upload_parts`, `speaker_labels`, `transcript_segments`, `transcript_segment_edits`, `processing_jobs`, `ai_results`, `prompt_templates`, `qa_questions`, `ai_settings` | `transcript_segments.speaker_user_id`, `start_ms`, `end_ms`, `text` (FULLTEXT ngram), `confidence`, `status` (`FINAL`, `DUPLICATE`); `audio_chunks.object_key` (MinIO) |
+| ai | `meeting_contexts`, `audio_streams`, `audio_chunks`, `recordings`, `recording_upload_parts`, `speaker_labels`, `transcript_segments`, `transcript_segment_edits`, `processing_jobs`, `ai_results`, `prompt_templates`, `qa_usage`, `ai_settings` | `transcript_segments.speaker_user_id`, `start_ms`, `end_ms`, `text` (FULLTEXT ngram), `confidence`, `status` (`FINAL`, `DUPLICATE`); `audio_chunks.object_key` (MinIO) |
 | task | `tasks`, `task_sources`, `task_history` | `tasks.team_id`, `meeting_id`, `assignee_id`, `due_at`, `status`; `task_sources.segment_ids`, `quote`, `confidence` |
 | focus | `focus_settings`, `app_catalog_items`, `meeting_focus_policies`, `focus_sessions`, `focus_self_pauses`, `focus_warnings`, `warning_disputes`, `focus_reports`, `focus_participant_reports` | `focus_warnings.signal_type`, `app_category`, `started_at`, `duration_sec`, `confidence`, `client_event_id` (UNIQUE theo session) |
 | notification | `user_directory`, `notifications`, `notification_preferences`, `email_deliveries`, `meeting_reminders` | `notifications.user_id`, `type`, `read_at`, `expires_at` |
@@ -1056,7 +1056,7 @@ Việc còn lại sau C14: nhóm chọn máy GPU chung (thành viên nào có GP
 | [docs/api/](docs/api/README.md) | Đã có bản 0.1: OpenAPI 3.0.3 cho 7 service, quy ước chung, bảng route Gateway, REST nội bộ, giao thức `/ws/audio` và `/ws/realtime`. Mục lục endpoint trong README của thư mục này thay cho `services.md` | Use case |
 | [docs/kafka/](docs/kafka/events.md) | Đã có bản 0.1: 29 topic với payload, điều kiện phát, ví dụ JSON; sơ đồ luồng `flows.md`; mẫu `samples/*.json` | Use case, OpenAPI |
 | [docs/database/](docs/database/README.md) | Đã có bản 0.1: `init.sql` và README (ERD, ràng buộc, quy tắc ghi, ánh xạ OpenAPI) cho 7 database, 61 bảng; đã chạy thử trên MySQL 8.0 | Use case, OpenAPI, Kafka contract |
-| `docs/ai/` | Prompt tóm tắt, prompt trích xuất, JSON schema đầu ra, cách đánh giá | Use case nhóm SUM, TASK |
-| `docs/architecture/focus-engine.md` | Công thức điểm tập trung, ngưỡng, danh mục ứng dụng, xử lý quyền riêng tư | C05, C06 |
+| [docs/ai/](docs/ai/README.md) | Đã có bản 0.1: prompt `summary-v1`, `extraction-v1`, `qa-v1`; JSON schema đầu ra; bước kiểm tra sau LLM; cách đánh giá; cuộc họp mẫu `sprint-3` | Use case nhóm SUM, TASK |
+| [docs/architecture/focus-engine.md](docs/architecture/focus-engine.md) | Đã có bản 0.1: thành phần trên desktop, điều kiện từng tín hiệu, bộ đếm và ngưỡng V14, danh mục seed, công thức tỉ lệ tập trung, quyền riêng tư, kịch bản test | C05, C06, V14 |
 | `docs/architecture/desktop.md` | IPC, bảo mật Electron, thu âm, đóng gói, cập nhật | C08, C09, C10 |
 | Thiết kế giao diện | Danh sách màn hình và luồng chuyển màn hình | Use case |
