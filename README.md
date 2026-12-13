@@ -240,7 +240,7 @@ Realm Keycloak `meetmate` import sẵn một user cho mỗi vai trò (`USER`, `A
 | [SYSTEM-OVERVIEW.md](SYSTEM-OVERVIEW.md) | Bài toán, actor, kiến trúc, luồng xử lý, máy trạng thái, danh sách use case, câu hỏi cần chốt |
 | [COMMON-ARCHITECTURE.md](COMMON-ARCHITECTURE.md) | Quy ước kiến trúc và code dùng chung: phân lớp backend, bảo mật, REST, Kafka, Docker, checklist |
 | [docs/project-clarifications.md](docs/project-clarifications.md) | Decision log: C01 đến C14 đã chốt |
-| `docs/use-cases/` | Đặc tả từng use case (sẽ tạo) |
+| [docs/use-cases/](docs/use-cases/README.md) | Đặc tả 57 use case theo 9 nhóm chức năng, danh sách màn hình, mã lỗi dùng chung |
 | `services.md` | Endpoint từng service (sẽ tạo) |
 | `docs/api/` | OpenAPI từng service (sẽ tạo) |
 | `docs/kafka/` | Hợp đồng message Kafka (sẽ tạo) |
@@ -260,7 +260,7 @@ Realm Keycloak `meetmate` import sẵn một user cho mỗi vai trò (`USER`, `A
 
 | Giai đoạn | Nội dung | Trạng thái |
 |---|---|---|
-| 0. Thiết kế | Kiến trúc chung, tổng quan hệ thống, danh sách use case, decision log C01 đến C14 | Đang làm (còn chọn máy GPU và đặc tả use case) |
+| 0. Thiết kế | Kiến trúc chung, tổng quan hệ thống, danh sách use case, decision log C01 đến C14 | Đang làm (đặc tả use case bản nháp đã có; còn chọn máy GPU, xác nhận V01 đến V16, viết OpenAPI, Kafka, database) |
 | 1. Nền | Khung repo, Docker Compose, Keycloak, Gateway, auth, team, đăng nhập trên desktop | Chưa bắt đầu |
 | 2. Họp và phiên âm | meeting-service, phiên âm trực tiếp, hub realtime | Chưa bắt đầu |
 | 3. Biên bản và công việc | Tóm tắt, trích xuất công việc, duyệt và giao việc | Chưa bắt đầu |

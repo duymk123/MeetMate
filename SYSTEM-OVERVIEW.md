@@ -430,8 +430,8 @@ Các quy tắc UI ở mục 17.5 COMMON-ARCHITECTURE giữ nguyên: không hardc
 | api-gateway | Java WebFlux | Không | | | |
 | auth-service | Java | Hồ sơ người dùng | Keycloak | `user.registered` | |
 | team-service | Java | Nhóm, thành viên, lời mời, chính sách nhóm | auth (tra hồ sơ) | `team.member-invited`, `team.member-joined`, `team.member-removed` | |
-| meeting-service | Java | Cuộc họp, người tham gia, đồng ý, chương trình, đánh dấu, biên bản | team | `meeting.scheduled`, `meeting.updated`, `meeting.cancelled`, `meeting.started`, `meeting.ended`, `participant.joined`, `participant.left`, `minutes.published` | `summary.generated`, `processing.failed` |
-| task-service | Java | Công việc, nguồn gốc, lịch sử | team, meeting | `task.assigned`, `task.status-changed`, `task.due-soon`, `task.overdue` | `actionitems.extracted`, `team.member-removed` |
+| meeting-service | Java | Cuộc họp, người tham gia, đồng ý, chương trình, đánh dấu, biên bản | team | `meeting.scheduled`, `meeting.updated`, `meeting.cancelled`, `meeting.started`, `meeting.ended`, `participant.joined`, `participant.left`, `minutes.published` | `summary.generated`, `processing.failed`, `team.member-removed` |
+| task-service | Java | Công việc, nguồn gốc, lịch sử | team, meeting | `tasks.suggested`, `task.assigned`, `task.status-changed`, `task.due-soon`, `task.overdue` | `actionitems.extracted`, `team.member-removed` |
 | focus-service | Java | Chính sách giám sát cuộc họp, phiên giám sát, cảnh báo, giải trình, báo cáo | meeting, team | `focus.live-status`, `focus.report-ready`, `focus.dispute-resolved` | `meeting.started`, `meeting.ended` |
 | notification-service | Java | Thông báo, tùy chọn thông báo, template email | meeting (kiểm quyền subscribe) | | gần như mọi topic ở trên |
 | ai-service | Python | Luồng audio, file audio, đoạn phiên âm, job xử lý, kết quả AI thô | meeting | `transcript.segment-finalized`, `summary.generated`, `actionitems.extracted`, `processing.failed` | `meeting.started`, `meeting.ended` |
@@ -493,7 +493,7 @@ Mọi lời gọi theo mục 7.3 và 12.4 COMMON-ARCHITECTURE: token `client_cre
 | `user.registered` | auth | notification | `userId` |
 | `team.member-invited` | team | notification | `teamId` |
 | `team.member-joined` | team | notification | `teamId` |
-| `team.member-removed` | team | task, notification | `teamId` |
+| `team.member-removed` | team | task, meeting, notification | `teamId` |
 | `meeting.scheduled` | meeting | notification | `meetingId` |
 | `meeting.updated` | meeting | notification | `meetingId` |
 | `meeting.cancelled` | meeting | notification | `meetingId` |
@@ -505,6 +505,7 @@ Mọi lời gọi theo mục 7.3 và 12.4 COMMON-ARCHITECTURE: token `client_cre
 | `actionitems.extracted` | ai | task | `meetingId` |
 | `processing.failed` | ai | meeting, notification | `meetingId` |
 | `minutes.published` | meeting | notification | `meetingId` |
+| `tasks.suggested` | task | notification | `meetingId` |
 | `task.assigned`, `task.status-changed` | task | notification | `taskId` |
 | `task.due-soon`, `task.overdue` | task (scheduler) | notification | `taskId` |
 | `focus.live-status` | focus | notification | `meetingId` |
@@ -1039,7 +1040,7 @@ Việc còn lại sau C14: nhóm chọn máy GPU chung (thành viên nào có GP
 | Tài liệu | Nội dung | Phụ thuộc |
 |---|---|---|
 | `docs/project-clarifications.md` | Đã có C01 đến C14; quyết định mới thêm từ C15 | Tài liệu này |
-| `docs/use-cases/UC-*.md` | Mỗi use case: actor, tiền điều kiện, luồng chính, luồng thay thế, ngoại lệ, hậu điều kiện, quy tắc nghiệp vụ, màn hình liên quan | Decision log |
+| [docs/use-cases/](docs/use-cases/README.md) | Đã có bản nháp 0.1: 57 use case, mỗi nhóm chức năng một file; actor, tiền điều kiện, luồng chính, luồng thay thế, ngoại lệ, hậu điều kiện, quy tắc nghiệp vụ, màn hình; kèm 16 giá trị V01 đến V16 cần nhóm xác nhận | Decision log |
 | `services.md` | Endpoint từng service theo mẫu `Method, Path, Quyền, Mục đích` | Use case |
 | `docs/api/<service>-openapi.yaml` | OpenAPI 3.0.3 | services.md |
 | `docs/kafka/events.md` | Payload từng topic, điều kiện phát, ví dụ JSON | services.md |
