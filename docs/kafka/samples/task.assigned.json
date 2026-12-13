@@ -1,0 +1,17 @@
+{
+  "messageId": "00000000-0000-4000-8000-000000000503",
+  "eventType": "task.assigned",
+  "occurredAt": "2026-12-15T05:00:00Z",
+  "taskId": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+  "taskVersion": 2,
+  "teamId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  "title": "Hoàn thiện màn hình biên bản",
+  "dueAt": "2026-12-18T10:00:00Z",
+  "meetingId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+  "meetingHostId": "11111111-1111-4111-8111-111111111111",
+  "createdBy": null,
+  "assigneeId": "22222222-2222-4222-8222-222222222222",
+  "previousAssigneeId": null,
+  "assignedBy": "11111111-1111-4111-8111-111111111111",
+  "reason": "REVIEW_ACCEPTED"
+}

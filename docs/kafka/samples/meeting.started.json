@@ -1,0 +1,46 @@
+{
+  "messageId": "00000000-0000-4000-8000-000000000304",
+  "eventType": "meeting.started",
+  "occurredAt": "2026-12-15T02:58:00Z",
+  "meetingId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+  "meetingVersion": 3,
+  "teamId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  "title": "Họp sprint 3",
+  "hostId": "11111111-1111-4111-8111-111111111111",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "startedAt": "2026-12-15T02:58:00Z",
+  "autoEndAt": "2026-12-15T06:58:00Z",
+  "captureMode": "PER_DEVICE",
+  "llmMode": "EXTERNAL_API",
+  "focusPolicy": {
+    "enabled": true,
+    "level": "MEDIUM",
+    "cameraEnabled": false,
+    "appExceptions": [
+      "figma"
+    ]
+  },
+  "participants": [
+    {
+      "userId": "11111111-1111-4111-8111-111111111111",
+      "displayName": "Lan",
+      "role": "HOST",
+      "status": "JOINED",
+      "sendsAudio": true
+    },
+    {
+      "userId": "22222222-2222-4222-8222-222222222222",
+      "displayName": "Minh",
+      "role": "PARTICIPANT",
+      "status": "JOINED",
+      "sendsAudio": true
+    },
+    {
+      "userId": "33333333-3333-4333-8333-333333333333",
+      "displayName": "Hà",
+      "role": "PARTICIPANT",
+      "status": "INVITED",
+      "sendsAudio": true
+    }
+  ]
+}

@@ -5,7 +5,7 @@
 | Mục | Giá trị |
 |---|---|
 | Tên sản phẩm | MeetMate |
-| Phiên bản tài liệu | 0.3 (đã cập nhật theo C01 đến C14) |
+| Phiên bản tài liệu | 0.4 (đã cập nhật theo C01 đến C15) |
 | Ngày lập | 2026-12-13 |
 | Khung kiến trúc | [COMMON-ARCHITECTURE.md](COMMON-ARCHITECTURE.md) |
 | Decision log | [docs/project-clarifications.md](docs/project-clarifications.md) |
@@ -430,11 +430,11 @@ Các quy tắc UI ở mục 17.5 COMMON-ARCHITECTURE giữ nguyên: không hardc
 | api-gateway | Java WebFlux | Không | | | |
 | auth-service | Java | Hồ sơ người dùng | Keycloak | `user.registered` | |
 | team-service | Java | Nhóm, thành viên, lời mời, chính sách nhóm | auth (tra hồ sơ) | `team.member-invited`, `team.member-joined`, `team.member-removed` | |
-| meeting-service | Java | Cuộc họp, người tham gia, đồng ý, chương trình, đánh dấu, biên bản | team | `meeting.scheduled`, `meeting.updated`, `meeting.cancelled`, `meeting.started`, `meeting.ended`, `participant.joined`, `participant.left`, `minutes.published` | `summary.generated`, `processing.failed`, `team.member-removed` |
-| task-service | Java | Công việc, nguồn gốc, lịch sử | team, meeting | `tasks.suggested`, `task.assigned`, `task.status-changed`, `task.due-soon`, `task.overdue` | `actionitems.extracted`, `team.member-removed` |
-| focus-service | Java | Chính sách giám sát cuộc họp, phiên giám sát, cảnh báo, giải trình, báo cáo | meeting, team | `focus.live-status`, `focus.report-ready`, `focus.dispute-resolved` | `meeting.started`, `meeting.ended` |
+| meeting-service | Java | Cuộc họp, người tham gia, đồng ý, chương trình, đánh dấu, biên bản | team | `meeting.scheduled`, `meeting.updated`, `meeting.cancelled`, `meeting.started`, `meeting.paused`, `meeting.resumed`, `meeting.ended`, `participant.joined`, `participant.left`, `minutes.published` | `processing.progressed`, `summary.generated`, `processing.failed`, `team.member-removed` |
+| task-service | Java | Công việc, nguồn gốc, lịch sử | team, meeting | `tasks.suggested`, `tasks.unassigned`, `task.assigned`, `task.status-changed`, `task.due-soon`, `task.overdue` | `actionitems.extracted`, `team.member-removed` |
+| focus-service | Java | Chính sách giám sát cuộc họp, phiên giám sát, cảnh báo, giải trình, báo cáo | meeting, team | `focus.live-status`, `focus.report-ready`, `focus.warning-disputed`, `focus.dispute-resolved` | `meeting.started`, `participant.left`, `meeting.ended` |
 | notification-service | Java | Thông báo, tùy chọn thông báo, template email | meeting (kiểm quyền subscribe) | | gần như mọi topic ở trên |
-| ai-service | Python | Luồng audio, file audio, đoạn phiên âm, job xử lý, kết quả AI thô | meeting | `transcript.segment-finalized`, `summary.generated`, `actionitems.extracted`, `processing.failed` | `meeting.started`, `meeting.ended` |
+| ai-service | Python | Luồng audio, file audio, đoạn phiên âm, job xử lý, kết quả AI thô | meeting | `transcript.segment-finalized`, `processing.progressed`, `summary.generated`, `actionitems.extracted`, `processing.failed` | `meeting.started`, `meeting.paused`, `meeting.resumed`, `participant.left`, `meeting.ended` |
 
 ### 6.2. Ghi chú từng service
 
@@ -461,16 +461,17 @@ notification-service là hub realtime duy nhất. Client mở một kết nối 
 | Tiền tố công khai | Service đích |
 |---|---|
 | `/api/v1/auth/**`, `/api/v1/me/**`, `/api/v1/admin/users/**` | auth-service |
-| `/api/v1/teams/**` | team-service |
-| `/api/v1/meetings/**`, `/api/v1/minutes/**` | meeting-service |
-| `/api/v1/transcripts/**`, `/api/v1/recordings/**` | ai-service |
-| `/api/v1/tasks/**` | task-service |
-| `/api/v1/focus/**` | focus-service |
+| `/api/v1/teams/**`, `/api/v1/team-invitations/**`, `/api/v1/admin/teams/**` | team-service |
+| `/api/v1/meetings/**` (gồm biên bản `/meetings/{id}/minutes/**`), `/api/v1/admin/meetings/**` | meeting-service |
+| `/api/v1/transcripts/**`, `/api/v1/recordings/**`, `/api/v1/ai/**`, `/api/v1/admin/ai/**` | ai-service |
+| `/api/v1/tasks/**`, `/api/v1/admin/tasks/**` | task-service |
+| `/api/v1/focus/**`, `/api/v1/admin/focus/**` | focus-service |
 | `/api/v1/notifications/**` | notification-service |
-| `/api/v1/admin/settings/**`, `/api/v1/admin/app-categories/**` | Chốt ở đặc tả (mỗi cấu hình thuộc service dùng nó) |
 | `/ws/audio` | ai-service (WebSocket nhị phân) |
 | `/ws/realtime` | notification-service (STOMP) |
 | `/internal/**` | Không route, `denyAll` |
+
+Bảng route đầy đủ và mục lục endpoint ở [docs/api/README.md](docs/api/README.md).
 
 ### 7.2. REST nội bộ chính
 
@@ -482,7 +483,9 @@ notification-service là hub realtime duy nhất. Client mở một kết nối 
 | focus | meeting | Kiểm người tham gia, trạng thái cuộc họp, đã đồng ý điều khoản |
 | ai | meeting | Kiểm người mở luồng audio là người tham gia của cuộc họp `LIVE`; lấy danh sách tên người tham gia cho prompt |
 | notification | meeting | Kiểm quyền nghe destination của một cuộc họp |
-| meeting | ai | Yêu cầu tạo lại tóm tắt (`POST /internal/meetings/{id}/reprocess`) |
+| meeting | ai | Yêu cầu tạo lại tóm tắt (`POST /internal/meetings/{id}/reprocess`), kiểm file ghi âm nhập |
+
+Endpoint cụ thể của từng dòng, cùng các lời gọi phát sinh khi viết OpenAPI, ở mục "REST nội bộ" của [docs/api/README.md](docs/api/README.md).
 
 Mọi lời gọi theo mục 7.3 và 12.4 COMMON-ARCHITECTURE: token `client_credentials`, timeout rõ ràng, lỗi tạm thời trả `<TARGET>_SERVICE_UNAVAILABLE`.
 
@@ -498,19 +501,26 @@ Mọi lời gọi theo mục 7.3 và 12.4 COMMON-ARCHITECTURE: token `client_cre
 | `meeting.updated` | meeting | notification | `meetingId` |
 | `meeting.cancelled` | meeting | notification | `meetingId` |
 | `meeting.started` | meeting | ai, focus, notification | `meetingId` |
+| `meeting.paused`, `meeting.resumed` | meeting | ai, notification | `meetingId` |
 | `meeting.ended` | meeting | ai, focus, notification | `meetingId` |
-| `participant.joined`, `participant.left` | meeting | notification | `meetingId` |
+| `participant.joined` | meeting | notification | `meetingId` |
+| `participant.left` | meeting | ai, focus, notification | `meetingId` |
 | `transcript.segment-finalized` | ai | notification | `meetingId` |
 | `summary.generated` | ai | meeting, notification | `meetingId` |
 | `actionitems.extracted` | ai | task | `meetingId` |
+| `processing.progressed` | ai | meeting, notification | `meetingId` |
 | `processing.failed` | ai | meeting, notification | `meetingId` |
 | `minutes.published` | meeting | notification | `meetingId` |
 | `tasks.suggested` | task | notification | `meetingId` |
+| `tasks.unassigned` | task | notification | `teamId` |
 | `task.assigned`, `task.status-changed` | task | notification | `taskId` |
 | `task.due-soon`, `task.overdue` | task (scheduler) | notification | `taskId` |
 | `focus.live-status` | focus | notification | `meetingId` |
 | `focus.report-ready` | focus | notification | `meetingId` |
+| `focus.warning-disputed` | focus | notification | `warningId` |
 | `focus.dispute-resolved` | focus | notification | `warningId` |
+
+Payload, điều kiện phát và ví dụ JSON của từng topic ở [docs/kafka/events.md](docs/kafka/events.md).
 
 Envelope, outbox, DLQ, dedup theo mục 15 COMMON-ARCHITECTURE. `transcript.segment-finalized` có lưu lượng cao nhất (một message cho mỗi đoạn phiên âm); payload chỉ mang id đoạn, người nói, mốc thời gian và văn bản.
 
@@ -712,17 +722,17 @@ Cảnh báo `DISMISSED` không tính vào báo cáo tập trung.
 
 ## 10. Mô hình dữ liệu mức khái niệm
 
-Mỗi service một database (P1). Cột tham chiếu sang service khác chỉ là UUID mềm, không có khóa ngoại vật lý. Bảng `outbox_messages` và `processed_messages` có ở mọi service phát hoặc nhận Kafka, không lặp lại trong bảng dưới.
+Mỗi service một database (P1). Cột tham chiếu sang service khác chỉ là UUID mềm, không có khóa ngoại vật lý. Bảng `outbox_events` (service phát Kafka) và `processed_events` (service nhận Kafka) không lặp lại trong bảng dưới.
 
 | Service | Bảng chính | Trường đáng chú ý |
 |---|---|---|
-| auth | `user_profiles` | `keycloak_sub`, `display_name`, `avatar_url` |
-| team | `teams`, `team_members`, `team_invitations`, `team_settings`, `team_focus_policies`, `team_app_exceptions` | `team_members.role` (`OWNER`, `MEMBER`), `team_invitations.code`, `expires_at` |
-| meeting | `meetings`, `meeting_participants`, `meeting_consents`, `agenda_items`, `meeting_bookmarks`, `minutes`, `minutes_versions` | `meetings.team_id`, `host_id`, `status`, `capture_mode`, `focus_enabled`, `camera_enabled`, `llm_mode`; `minutes_versions.content` (JSON có cấu trúc), `source` (`AI`, `HOST`) |
-| ai | `audio_streams`, `audio_chunks`, `recordings`, `transcript_segments`, `processing_jobs`, `ai_results`, `prompt_templates` | `transcript_segments.speaker_user_id`, `start_ms`, `end_ms`, `text`, `confidence`; `recordings.object_key` (MinIO) |
+| auth | `user_profiles`, `otp_challenges`, `admin_audit_logs` | `user_profiles.id` bằng `sub` Keycloak, `display_name`, `avatar_object_key`; `otp_challenges.otp_hash`, `failed_attempts` |
+| team | `teams`, `team_members`, `team_invitations`, `team_invite_codes`, `team_settings`, `team_focus_policies`, `team_app_exceptions` | `team_members.role` (`OWNER`, `MEMBER`), `team_invite_codes.code`, `expires_at`, `team_settings.llm_mode` |
+| meeting | `meetings`, `agenda_items`, `meeting_participants`, `meeting_consents`, `meeting_pauses`, `meeting_bookmarks`, `minutes`, `minutes_versions` | `meetings.team_id`, `host_id`, `status`, `capture_mode`, `focus_enabled`, `camera_enabled`, `llm_mode`, `terms_version`; `minutes_versions.content` (JSON có cấu trúc), `source` (`AI`, `HOST`) |
+| ai | `meeting_contexts`, `audio_streams`, `audio_chunks`, `recordings`, `recording_upload_parts`, `speaker_labels`, `transcript_segments`, `transcript_segment_edits`, `processing_jobs`, `ai_results`, `prompt_templates`, `qa_questions`, `ai_settings` | `transcript_segments.speaker_user_id`, `start_ms`, `end_ms`, `text` (FULLTEXT ngram), `confidence`, `status` (`FINAL`, `DUPLICATE`); `audio_chunks.object_key` (MinIO) |
 | task | `tasks`, `task_sources`, `task_history` | `tasks.team_id`, `meeting_id`, `assignee_id`, `due_at`, `status`; `task_sources.segment_ids`, `quote`, `confidence` |
-| focus | `meeting_focus_policies`, `focus_sessions`, `focus_warnings`, `warning_disputes`, `focus_reports` | `focus_warnings.signal_type`, `app_category`, `started_at`, `duration_sec`, `confidence`, `client_event_id` (UNIQUE theo session) |
-| notification | `notifications`, `notification_preferences`, `email_templates` | `notifications.user_id`, `type`, `read_at` |
+| focus | `focus_settings`, `app_catalog_items`, `meeting_focus_policies`, `focus_sessions`, `focus_self_pauses`, `focus_warnings`, `warning_disputes`, `focus_reports`, `focus_participant_reports` | `focus_warnings.signal_type`, `app_category`, `started_at`, `duration_sec`, `confidence`, `client_event_id` (UNIQUE theo session) |
+| notification | `user_directory`, `notifications`, `notification_preferences`, `email_deliveries`, `meeting_reminders` | `notifications.user_id`, `type`, `read_at`, `expires_at` |
 
 Nội dung biên bản lưu dạng JSON có cấu trúc để dựng lại được giao diện và xuất file:
 
@@ -736,7 +746,7 @@ Nội dung biên bản lưu dạng JSON có cấu trúc để dựng lại đư�
 }
 ```
 
-Chi tiết cột, kiểu, index sẽ nằm trong `docs/database/<service>/` ở bước đặc tả.
+Chi tiết cột, kiểu, index, ràng buộc và thời gian lưu nằm trong [docs/database/](docs/database/README.md). Mẫu email là file template trong service, nên không có bảng `email_templates`.
 
 ---
 
@@ -991,7 +1001,7 @@ meetmate/
 ├── docker-compose.yml, docker-compose.local.yml, .env.sample
 ├── COMMON-ARCHITECTURE.md
 ├── SYSTEM-OVERVIEW.md              # tài liệu này
-├── README.md, services.md, SKILL.md, WORKFLOW.md
+├── README.md, SKILL.md, WORKFLOW.md
 ```
 
 ---
@@ -1012,7 +1022,7 @@ Mỗi giai đoạn kết thúc bằng một luồng chạy được qua Gateway,
 
 ## 15. Quyết định đã chốt
 
-Chủ dự án chốt C01 đến C14 ngày 2026-12-13. Lý do và ảnh hưởng của từng mục ghi trong [docs/project-clarifications.md](docs/project-clarifications.md).
+Chủ dự án chốt C01 đến C15 ngày 2026-12-13. Lý do và ảnh hưởng của từng mục ghi trong [docs/project-clarifications.md](docs/project-clarifications.md).
 
 | Mã | Chủ đề | Chốt |
 |---|---|---|
@@ -1030,6 +1040,7 @@ Chủ dự án chốt C01 đến C14 ngày 2026-12-13. Lý do và ảnh hưởng
 | C12 | Đồng bộ lịch ngoài | Không ở giai đoạn đầu |
 | C13 | Số ngày lưu | Audio 7 ngày (admin chỉnh 0 đến 30); giải trình 7 ngày, chủ trì xử lý thêm 7 ngày; phiên âm mặc định 90 ngày (30, 90, 180, 365); biên bản mặc định không tự xóa (180, 365, không tự xóa) |
 | C14 | Máy chạy STT | Dev chạy CPU với model nhỏ; test tích hợp, đo hiệu năng và demo chạy một máy GPU NVIDIA chung; dự phòng thuê GPU theo giờ |
+| C15 | Giá trị trong đặc tả use case | V01 đến V16 theo đề xuất (OTP, giới hạn nhóm, thời lượng họp, quyền xem, ngưỡng tập trung, nhắc hạn...) |
 
 Việc còn lại sau C14: nhóm chọn máy GPU chung (thành viên nào có GPU NVIDIA, VRAM bao nhiêu, trường có máy cho dùng không).
 
@@ -1039,12 +1050,12 @@ Việc còn lại sau C14: nhóm chọn máy GPU chung (thành viên nào có GP
 
 | Tài liệu | Nội dung | Phụ thuộc |
 |---|---|---|
-| `docs/project-clarifications.md` | Đã có C01 đến C14; quyết định mới thêm từ C15 | Tài liệu này |
-| [docs/use-cases/](docs/use-cases/README.md) | Đã có bản nháp 0.1: 57 use case, mỗi nhóm chức năng một file; actor, tiền điều kiện, luồng chính, luồng thay thế, ngoại lệ, hậu điều kiện, quy tắc nghiệp vụ, màn hình; kèm 16 giá trị V01 đến V16 cần nhóm xác nhận | Decision log |
-| `services.md` | Endpoint từng service theo mẫu `Method, Path, Quyền, Mục đích` | Use case |
-| `docs/api/<service>-openapi.yaml` | OpenAPI 3.0.3 | services.md |
-| `docs/kafka/events.md` | Payload từng topic, điều kiện phát, ví dụ JSON | services.md |
-| `docs/database/<service>/` | `init.sql`, ERD, mô tả cột | Use case, OpenAPI |
+| `docs/project-clarifications.md` | Đã có C01 đến C15; quyết định mới thêm từ C16 | Tài liệu này |
+| [docs/use-cases/](docs/use-cases/README.md) | Đã có bản 0.2: 57 use case, mỗi nhóm chức năng một file; actor, tiền điều kiện, luồng chính, luồng thay thế, ngoại lệ, hậu điều kiện, quy tắc nghiệp vụ, màn hình; giá trị V01 đến V16 đã chốt ở C15 | Decision log |
+| `services.md` | Không tạo riêng: mục lục endpoint theo mẫu `Method, Path, Quyền, Use case` nằm trong `docs/api/README.md` | |
+| [docs/api/](docs/api/README.md) | Đã có bản 0.1: OpenAPI 3.0.3 cho 7 service, quy ước chung, bảng route Gateway, REST nội bộ, giao thức `/ws/audio` và `/ws/realtime`. Mục lục endpoint trong README của thư mục này thay cho `services.md` | Use case |
+| [docs/kafka/](docs/kafka/events.md) | Đã có bản 0.1: 29 topic với payload, điều kiện phát, ví dụ JSON; sơ đồ luồng `flows.md`; mẫu `samples/*.json` | Use case, OpenAPI |
+| [docs/database/](docs/database/README.md) | Đã có bản 0.1: `init.sql` và README (ERD, ràng buộc, quy tắc ghi, ánh xạ OpenAPI) cho 7 database, 61 bảng; đã chạy thử trên MySQL 8.0 | Use case, OpenAPI, Kafka contract |
 | `docs/ai/` | Prompt tóm tắt, prompt trích xuất, JSON schema đầu ra, cách đánh giá | Use case nhóm SUM, TASK |
 | `docs/architecture/focus-engine.md` | Công thức điểm tập trung, ngưỡng, danh mục ứng dụng, xử lý quyền riêng tư | C05, C06 |
 | `docs/architecture/desktop.md` | IPC, bảo mật Electron, thu âm, đóng gói, cập nhật | C08, C09, C10 |

@@ -1,10 +1,11 @@
 # Đặc tả use case MeetMate
 
-Thư mục này đặc tả chi tiết 57 use case liệt kê ở mục 11 [SYSTEM-OVERVIEW.md](../../SYSTEM-OVERVIEW.md). Mỗi nhóm chức năng một file. Đặc tả bám theo decision log [project-clarifications.md](../project-clarifications.md) (C01 đến C14) và quy ước của [COMMON-ARCHITECTURE.md](../../COMMON-ARCHITECTURE.md).
+Thư mục này đặc tả chi tiết 57 use case liệt kê ở mục 11 [SYSTEM-OVERVIEW.md](../../SYSTEM-OVERVIEW.md). Mỗi nhóm chức năng một file. Đặc tả bám theo decision log [project-clarifications.md](../project-clarifications.md) (C01 đến C15) và quy ước của [COMMON-ARCHITECTURE.md](../../COMMON-ARCHITECTURE.md).
 
 | Phiên bản | Ngày | Trạng thái |
 |---|---|---|
-| 0.1 | 2026-12-13 | Bản nháp, chờ nhóm review |
+| 0.1 | 2026-12-13 | Bản nháp |
+| 0.2 | 2026-12-13 | Chốt V01 đến V16 (C15) |
 
 ## Mục lục
 
@@ -49,7 +50,7 @@ Mỗi use case gồm các phần sau. Phần nào không có nội dung thì ghi
 
 ## Mã lỗi dùng chung
 
-Mã lỗi riêng của từng use case ghi trong phần Ngoại lệ. Danh sách đầy đủ sẽ được gom vào OpenAPI của từng service.
+Mã lỗi riêng của từng use case ghi trong phần Ngoại lệ. Mã lỗi theo từng endpoint ghi ở response của file OpenAPI trong [docs/api](../api/README.md).
 
 | Mã | HTTP | Khi nào |
 |---|---|---|
@@ -90,9 +91,9 @@ Với tài nguyên thuộc nhóm hoặc cuộc họp mà người dùng không p
 | SCR-20 | Nhập file ghi âm | UC-MEET-10 |
 | SCR-21 | Hỏi đáp về cuộc họp | UC-SUM-07 |
 
-## Giá trị đặt trong đặc tả, cần nhóm xác nhận
+## Giá trị dùng trong đặc tả
 
-Decision log chưa chốt các giá trị dưới đây. Đặc tả tạm dùng giá trị ở cột "Giá trị". Nhóm sửa ở đây, giá trị nào cần giữ lâu dài thì đưa vào decision log thành mục `C15` trở đi.
+Chủ dự án chốt V01 đến V16 theo bảng dưới ngày 2026-12-13, ghi ở [C15](../project-clarifications.md#c15-giá-trị-v01-đến-v16-trong-đặc-tả-use-case). Muốn đổi một giá trị thì thêm mục mới trong decision log, rồi sửa bảng này.
 
 | Mã | Nội dung | Giá trị | Dùng ở |
 |---|---|---|---|

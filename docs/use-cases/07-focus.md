@@ -244,7 +244,7 @@ Màn hình: SCR-17, SCR-11.
 Luồng chính:
 
 1. Người dùng nhập lý do (10 đến 1000 ký tự), ví dụ "Em mở tài liệu thiết kế trên trình duyệt để trình bày".
-2. focus-service kiểm cảnh báo thuộc người dùng, còn hạn, chưa có giải trình. Service lưu giải trình, chuyển cảnh báo sang `DISPUTED`.
+2. focus-service kiểm cảnh báo thuộc người dùng, còn hạn, chưa có giải trình. Service lưu giải trình, chuyển cảnh báo sang `DISPUTED`, ghi outbox `focus.warning-disputed`.
 3. notification-service báo chủ trì có giải trình mới cần xử lý.
 
 Luồng thay thế: không có.

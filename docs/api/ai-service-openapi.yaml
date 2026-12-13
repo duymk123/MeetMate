@@ -1,0 +1,1090 @@
+openapi: 3.0.3
+info:
+  title: MeetMate ai-service API
+  version: 0.1.0
+  description: |
+    Service Python FastAPI: nhận audio trực tiếp, phiên âm (faster-whisper), tách người nói, tóm tắt và trích xuất công việc bằng LLM, hỏi đáp, nhận file ghi âm nhập.
+    Use case: docs/use-cases/04-transcript.md, UC-SUM-01, UC-SUM-04, UC-SUM-07, UC-TASK-01, UC-MEET-10, UC-TEAM-07, UC-ADM-02, UC-ADM-04, UC-ADM-05.
+
+    ## Giao thức /ws/audio
+
+    Desktop mở `ws://localhost:8080/ws/audio?meetingId=<uuid>` khi cuộc họp `LIVE` và máy này gửi audio (`JoinResult.sendsAudio`). Gateway chỉ route, không kiểm JWT ở handshake.
+
+    | Bước | Chiều | Frame | Nội dung |
+    |---|---|---|---|
+    | 1 | Client gửi | Text JSON | `{"type":"auth","accessToken":"...","clientSessionId":"<uuid mỗi lần mở app>","resumeFromSeq":0}`. Phải tới trong 5 giây |
+    | 2 | Server trả | Text JSON | `{"type":"ready","lastAckSeq":-1,"sampleRate":16000,"channels":1,"maxFrameMs":200}` |
+    | 3 | Client gửi | Binary | Header 12 byte big-endian: `seq` uint32, `capturedAtMs` int64 (mili giây từ `startedAt` của cuộc họp). Sau header là PCM 16 bit little-endian, 16 kHz, mono, tối đa 200 ms |
+    | 4 | Server trả | Text JSON | `{"type":"ack","seq":123}` mỗi 1 giây cho khung đã lưu. Desktop xóa khỏi bộ đệm V09 các khung đã ack |
+    | 5 | Server trả | Text JSON | `{"type":"partial","text":"...","startMs":1200}` bản tạm, chỉ gửi cho người nói. Đoạn đã chốt đi qua `/topic/meetings/{id}/transcript` |
+    | 6 | Server trả | Text JSON | `{"type":"status","transcriptionLagging":true}` khi STT chậm (UC-TRANS-01 A7) |
+    | 7 | Client gửi | Text JSON | `{"type":"token","accessToken":"..."}` khi desktop làm mới token, trước khi token cũ hết hạn |
+
+    Server không tin người nói do client gửi: người nói ở `PER_DEVICE` là `sub` trong JWT (BR-TRANS-01).
+    Khung có `seq` đã nhận bị bỏ. Khung có `capturedAtMs` trong khoảng tạm dừng hoặc sau `endedAt` bị bỏ.
+
+    Mã đóng kết nối:
+
+    | Mã WS | `reason` | Desktop làm gì |
+    |---|---|---|
+    | 4401 | `UNAUTHORIZED` | Làm mới token rồi mở lại |
+    | 4403 | `FORBIDDEN` | Người dùng bị xóa khỏi nhóm hoặc bị khóa; rời phòng |
+    | 4409 | `CONSENT_REQUIRED`, `INVALID_STATE`, `AUDIO_SOURCE_NOT_ALLOWED` | Tải lại trạng thái cuộc họp |
+    | 4410 | `MEETING_ENDED` | Dừng gửi, chuyển màn hình kết thúc |
+    | 4429 | `DUPLICATE_STREAM` | Đã có luồng khác cùng người dùng; desktop cũ dừng gửi |
+    | 4503 | `AI_SERVICE_UNAVAILABLE` | Thử lại có backoff, giữ bộ đệm |
+servers:
+  - url: http://localhost:8080
+    description: API Gateway
+  - url: http://localhost:8087
+    description: ai-service trực tiếp (dev, /internal)
+tags:
+  - name: Audio
+  - name: Transcripts
+  - name: Speakers
+  - name: Processing
+  - name: Questions
+  - name: Recordings
+  - name: LlmModes
+  - name: Admin
+  - name: Internal
+security:
+  - userJwt: []
+
+paths:
+  /ws/audio:
+    get:
+      tags: [Audio]
+      operationId: openAudioStream
+      summary: Nâng cấp WebSocket cho luồng audio trực tiếp
+      description: Giao thức frame ở phần mô tả đầu file. JWT gửi trong frame đầu, không gửi trên URL.
+      x-use-cases: [UC-TRANS-01]
+      security: []
+      parameters:
+        - name: meetingId
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+        - name: Upgrade
+          in: header
+          required: true
+          schema: { type: string, enum: [websocket] }
+      responses:
+        '101':
+          description: Đã chuyển sang WebSocket
+
+  /api/v1/transcripts/{meetingId}/segments:
+    parameters:
+      - $ref: '#/components/parameters/MeetingId'
+    get:
+      tags: [Transcripts]
+      operationId: listSegments
+      summary: Đoạn phiên âm đã chốt, phân trang theo mốc thời gian
+      description: |
+        Quyền: người được mời, trừ `REMOVED` (BR-TRANS-03). Kiểm qua meeting-service.
+        Dùng cả khi cuộc họp đang `LIVE` (người vào muộn, UC-TRANS-01 A6). Không trả đoạn `DUPLICATE`.
+      x-use-cases: [UC-TRANS-02, UC-TRANS-01]
+      parameters:
+        - name: fromMs
+          in: query
+          description: Lấy đoạn có `startMs` từ mốc này
+          schema: { type: integer, format: int64, minimum: 0, default: 0 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 500, default: 200 }
+        - name: speakerKey
+          in: query
+          description: Lọc theo người nói, lặp được (UC-TRANS-02 A1)
+          schema:
+            type: array
+            items: { type: string }
+          style: form
+          explode: true
+      responses:
+        '200':
+          description: Một trang đoạn
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SegmentSlice' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '410': { $ref: '#/components/responses/TranscriptExpired' }
+
+  /api/v1/transcripts/{meetingId}/segments/{segmentId}:
+    parameters:
+      - $ref: '#/components/parameters/MeetingId'
+      - $ref: '#/components/parameters/SegmentId'
+    patch:
+      tags: [Transcripts]
+      operationId: updateSegment
+      summary: Sửa văn bản hoặc người nói của một đoạn
+      description: 'Quyền: chủ trì, cuộc họp `ENDED`. Văn bản cũ vào lịch sử, đoạn có nhãn "Đã sửa".'
+      x-use-cases: [UC-TRANS-04]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateSegmentRequest' }
+      responses:
+        '200':
+          description: Đoạn sau khi sửa
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Segment' }
+        '400':
+          description: '`VALIDATION_ERROR`, `NOT_A_PARTICIPANT`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`CONCURRENT_UPDATE`, `INVALID_STATE`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '410': { $ref: '#/components/responses/TranscriptExpired' }
+
+  /api/v1/transcripts/{meetingId}/segments/{segmentId}/audio:
+    parameters:
+      - $ref: '#/components/parameters/MeetingId'
+      - $ref: '#/components/parameters/SegmentId'
+    get:
+      tags: [Transcripts]
+      operationId: getSegmentAudio
+      summary: Link nghe lại đoạn, hiệu lực 5 phút
+      description: 'Quyền: người được mời. Link presigned của MinIO cho đúng khoảng thời gian của đoạn.'
+      x-use-cases: [UC-TRANS-02]
+      responses:
+        '200':
+          description: Link nghe
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url, expiresAt, contentType]
+                properties:
+                  url: { type: string, format: uri }
+                  expiresAt: { type: string, format: date-time }
+                  contentType: { type: string, example: audio/ogg }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '410':
+          description: '`AUDIO_EXPIRED` (kèm `deletedAt`), `TRANSCRIPT_EXPIRED`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/v1/transcripts/{meetingId}/search:
+    parameters:
+      - $ref: '#/components/parameters/MeetingId'
+    get:
+      tags: [Transcripts]
+      operationId: searchInMeeting
+      summary: Tìm từ khóa trong phiên âm một cuộc họp
+      description: 'Quyền: người được mời. Không phân biệt hoa thường và dấu tiếng Việt.'
+      x-use-cases: [UC-TRANS-03]
+      parameters:
+        - $ref: '#/components/parameters/SearchQuery'
+      responses:
+        '200':
+          description: Các đoạn khớp, theo thời gian
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [total, matches]
+                properties:
+                  total: { type: integer }
+                  matches:
+                    type: array
+                    maxItems: 500
+                    items: { $ref: '#/components/schemas/SearchMatch' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '410': { $ref: '#/components/responses/TranscriptExpired' }
+
+  /api/v1/transcripts/search:
+    get:
+      tags: [Transcripts]
+      operationId: searchInTeam
+      summary: Tìm từ khóa trên mọi cuộc họp tôi được xem trong một nhóm
+      description: 'Danh sách cuộc họp lấy từ meeting-service `GET /internal/meetings/viewable`.'
+      x-use-cases: [UC-TRANS-03]
+      parameters:
+        - name: teamId
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/SearchQuery'
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+        - name: size
+          in: query
+          description: Số cuộc họp mỗi trang
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        '200':
+          description: Kết quả nhóm theo cuộc họp, cuộc họp mới nhất trước
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TeamSearchPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '503':
+          description: '`MEETING_SERVICE_UNAVAILABLE`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/v1/transcripts/{meetingId}/speakers:
+    parameters:
+      - $ref: '#/components/parameters/MeetingId'
+    get:
+      tags: [Speakers]
+      operationId: listSpeakers
+      summary: Nhãn người nói và ánh xạ hiện tại
+      description: 'Quyền: người được mời. Mỗi nhãn kèm tối đa 3 đoạn mẫu.'
+      x-use-cases: [UC-TRANS-04]
+      responses:
+        '200':
+          description: Danh sách nhãn
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/SpeakerLabel' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '410': { $ref: '#/components/responses/TranscriptExpired' }
+
+  /api/v1/transcripts/{meetingId}/speakers/{label}:
+    parameters:
+      - $ref: '#/components/parameters/MeetingId'
+      - name: label
+        in: path
+        required: true
+        schema: { type: string, pattern: '^SPEAKER_[0-9]+$' }
+    put:
+      tags: [Speakers]
+      operationId: assignSpeaker
+      summary: Gán nhãn cho người tham gia hoặc tên khách
+      description: 'Quyền: chủ trì, cuộc họp `ENDED`. Gửi đúng một trong `userId`, `guestName`.'
+      x-use-cases: [UC-TRANS-04]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AssignSpeakerRequest' }
+      responses:
+        '200':
+          description: Nhãn sau khi gán
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SpeakerLabel' }
+        '400':
+          description: '`VALIDATION_ERROR`, `NOT_A_PARTICIPANT`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`CONCURRENT_UPDATE`, `INVALID_STATE`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/v1/transcripts/{meetingId}/processing:
+    parameters:
+      - $ref: '#/components/parameters/MeetingId'
+    get:
+      tags: [Processing]
+      operationId: getProcessingJob
+      summary: Tiến độ job AI sau họp
+      description: 'Quyền: người được mời. Desktop cũng nhận cập nhật qua `/topic/meetings/{id}/state`.'
+      x-use-cases: [UC-SUM-01, UC-SUM-02]
+      responses:
+        '200':
+          description: Job
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProcessingJob' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/transcripts/{meetingId}/questions:
+    parameters:
+      - $ref: '#/components/parameters/MeetingId'
+    post:
+      tags: [Questions]
+      operationId: askQuestion
+      summary: Hỏi đáp dựa trên phiên âm
+      description: 'Quyền: người được mời, cuộc họp `ENDED`. Tối đa 20 câu mỗi người mỗi cuộc họp mỗi ngày (V15). Không lưu câu hỏi và câu trả lời.'
+      x-use-cases: [UC-SUM-07]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [question]
+              properties:
+                question: { type: string, minLength: 5, maxLength: 500 }
+      responses:
+        '200':
+          description: Câu trả lời
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Answer' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`INVALID_STATE`, `LLM_MODE_UNAVAILABLE`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '410': { $ref: '#/components/responses/TranscriptExpired' }
+        '429':
+          description: '`RATE_LIMITED`, kèm `retryAfterSeconds`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '503':
+          description: '`LLM_UNAVAILABLE`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/v1/recordings/uploads:
+    post:
+      tags: [Recordings]
+      operationId: createUpload
+      summary: Mở phiên tải file ghi âm theo từng phần
+      description: 'Quyền: thành viên nhóm (kiểm qua team-service). Kiểm sơ bộ đuôi file và dung lượng theo V08.'
+      x-use-cases: [UC-MEET-10]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateUploadRequest' }
+      responses:
+        '201':
+          description: Phiên tải lên
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Upload' }
+        '400':
+          description: '`VALIDATION_ERROR`, `INVALID_AUDIO_FILE` (kèm `reason`)'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/recordings/uploads/{uploadId}:
+    parameters:
+      - $ref: '#/components/parameters/UploadId'
+    get:
+      tags: [Recordings]
+      operationId: getUpload
+      summary: Trạng thái phiên tải, các phần đã nhận
+      description: 'Quyền: người tạo phiên. Desktop gọi khi tải lại sau gián đoạn (UC-MEET-10 A1).'
+      x-use-cases: [UC-MEET-10]
+      responses:
+        '200':
+          description: Phiên tải lên
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Upload' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '410':
+          description: '`UPLOAD_EXPIRED` (quá 24 giờ)'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/v1/recordings/uploads/{uploadId}/parts/{partNumber}:
+    parameters:
+      - $ref: '#/components/parameters/UploadId'
+      - name: partNumber
+        in: path
+        required: true
+        schema: { type: integer, minimum: 1, maximum: 10000 }
+    put:
+      tags: [Recordings]
+      operationId: uploadPart
+      summary: Tải một phần file
+      description: 'Quyền: người tạo phiên. Gửi lại cùng phần thì ghi đè. Mỗi phần đúng `partSizeBytes`, trừ phần cuối.'
+      x-use-cases: [UC-MEET-10]
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        '204':
+          description: Đã nhận
+          headers:
+            ETag:
+              schema: { type: string }
+        '400':
+          description: '`VALIDATION_ERROR` (sai kích thước phần)'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/InvalidState' }
+        '410':
+          description: '`UPLOAD_EXPIRED`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/v1/recordings/uploads/{uploadId}/complete:
+    parameters:
+      - $ref: '#/components/parameters/UploadId'
+    post:
+      tags: [Recordings]
+      operationId: completeUpload
+      summary: Ghép file, kiểm định dạng và thời lượng, trả recordingId
+      description: 'Quyền: người tạo phiên. File hỏng hoặc quá 4 giờ thì xóa file và trả `INVALID_AUDIO_FILE`.'
+      x-use-cases: [UC-MEET-10]
+      responses:
+        '200':
+          description: Bản ghi `READY`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Recording' }
+        '400':
+          description: '`INVALID_AUDIO_FILE` (kèm `reason`: `UNSUPPORTED_FORMAT`, `TOO_LARGE`, `TOO_LONG`, `UNREADABLE`), `UPLOAD_INCOMPLETE` (kèm `missingParts`)'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '410':
+          description: '`UPLOAD_EXPIRED`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/v1/ai/llm-modes:
+    get:
+      tags: [LlmModes]
+      operationId: listLlmModes
+      summary: Chế độ LLM admin đang bật
+      description: Cho form cài đặt nhóm (UC-TEAM-07). Không trả địa chỉ, key hay tên model.
+      x-use-cases: [UC-TEAM-07]
+      responses:
+        '200':
+          description: Danh sách chế độ
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/LlmModeAvailability' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/v1/admin/ai/settings:
+    get:
+      tags: [Admin]
+      operationId: adminGetAiSettings
+      summary: Cấu hình AI và thời gian lưu audio
+      description: 'Quyền: ADMIN. Key không bao giờ được trả, chỉ có `apiKeyConfigured` (BR-ADM-02).'
+      x-use-cases: [UC-ADM-02, UC-ADM-04]
+      responses:
+        '200':
+          description: Cấu hình
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AiSettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [Admin]
+      operationId: adminUpdateAiSettings
+      summary: Sửa cấu hình AI
+      description: |
+        Quyền: ADMIN. Áp dụng cho job bắt đầu sau lúc lưu. Ghi nhật ký (BR-ADM-03).
+        ai-service gọi thử mỗi chế độ được bật. Gọi thử lỗi thì trả 409 `LLM_TEST_FAILED`; gửi lại với `confirmDespiteTestFailure = true` để vẫn lưu.
+      x-use-cases: [UC-ADM-02, UC-ADM-04]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateAiSettingsRequest' }
+      responses:
+        '200':
+          description: Cấu hình sau khi lưu, kèm kết quả gọi thử
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AiSettings' }
+        '400':
+          description: '`VALIDATION_ERROR`, `STT_MODEL_NOT_INSTALLED`, `PROMPT_VERSION_NOT_FOUND`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: '`CONCURRENT_UPDATE`, `LLM_TEST_FAILED` (kèm `testResults`)'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/v1/admin/ai/settings/test:
+    post:
+      tags: [Admin]
+      operationId: adminTestLlm
+      summary: Gọi thử một chế độ LLM mà không lưu
+      description: 'Quyền: ADMIN. Yêu cầu thử không chứa dữ liệu họp.'
+      x-use-cases: [UC-ADM-02]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mode]
+              properties:
+                mode: { $ref: '#/components/schemas/LlmMode' }
+      responses:
+        '200':
+          description: Kết quả gọi thử
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LlmTestResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/v1/admin/ai/stats:
+    get:
+      tags: [Admin]
+      operationId: adminAiStats
+      summary: Thống kê xử lý AI
+      description: 'Quyền: ADMIN. Chỉ số đếm.'
+      x-use-cases: [UC-ADM-05]
+      parameters:
+        - name: period
+          in: query
+          schema:
+            type: string
+            enum: [7d, 30d, 90d]
+            default: 30d
+      responses:
+        '200':
+          description: Thống kê
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AiStats' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /internal/recordings/{recordingId}:
+    parameters:
+      - name: recordingId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Internal]
+      operationId: internalGetRecording
+      summary: Kiểm file nhập thuộc người dùng và đã sẵn sàng
+      x-allowed-callers: [meeting-service]
+      security:
+        - serviceJwt: []
+      parameters:
+        - name: userId
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Bản ghi
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Recording' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: '`NOT_FOUND`, kể cả khi bản ghi thuộc người khác'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /internal/meetings/{meetingId}/reprocess:
+    parameters:
+      - $ref: '#/components/parameters/MeetingId'
+    post:
+      tags: [Internal]
+      operationId: internalReprocess
+      summary: Chạy lại tóm tắt, có thể kèm trích xuất lại công việc
+      description: meeting-service đã kiểm quyền chủ trì và V11. ai-service kiểm không có job đang chạy và phiên âm còn.
+      x-allowed-callers: [meeting-service]
+      security:
+        - serviceJwt: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [requestedBy, reextractTasks]
+              properties:
+                requestedBy: { type: string, format: uuid }
+                reextractTasks: { type: boolean }
+      responses:
+        '202':
+          description: Job về `PENDING`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProcessingJob' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`PROCESSING_IN_PROGRESS`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '410': { $ref: '#/components/responses/TranscriptExpired' }
+
+  /internal/llm-modes:
+    get:
+      tags: [Internal]
+      operationId: internalListLlmModes
+      summary: Chế độ LLM đang bật, để team-service kiểm khi lưu cài đặt nhóm
+      x-allowed-callers: [team-service]
+      security:
+        - serviceJwt: []
+      responses:
+        '200':
+          description: Danh sách chế độ
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/LlmModeAvailability' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+components:
+  securitySchemes:
+    userJwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    serviceJwt:
+      type: oauth2
+      description: Token client_credentials của service gọi, role SVC_<TÊN>
+      flows:
+        clientCredentials:
+          tokenUrl: http://localhost:8180/realms/meetmate/protocol/openid-connect/token
+          scopes: {}
+
+  parameters:
+    MeetingId:
+      name: meetingId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    SegmentId:
+      name: segmentId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    UploadId:
+      name: uploadId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    SearchQuery:
+      name: q
+      in: query
+      required: true
+      schema: { type: string, minLength: 2, maxLength: 100 }
+
+  responses:
+    BadRequest:
+      description: '`VALIDATION_ERROR`, kèm `fieldErrors`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Unauthorized:
+      description: '`UNAUTHORIZED`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Forbidden:
+      description: '`FORBIDDEN`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    NotFound:
+      description: '`NOT_FOUND`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    InvalidState:
+      description: '`INVALID_STATE`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    TranscriptExpired:
+      description: '`TRANSCRIPT_EXPIRED`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [code, message, timestamp, path]
+      properties:
+        code: { type: string }
+        message: { type: string }
+        timestamp: { type: string, format: date-time }
+        path: { type: string }
+        fieldErrors:
+          type: array
+          items:
+            type: object
+            properties:
+              field: { type: string }
+              code: { type: string }
+              message: { type: string }
+        reason: { type: string, description: Với INVALID_AUDIO_FILE }
+        missingParts:
+          type: array
+          items: { type: integer }
+        retryAfterSeconds: { type: integer }
+        deletedAt: { type: string, format: date-time, description: Với AUDIO_EXPIRED }
+        testResults:
+          type: array
+          items: { $ref: '#/components/schemas/LlmTestResult' }
+      additionalProperties: true
+
+    LlmMode:
+      type: string
+      enum: [EXTERNAL_API, INTERNAL]
+    JobStatus:
+      type: string
+      enum: [PENDING, TRANSCRIBING, SUMMARIZING, EXTRACTING, COMPLETED, FAILED]
+    FailureReason:
+      type: string
+      enum: [INSUFFICIENT_CONTENT, LLM_UNAVAILABLE, LLM_MODE_UNAVAILABLE, TRANSCRIPTION_FAILED, EXTRACTION_FAILED]
+
+    Speaker:
+      type: object
+      required: [speakerKey, displayName, kind]
+      properties:
+        speakerKey:
+          type: string
+          description: '`user:<uuid>`, `label:SPEAKER_n` hoặc `guest:<tên>`; dùng để lọc'
+        kind:
+          type: string
+          enum: [USER, LABEL, GUEST]
+        userId: { type: string, format: uuid, nullable: true }
+        label: { type: string, nullable: true, example: SPEAKER_1 }
+        displayName: { type: string, description: Tên hiện trên giao diện, ví dụ "Người nói 1" khi chưa gán }
+    Segment:
+      type: object
+      required: [segmentId, startMs, endMs, speaker, text, confidence, edited, version]
+      properties:
+        segmentId: { type: string, format: uuid }
+        startMs: { type: integer, format: int64, description: Mili giây từ startedAt }
+        endMs: { type: integer, format: int64 }
+        speaker: { $ref: '#/components/schemas/Speaker' }
+        text: { type: string }
+        confidence: { type: number, minimum: 0, maximum: 1 }
+        lowConfidence: { type: boolean, description: Desktop tô màu nhạt }
+        edited: { type: boolean }
+        audioAvailable: { type: boolean }
+        version: { type: integer }
+    SegmentSlice:
+      type: object
+      required: [meetingId, segments, hasMore]
+      properties:
+        meetingId: { type: string, format: uuid }
+        segments:
+          type: array
+          items: { $ref: '#/components/schemas/Segment' }
+        hasMore: { type: boolean }
+        nextFromMs: { type: integer, format: int64, nullable: true }
+        transcriptExpiresAt: { type: string, format: date-time, nullable: true }
+        audioExpiresAt: { type: string, format: date-time, nullable: true }
+    UpdateSegmentRequest:
+      type: object
+      required: [version]
+      properties:
+        text: { type: string, minLength: 1, maxLength: 5000 }
+        speakerUserId:
+          type: string
+          format: uuid
+          description: Đổi người nói riêng đoạn này (UC-TRANS-04 A2)
+        speakerGuestName: { type: string, minLength: 2, maxLength: 50 }
+        version: { type: integer }
+    SearchMatch:
+      type: object
+      required: [segmentId, startMs, speaker, text, highlights]
+      properties:
+        segmentId: { type: string, format: uuid }
+        startMs: { type: integer, format: int64 }
+        speaker: { $ref: '#/components/schemas/Speaker' }
+        text: { type: string }
+        highlights:
+          type: array
+          description: Vị trí ký tự khớp trong `text`
+          items:
+            type: object
+            required: [start, end]
+            properties:
+              start: { type: integer }
+              end: { type: integer }
+    TeamSearchPage:
+      type: object
+      required: [content, page]
+      properties:
+        content:
+          type: array
+          items:
+            type: object
+            required: [meetingId, title, startedAt, total, matches]
+            properties:
+              meetingId: { type: string, format: uuid }
+              title: { type: string }
+              startedAt: { type: string, format: date-time }
+              total: { type: integer }
+              matches:
+                type: array
+                maxItems: 5
+                description: Tối đa 5 đoạn đầu mỗi cuộc họp; mở cuộc họp để xem hết
+                items: { $ref: '#/components/schemas/SearchMatch' }
+        page:
+          type: object
+          required: [size, number, totalElements, totalPages]
+          properties:
+            size: { type: integer }
+            number: { type: integer }
+            totalElements: { type: integer, format: int64 }
+            totalPages: { type: integer }
+    SpeakerLabel:
+      type: object
+      required: [label, segmentCount, samples, version]
+      properties:
+        label: { type: string, example: SPEAKER_1 }
+        assignedUserId: { type: string, format: uuid, nullable: true }
+        guestName: { type: string, nullable: true }
+        displayName: { type: string }
+        segmentCount: { type: integer }
+        samples:
+          type: array
+          maxItems: 3
+          items: { $ref: '#/components/schemas/Segment' }
+        version: { type: integer }
+    AssignSpeakerRequest:
+      type: object
+      required: [version]
+      properties:
+        userId: { type: string, format: uuid, nullable: true }
+        guestName: { type: string, minLength: 2, maxLength: 50, nullable: true }
+        version: { type: integer }
+
+    ProcessingJob:
+      type: object
+      required: [meetingId, status, attempt, reprocessCount, updatedAt]
+      properties:
+        meetingId: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/JobStatus' }
+        failureReason:
+          allOf:
+            - $ref: '#/components/schemas/FailureReason'
+          nullable: true
+        attempt: { type: integer, description: Lần thử hiện tại của bước đang chạy, tối đa 3 }
+        reprocessCount: { type: integer }
+        transcriptionProgress:
+          type: number
+          minimum: 0
+          maximum: 1
+          nullable: true
+          description: Tỉ lệ audio đã phiên âm khi TRANSCRIBING
+        updatedAt: { type: string, format: date-time }
+
+    Answer:
+      type: object
+      required: [answer, found, sources, aiGenerated, remainingToday]
+      properties:
+        found: { type: boolean, description: false thì `answer` là "Không tìm thấy nội dung này trong cuộc họp" và LLM không được gọi }
+        answer: { type: string }
+        sources:
+          type: array
+          items:
+            type: object
+            required: [segmentId, startMs]
+            properties:
+              segmentId: { type: string, format: uuid }
+              startMs: { type: integer, format: int64 }
+              speakerName: { type: string }
+        aiGenerated: { type: boolean, enum: [true] }
+        remainingToday: { type: integer, description: Số câu còn lại theo V15 }
+
+    CreateUploadRequest:
+      type: object
+      required: [teamId, fileName, sizeBytes, contentType]
+      properties:
+        teamId: { type: string, format: uuid }
+        fileName: { type: string, maxLength: 255, pattern: '(?i)\.(mp3|wav|m4a|webm)$' }
+        sizeBytes: { type: integer, format: int64, minimum: 1, maximum: 524288000, description: Tối đa 500 MB (V08) }
+        contentType:
+          type: string
+          enum: [audio/mpeg, audio/wav, audio/x-wav, audio/mp4, audio/x-m4a, audio/webm]
+    Upload:
+      type: object
+      required: [uploadId, status, partSizeBytes, totalParts, receivedParts, expiresAt]
+      properties:
+        uploadId: { type: string, format: uuid }
+        status:
+          type: string
+          enum: [UPLOADING, PROCESSING, READY, FAILED]
+        partSizeBytes: { type: integer, example: 8388608 }
+        totalParts: { type: integer }
+        receivedParts:
+          type: array
+          items: { type: integer }
+        expiresAt: { type: string, format: date-time, description: Tạo cộng 24 giờ }
+        recordingId: { type: string, format: uuid, nullable: true }
+    Recording:
+      type: object
+      required: [recordingId, ownerId, teamId, status, durationSeconds, sizeBytes, format]
+      properties:
+        recordingId: { type: string, format: uuid }
+        ownerId: { type: string, format: uuid }
+        teamId: { type: string, format: uuid }
+        status:
+          type: string
+          enum: [READY, USED]
+          description: USED khi đã gắn với một cuộc họp, không dùng lại được
+        durationSeconds: { type: integer, maximum: 14400 }
+        sizeBytes: { type: integer, format: int64 }
+        format: { type: string, enum: [mp3, wav, m4a, webm] }
+        meetingId: { type: string, format: uuid, nullable: true }
+
+    LlmModeAvailability:
+      type: object
+      required: [mode, enabled, healthy]
+      properties:
+        mode: { $ref: '#/components/schemas/LlmMode' }
+        enabled: { type: boolean }
+        healthy: { type: boolean, description: Kết quả lần gọi thử gần nhất }
+    AiSettings:
+      type: object
+      required: [externalApi, internal, stt, promptVersions, audioRetentionDays, version]
+      properties:
+        externalApi:
+          type: object
+          required: [enabled, apiKeyConfigured]
+          properties:
+            enabled: { type: boolean }
+            provider: { type: string, example: anthropic }
+            model: { type: string }
+            apiKeyConfigured: { type: boolean, readOnly: true }
+            lastTest: { $ref: '#/components/schemas/LlmTestResult' }
+        internal:
+          type: object
+          required: [enabled]
+          properties:
+            enabled: { type: boolean }
+            baseUrl: { type: string, format: uri }
+            model: { type: string }
+            lastTest: { $ref: '#/components/schemas/LlmTestResult' }
+        stt:
+          type: object
+          required: [model, installedModels]
+          properties:
+            model: { type: string, example: large-v3 }
+            installedModels:
+              type: array
+              readOnly: true
+              items: { type: string }
+        promptVersions:
+          type: object
+          required: [summary, extraction]
+          properties:
+            summary: { type: string, example: summary-v1 }
+            extraction: { type: string, example: extraction-v1 }
+            available:
+              type: array
+              readOnly: true
+              items: { type: string }
+        audioRetentionDays:
+          type: integer
+          minimum: 0
+          maximum: 30
+          default: 7
+          description: 0 nghĩa là xóa ngay khi job COMPLETED (C13)
+        updatedAt: { type: string, format: date-time }
+        updatedBy: { type: string, format: uuid }
+        version: { type: integer }
+    UpdateAiSettingsRequest:
+      type: object
+      required: [externalApi, internal, stt, promptVersions, audioRetentionDays, version]
+      properties:
+        externalApi:
+          type: object
+          required: [enabled]
+          properties:
+            enabled: { type: boolean }
+            provider: { type: string }
+            model: { type: string }
+        internal:
+          type: object
+          required: [enabled]
+          properties:
+            enabled: { type: boolean }
+            baseUrl: { type: string, format: uri }
+            model: { type: string }
+        stt:
+          type: object
+          required: [model]
+          properties:
+            model: { type: string }
+        promptVersions:
+          type: object
+          required: [summary, extraction]
+          properties:
+            summary: { type: string }
+            extraction: { type: string }
+        audioRetentionDays: { type: integer, minimum: 0, maximum: 30 }
+        confirmDespiteTestFailure: { type: boolean, default: false }
+        version: { type: integer }
+    LlmTestResult:
+      type: object
+      required: [mode, ok, testedAt]
+      properties:
+        mode: { $ref: '#/components/schemas/LlmMode' }
+        ok: { type: boolean }
+        latencyMs: { type: integer, nullable: true }
+        errorCode: { type: string, nullable: true, example: TIMEOUT }
+        testedAt: { type: string, format: date-time }
+    AiStats:
+      type: object
+      required: [period, audioHoursTranscribed, jobsCompleted, jobsFailed]
+      properties:
+        period: { type: string, enum: [7d, 30d, 90d] }
+        audioHoursTranscribed: { type: number }
+        jobsCompleted: { type: integer }
+        jobsFailed: { type: integer }
+        failuresByReason:
+          type: object
+          additionalProperties: { type: integer }
+        jobsByLlmMode:
+          type: object
+          additionalProperties: { type: integer }

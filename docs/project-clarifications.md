@@ -20,6 +20,7 @@ Muốn đổi một quyết định đã chốt thì thêm mục mới, ghi rõ 
 | [C12](#c12-không-đồng-bộ-lịch-ngoài-ở-giai-đoạn-đầu) | Đồng bộ lịch ngoài | Không ở giai đoạn đầu | 2026-12-13 |
 | [C13](#c13-số-ngày-lưu-cụ-thể) | Số ngày lưu cụ thể | Audio 7 ngày, giải trình 7 + 7 ngày, phiên âm 90 ngày, biên bản không tự xóa | 2026-12-13 |
 | [C14](#c14-máy-chạy-stt) | Máy chạy STT | Dev chạy CPU, test tích hợp và demo chạy một máy GPU chung | 2026-12-13 |
+| [C15](#c15-giá-trị-v01-đến-v16-trong-đặc-tả-use-case) | Giá trị trong đặc tả use case | V01 đến V16 theo đề xuất | 2026-12-13 |
 
 ---
 
@@ -188,3 +189,32 @@ Muốn đổi một quyết định đã chốt thì thêm mục mới, ghi rõ 
   - Có file compose riêng cho máy GPU, bật GPU cho container ai-service. Các service khác vẫn chạy được trên máy không có GPU.
   - Kết quả đo NFR-01 và NFR-03 chỉ lấy trên máy GPU, không lấy trên cấu hình CPU khi dev.
   - Việc còn lại: chọn máy GPU chung. Nhóm cần cho biết thành viên nào có GPU NVIDIA, model GPU, VRAM bao nhiêu, và trường có máy GPU cho sinh viên dùng không. Khi có máy, ghi cấu hình máy vào `docs/local-development.md`.
+
+## C15. Giá trị V01 đến V16 trong đặc tả use case
+
+- Câu hỏi: Đặc tả use case cần các con số và quy tắc mà C01 đến C14 chưa chốt (OTP, giới hạn nhóm, thời lượng họp, người được xem, ngưỡng tập trung...). Dùng giá trị nào?
+- Phương án: các giá trị đề xuất V01 đến V16 trong [use-cases/README.md](use-cases/README.md), hoặc nhóm sửa từng giá trị.
+- Chốt: giữ nguyên V01 đến V16 theo đề xuất, ngày 2026-12-13, chủ dự án xác nhận.
+- Ảnh hưởng:
+
+  | Mã | Giá trị đã chốt |
+  |---|---|
+  | V01 | OTP 6 chữ số, hiệu lực 5 phút, sai tối đa 5 lần, gửi lại sau 60 giây, tối đa 5 lần gửi mỗi giờ cho một email |
+  | V02 | Mật khẩu từ 8 ký tự, có cả chữ và số |
+  | V03 | Đăng nhập sai 5 lần liên tiếp thì khóa tạm 15 phút |
+  | V04 | Tối đa 50 thành viên một nhóm |
+  | V05 | Mã mời 8 ký tự; lời mời email và mã mời hiệu lực 7 ngày |
+  | V06 | Chủ trì bắt đầu họp được từ 30 phút trước giờ hẹn |
+  | V07 | Cuộc họp dài tối đa 4 giờ, quá thì tự kết thúc |
+  | V08 | File nhập mp3, wav, m4a, webm; tối đa 500 MB và 4 giờ |
+  | V09 | Bộ đệm audio khi mất mạng 60 giây mỗi client |
+  | V10 | Phiên âm và biên bản nháp: người được mời. Biên bản đã phát hành: mọi thành viên nhóm |
+  | V11 | Tạo lại tóm tắt tối đa 5 lần một cuộc họp |
+  | V12 | Gọi LLM khi phiên âm từ 50 từ trở lên |
+  | V13 | Nhắc hạn một lần khi còn 24 giờ, một lần khi vừa quá hạn |
+  | V14 | Mức Vừa: S1, S2, S3 nhắc sau 60 giây, cảnh báo sau thêm 120 giây; S4 nhắc sau 5 phút, cảnh báo sau thêm 5 phút. Mức Nhẹ nhân đôi, mức Chặt giảm một nửa |
+  | V15 | Hỏi đáp tối đa 20 câu mỗi người mỗi cuộc họp mỗi ngày; không lưu câu hỏi và câu trả lời |
+  | V16 | Thông báo trong app lưu 90 ngày |
+
+  - Các giá trị này đi vào cấu hình của service sở hữu (`application.yml` hoặc bảng cấu hình), không viết cứng rải rác trong code. Comment trong code trỏ về `C15 Vxx`.
+  - V07, V14 và giới hạn của V08 được viết vào OpenAPI và `docs/architecture/focus-engine.md` khi tạo các file đó.

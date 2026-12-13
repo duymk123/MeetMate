@@ -1,0 +1,28 @@
+{
+  "messageId": "00000000-0000-4000-8000-000000000302",
+  "eventType": "meeting.updated",
+  "occurredAt": "2026-12-14T01:00:00Z",
+  "meetingId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+  "meetingVersion": 2,
+  "teamId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  "teamName": "Nhóm đồ án MeetMate",
+  "title": "Họp sprint 3",
+  "hostId": "11111111-1111-4111-8111-111111111111",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "changedFields": [
+    "scheduledStartAt",
+    "focusPolicy"
+  ],
+  "scheduledStartAt": "2026-12-15T03:00:00Z",
+  "previousScheduledStartAt": "2026-12-15T02:00:00Z",
+  "inviteeIds": [
+    "11111111-1111-4111-8111-111111111111",
+    "22222222-2222-4222-8222-222222222222",
+    "33333333-3333-4333-8333-333333333333"
+  ],
+  "addedInviteeIds": [],
+  "removedInviteeIds": [],
+  "termsVersion": 2,
+  "termsChanged": true,
+  "updatedBy": "11111111-1111-4111-8111-111111111111"
+}

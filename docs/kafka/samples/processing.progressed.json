@@ -1,0 +1,10 @@
+{
+  "messageId": "00000000-0000-4000-8000-000000000402",
+  "eventType": "processing.progressed",
+  "occurredAt": "2026-12-15T04:01:30Z",
+  "meetingId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+  "jobId": "88888888-8888-4888-8888-888888888881",
+  "status": "SUMMARIZING",
+  "sequence": 2,
+  "reprocessCount": 0
+}

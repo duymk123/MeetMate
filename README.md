@@ -239,12 +239,11 @@ Realm Keycloak `meetmate` import sẵn một user cho mỗi vai trò (`USER`, `A
 |---|---|
 | [SYSTEM-OVERVIEW.md](SYSTEM-OVERVIEW.md) | Bài toán, actor, kiến trúc, luồng xử lý, máy trạng thái, danh sách use case, câu hỏi cần chốt |
 | [COMMON-ARCHITECTURE.md](COMMON-ARCHITECTURE.md) | Quy ước kiến trúc và code dùng chung: phân lớp backend, bảo mật, REST, Kafka, Docker, checklist |
-| [docs/project-clarifications.md](docs/project-clarifications.md) | Decision log: C01 đến C14 đã chốt |
+| [docs/project-clarifications.md](docs/project-clarifications.md) | Decision log: C01 đến C15 đã chốt |
 | [docs/use-cases/](docs/use-cases/README.md) | Đặc tả 57 use case theo 9 nhóm chức năng, danh sách màn hình, mã lỗi dùng chung |
-| `services.md` | Endpoint từng service (sẽ tạo) |
-| `docs/api/` | OpenAPI từng service (sẽ tạo) |
-| `docs/kafka/` | Hợp đồng message Kafka (sẽ tạo) |
-| `docs/database/` | DDL, ERD, mô tả cột (sẽ tạo) |
+| [docs/api/](docs/api/README.md) | OpenAPI 3.0.3 của 7 service, quy ước REST, route Gateway, giao thức WebSocket |
+| [docs/kafka/](docs/kafka/events.md) | Hợp đồng 29 topic Kafka, sơ đồ luồng, file mẫu JSON |
+| [docs/database/](docs/database/README.md) | DDL, ERD, ràng buộc, thời gian lưu của 7 database |
 | `docs/ai/` | Prompt, JSON schema đầu ra, cách đánh giá AI (sẽ tạo) |
 | `docs/local-development.md` | Hướng dẫn chạy chi tiết, tài khoản demo (sẽ tạo) |
 
@@ -260,7 +259,7 @@ Realm Keycloak `meetmate` import sẵn một user cho mỗi vai trò (`USER`, `A
 
 | Giai đoạn | Nội dung | Trạng thái |
 |---|---|---|
-| 0. Thiết kế | Kiến trúc chung, tổng quan hệ thống, danh sách use case, decision log C01 đến C14 | Đang làm (đặc tả use case bản nháp đã có; còn chọn máy GPU, xác nhận V01 đến V16, viết OpenAPI, Kafka, database) |
+| 0. Thiết kế | Kiến trúc chung, tổng quan hệ thống, đặc tả 57 use case, OpenAPI, Kafka contract, database, decision log C01 đến C15 | Đang làm (OpenAPI, Kafka contract, database bản nháp đã có; còn chọn máy GPU) |
 | 1. Nền | Khung repo, Docker Compose, Keycloak, Gateway, auth, team, đăng nhập trên desktop | Chưa bắt đầu |
 | 2. Họp và phiên âm | meeting-service, phiên âm trực tiếp, hub realtime | Chưa bắt đầu |
 | 3. Biên bản và công việc | Tóm tắt, trích xuất công việc, duyệt và giao việc | Chưa bắt đầu |

@@ -1,0 +1,915 @@
+openapi: 3.0.3
+info:
+  title: MeetMate team-service API
+  version: 0.1.0
+  description: |
+    Nhóm, thành viên, lời mời, mã mời, chính sách giám sát mặc định và cài đặt AI, lưu trữ của nhóm.
+    Vai trò trong nhóm: OWNER, MEMBER (không nằm trong JWT).
+    Use case: docs/use-cases/02-team.md, UC-ADM-05.
+servers:
+  - url: http://localhost:8080
+    description: API Gateway
+  - url: http://localhost:8082
+    description: team-service trực tiếp (dev, /internal)
+tags:
+  - name: Teams
+  - name: Members
+  - name: Invitations
+  - name: Settings
+  - name: Admin
+  - name: Internal
+security:
+  - userJwt: []
+
+paths:
+  /api/v1/teams:
+    get:
+      tags: [Teams]
+      operationId: listMyTeams
+      summary: Các nhóm tôi đang là thành viên
+      x-use-cases: [UC-TEAM-01]
+      responses:
+        '200':
+          description: Danh sách nhóm, sắp theo tên
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/TeamSummary' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Teams]
+      operationId: createTeam
+      summary: Tạo nhóm, người tạo là OWNER
+      description: Tạo kèm `team_settings` và `team_focus_policies` mặc định (C04, C05, C13).
+      x-use-cases: [UC-TEAM-01]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateTeamRequest' }
+      responses:
+        '201':
+          description: Nhóm mới
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TeamDetail' }
+        '200':
+          description: Gửi lặp cùng Idempotency-Key, trả nhóm đã tạo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TeamDetail' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409':
+          description: '`IDEMPOTENCY_KEY_REUSED`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/v1/teams/join:
+    post:
+      tags: [Invitations]
+      operationId: joinTeamByCode
+      summary: Tham gia nhóm bằng mã mời
+      x-use-cases: [UC-TEAM-03]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string, pattern: '^[A-Z0-9]{8}$' }
+      responses:
+        '200':
+          description: Đã tham gia
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TeamDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404':
+          description: '`INVITATION_NOT_FOUND`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '409':
+          description: '`ALREADY_TEAM_MEMBER`, `TEAM_MEMBER_LIMIT_REACHED`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '410':
+          description: '`INVITATION_EXPIRED`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/v1/teams/{teamId}:
+    parameters:
+      - $ref: '#/components/parameters/TeamId'
+    get:
+      tags: [Teams]
+      operationId: getTeam
+      summary: Chi tiết nhóm
+      description: 'Quyền: thành viên nhóm.'
+      x-use-cases: [UC-TEAM-01]
+      responses:
+        '200':
+          description: Chi tiết, kèm vai trò của tôi
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TeamDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Teams]
+      operationId: updateTeam
+      summary: Sửa tên, mô tả, múi giờ
+      description: 'Quyền: OWNER.'
+      x-use-cases: [UC-TEAM-01]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateTeamRequest' }
+      responses:
+        '200':
+          description: Nhóm sau khi sửa
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TeamDetail' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/ConcurrentUpdate' }
+
+  /api/v1/teams/{teamId}/members:
+    parameters:
+      - $ref: '#/components/parameters/TeamId'
+    get:
+      tags: [Members]
+      operationId: listTeamMembers
+      summary: Thành viên của nhóm
+      description: 'Quyền: thành viên nhóm.'
+      x-use-cases: [UC-TEAM-04, UC-MEET-01]
+      responses:
+        '200':
+          description: Danh sách, OWNER đứng đầu
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/TeamMember' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/teams/{teamId}/members/{userId}:
+    parameters:
+      - $ref: '#/components/parameters/TeamId'
+      - $ref: '#/components/parameters/UserId'
+    delete:
+      tags: [Members]
+      operationId: removeTeamMember
+      summary: Xóa thành viên, phát team.member-removed
+      description: 'Quyền: OWNER.'
+      x-use-cases: [UC-TEAM-04]
+      responses:
+        '204':
+          description: Đã xóa
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`CANNOT_REMOVE_SELF`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/v1/teams/{teamId}/ownership-transfer:
+    parameters:
+      - $ref: '#/components/parameters/TeamId'
+    post:
+      tags: [Members]
+      operationId: transferOwnership
+      summary: Chuyển quyền trưởng nhóm
+      description: 'Quyền: OWNER. Đổi vai trò hai người trong một transaction (BR-TEAM-01).'
+      x-use-cases: [UC-TEAM-04]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [newOwnerId]
+              properties:
+                newOwnerId: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Nhóm sau khi chuyển quyền
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TeamDetail' }
+        '400':
+          description: '`VALIDATION_ERROR`, `NOT_A_TEAM_MEMBER`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/teams/{teamId}/leave:
+    parameters:
+      - $ref: '#/components/parameters/TeamId'
+    post:
+      tags: [Members]
+      operationId: leaveTeam
+      summary: Rời nhóm
+      description: 'Quyền: MEMBER. Phát team.member-removed lý do LEFT.'
+      x-use-cases: [UC-TEAM-05]
+      responses:
+        '204':
+          description: Đã rời
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`OWNER_CANNOT_LEAVE`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/v1/teams/{teamId}/invitations:
+    parameters:
+      - $ref: '#/components/parameters/TeamId'
+    get:
+      tags: [Invitations]
+      operationId: listTeamInvitations
+      summary: Lời mời email của nhóm
+      description: 'Quyền: OWNER.'
+      x-use-cases: [UC-TEAM-02]
+      parameters:
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/InvitationStatus' }
+      responses:
+        '200':
+          description: Danh sách, mới nhất trước
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Invitation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Invitations]
+      operationId: inviteByEmail
+      summary: Mời nhiều email, phát team.member-invited cho từng lời mời
+      description: 'Quyền: OWNER. Vượt V04 thì không tạo lời mời nào.'
+      x-use-cases: [UC-TEAM-02]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [emails]
+              properties:
+                emails:
+                  type: array
+                  minItems: 1
+                  maxItems: 20
+                  items: { type: string, format: email, maxLength: 254 }
+      responses:
+        '200':
+          description: Kết quả từng email
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InviteBatchResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`TEAM_MEMBER_LIMIT_REACHED`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/v1/teams/{teamId}/invitations/{invitationId}/revoke:
+    parameters:
+      - $ref: '#/components/parameters/TeamId'
+      - $ref: '#/components/parameters/InvitationId'
+    post:
+      tags: [Invitations]
+      operationId: revokeInvitation
+      summary: Thu hồi lời mời đang chờ
+      description: 'Quyền: OWNER.'
+      x-use-cases: [UC-TEAM-02]
+      responses:
+        '204':
+          description: Đã thu hồi
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/InvalidState' }
+
+  /api/v1/teams/{teamId}/invitations/{invitationId}/resend:
+    parameters:
+      - $ref: '#/components/parameters/TeamId'
+      - $ref: '#/components/parameters/InvitationId'
+    post:
+      tags: [Invitations]
+      operationId: resendInvitation
+      summary: Gia hạn 7 ngày và gửi lại email mời
+      description: 'Quyền: OWNER. Áp dụng cho lời mời PENDING hoặc EXPIRED.'
+      x-use-cases: [UC-TEAM-02]
+      responses:
+        '200':
+          description: Lời mời sau khi gia hạn
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Invitation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/InvalidState' }
+
+  /api/v1/teams/{teamId}/invite-code:
+    parameters:
+      - $ref: '#/components/parameters/TeamId'
+    post:
+      tags: [Invitations]
+      operationId: regenerateInviteCode
+      summary: Tạo mã mời mới, mã cũ mất hiệu lực
+      description: 'Quyền: OWNER.'
+      x-use-cases: [UC-TEAM-02]
+      responses:
+        '200':
+          description: Mã mới
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InviteCode' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Invitations]
+      operationId: disableInviteCode
+      summary: Tắt mã mời
+      description: 'Quyền: OWNER.'
+      x-use-cases: [UC-TEAM-02]
+      responses:
+        '204':
+          description: Đã tắt
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/team-invitations/me:
+    get:
+      tags: [Invitations]
+      operationId: listMyInvitations
+      summary: Lời mời đang chờ gửi tới email của tôi
+      description: Email lấy từ JWT, chỉ khi `email_verified = true`.
+      x-use-cases: [UC-TEAM-03, UC-AUTH-01]
+      responses:
+        '200':
+          description: Lời mời PENDING còn hạn
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/IncomingInvitation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/v1/team-invitations/{invitationId}/accept:
+    parameters:
+      - $ref: '#/components/parameters/InvitationId'
+    post:
+      tags: [Invitations]
+      operationId: acceptInvitation
+      summary: Chấp nhận lời mời, phát team.member-joined
+      description: 'Quyền: người có email trùng email được mời.'
+      x-use-cases: [UC-TEAM-03]
+      responses:
+        '200':
+          description: Đã tham gia
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TeamDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404':
+          description: '`INVITATION_NOT_FOUND` (kể cả khi email không khớp)'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '409':
+          description: '`ALREADY_TEAM_MEMBER`, `TEAM_MEMBER_LIMIT_REACHED`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '410':
+          description: '`INVITATION_EXPIRED`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/v1/team-invitations/{invitationId}/decline:
+    parameters:
+      - $ref: '#/components/parameters/InvitationId'
+    post:
+      tags: [Invitations]
+      operationId: declineInvitation
+      summary: Từ chối lời mời
+      x-use-cases: [UC-TEAM-03]
+      responses:
+        '204':
+          description: Đã từ chối
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404':
+          description: '`INVITATION_NOT_FOUND`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '410':
+          description: '`INVITATION_EXPIRED`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/v1/teams/{teamId}/focus-policy:
+    parameters:
+      - $ref: '#/components/parameters/TeamId'
+    get:
+      tags: [Settings]
+      operationId: getTeamFocusPolicy
+      summary: Chính sách giám sát mặc định của nhóm
+      description: 'Quyền: thành viên nhóm (dùng để điền sẵn form tạo cuộc họp).'
+      x-use-cases: [UC-TEAM-06, UC-FOCUS-01]
+      responses:
+        '200':
+          description: Chính sách
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TeamFocusPolicy' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Settings]
+      operationId: updateTeamFocusPolicy
+      summary: Sửa chính sách giám sát mặc định
+      description: 'Quyền: OWNER. Chỉ áp dụng cho cuộc họp tạo sau lúc lưu (BR-TEAM-06). Mục ngoại lệ được kiểm với danh mục của focus-service.'
+      x-use-cases: [UC-TEAM-06]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateTeamFocusPolicyRequest' }
+      responses:
+        '200':
+          description: Chính sách sau khi sửa
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TeamFocusPolicy' }
+        '400':
+          description: '`VALIDATION_ERROR`, `UNKNOWN_APP_CATEGORY`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/ConcurrentUpdate' }
+        '503':
+          description: '`FOCUS_SERVICE_UNAVAILABLE`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/v1/teams/{teamId}/settings:
+    parameters:
+      - $ref: '#/components/parameters/TeamId'
+    get:
+      tags: [Settings]
+      operationId: getTeamSettings
+      summary: Chế độ LLM và thời gian lưu của nhóm
+      description: 'Quyền: thành viên nhóm.'
+      x-use-cases: [UC-TEAM-07]
+      responses:
+        '200':
+          description: Cài đặt
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TeamSettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Settings]
+      operationId: updateTeamSettings
+      summary: Sửa chế độ LLM và thời gian lưu
+      description: 'Quyền: OWNER. Chế độ LLM được kiểm với ai-service (C04). Chỉ áp dụng cho cuộc họp tạo sau lúc lưu.'
+      x-use-cases: [UC-TEAM-07]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateTeamSettingsRequest' }
+      responses:
+        '200':
+          description: Cài đặt sau khi sửa
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TeamSettings' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`CONCURRENT_UPDATE`, `LLM_MODE_UNAVAILABLE`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '503':
+          description: '`AI_SERVICE_UNAVAILABLE`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/v1/admin/teams/stats:
+    get:
+      tags: [Admin]
+      operationId: adminTeamStats
+      summary: Thống kê nhóm
+      description: 'Quyền: ADMIN. Chỉ số đếm.'
+      x-use-cases: [UC-ADM-05]
+      parameters:
+        - $ref: '#/components/parameters/StatsPeriod'
+      responses:
+        '200':
+          description: Thống kê
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [period, totalTeams, newTeams, averageMembers]
+                properties:
+                  period: { type: string, enum: [7d, 30d, 90d] }
+                  totalTeams: { type: integer }
+                  newTeams: { type: integer }
+                  averageMembers: { type: number }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /internal/teams/{teamId}/members:
+    parameters:
+      - $ref: '#/components/parameters/TeamId'
+    get:
+      tags: [Internal]
+      operationId: internalListMembers
+      summary: Danh sách thành viên kèm tên hiển thị, email
+      x-allowed-callers: [meeting-service, notification-service]
+      security:
+        - serviceJwt: []
+      responses:
+        '200':
+          description: Thành viên
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/InternalMember' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /internal/teams/{teamId}/members/{userId}:
+    parameters:
+      - $ref: '#/components/parameters/TeamId'
+      - $ref: '#/components/parameters/UserId'
+    get:
+      tags: [Internal]
+      operationId: internalGetMember
+      summary: Kiểm một người có là thành viên, vai trò gì
+      x-allowed-callers: [meeting-service, task-service, ai-service]
+      security:
+        - serviceJwt: []
+      responses:
+        '200':
+          description: Là thành viên
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InternalMember' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: '`NOT_A_TEAM_MEMBER` hoặc `NOT_FOUND` (nhóm không tồn tại)'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /internal/teams/{teamId}/meeting-defaults:
+    parameters:
+      - $ref: '#/components/parameters/TeamId'
+    get:
+      tags: [Internal]
+      operationId: internalMeetingDefaults
+      summary: Giá trị meeting-service chụp vào cuộc họp lúc tạo (BR-MEET-03)
+      x-allowed-callers: [meeting-service]
+      security:
+        - serviceJwt: []
+      responses:
+        '200':
+          description: Giá trị mặc định
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MeetingDefaults' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+components:
+  securitySchemes:
+    userJwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    serviceJwt:
+      type: oauth2
+      description: Token client_credentials của service gọi, role SVC_<TÊN>
+      flows:
+        clientCredentials:
+          tokenUrl: http://localhost:8180/realms/meetmate/protocol/openid-connect/token
+          scopes: {}
+
+  parameters:
+    TeamId:
+      name: teamId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    UserId:
+      name: userId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    InvitationId:
+      name: invitationId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema: { type: string, format: uuid }
+    StatsPeriod:
+      name: period
+      in: query
+      schema:
+        type: string
+        enum: [7d, 30d, 90d]
+        default: 30d
+
+  responses:
+    BadRequest:
+      description: '`VALIDATION_ERROR`, kèm `fieldErrors`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Unauthorized:
+      description: '`UNAUTHORIZED`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Forbidden:
+      description: '`FORBIDDEN`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    NotFound:
+      description: '`NOT_FOUND`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    ConcurrentUpdate:
+      description: '`CONCURRENT_UPDATE`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    InvalidState:
+      description: '`INVALID_STATE`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    RateLimited:
+      description: '`RATE_LIMITED`, kèm `retryAfterSeconds`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [code, message, timestamp, path]
+      properties:
+        code: { type: string }
+        message: { type: string }
+        timestamp: { type: string, format: date-time }
+        path: { type: string }
+        fieldErrors:
+          type: array
+          items:
+            type: object
+            properties:
+              field: { type: string }
+              code: { type: string }
+              message: { type: string }
+        retryAfterSeconds: { type: integer }
+      additionalProperties: true
+
+    TeamRole:
+      type: string
+      enum: [OWNER, MEMBER]
+    LlmMode:
+      type: string
+      enum: [EXTERNAL_API, INTERNAL]
+    FocusLevel:
+      type: string
+      enum: [LIGHT, MEDIUM, STRICT]
+      description: 'Nhẹ, Vừa, Chặt. Mức Vừa theo V14; Nhẹ nhân đôi thời gian, Chặt giảm một nửa'
+    InvitationStatus:
+      type: string
+      enum: [PENDING, ACCEPTED, DECLINED, REVOKED, EXPIRED]
+
+    CreateTeamRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 3, maxLength: 100 }
+        description: { type: string, maxLength: 500 }
+        timezone: { type: string, default: Asia/Ho_Chi_Minh, description: Tên múi giờ IANA }
+    UpdateTeamRequest:
+      type: object
+      required: [version]
+      properties:
+        name: { type: string, minLength: 3, maxLength: 100 }
+        description: { type: string, maxLength: 500 }
+        timezone: { type: string }
+        version: { type: integer }
+    TeamSummary:
+      type: object
+      required: [teamId, name, myRole, memberCount]
+      properties:
+        teamId: { type: string, format: uuid }
+        name: { type: string }
+        myRole: { $ref: '#/components/schemas/TeamRole' }
+        memberCount: { type: integer }
+    TeamDetail:
+      type: object
+      required: [teamId, name, timezone, ownerId, myRole, memberCount, memberLimit, createdAt, version]
+      properties:
+        teamId: { type: string, format: uuid }
+        name: { type: string }
+        description: { type: string, nullable: true }
+        timezone: { type: string }
+        ownerId: { type: string, format: uuid }
+        myRole: { $ref: '#/components/schemas/TeamRole' }
+        memberCount: { type: integer }
+        memberLimit: { type: integer, example: 50, description: V04 }
+        createdAt: { type: string, format: date-time }
+        version: { type: integer }
+    TeamMember:
+      type: object
+      required: [userId, displayName, role, joinedAt]
+      properties:
+        userId: { type: string, format: uuid }
+        displayName: { type: string }
+        fullName: { type: string }
+        avatarUrl: { type: string, format: uri, nullable: true }
+        role: { $ref: '#/components/schemas/TeamRole' }
+        joinedAt: { type: string, format: date-time }
+    InternalMember:
+      type: object
+      required: [teamId, userId, role, displayName, email]
+      properties:
+        teamId: { type: string, format: uuid }
+        userId: { type: string, format: uuid }
+        role: { $ref: '#/components/schemas/TeamRole' }
+        displayName: { type: string }
+        email: { type: string, format: email }
+        joinedAt: { type: string, format: date-time }
+
+    Invitation:
+      type: object
+      required: [invitationId, email, status, invitedBy, createdAt, expiresAt]
+      properties:
+        invitationId: { type: string, format: uuid }
+        email: { type: string, format: email }
+        status: { $ref: '#/components/schemas/InvitationStatus' }
+        invitedBy: { type: string, format: uuid }
+        createdAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time }
+    IncomingInvitation:
+      type: object
+      required: [invitationId, teamId, teamName, invitedByName, expiresAt]
+      properties:
+        invitationId: { type: string, format: uuid }
+        teamId: { type: string, format: uuid }
+        teamName: { type: string }
+        invitedByName: { type: string }
+        expiresAt: { type: string, format: date-time }
+    InviteBatchResult:
+      type: object
+      required: [results]
+      properties:
+        results:
+          type: array
+          items:
+            type: object
+            required: [email, outcome]
+            properties:
+              email: { type: string, format: email }
+              outcome:
+                type: string
+                enum: [INVITED, ALREADY_MEMBER, ALREADY_INVITED, DUPLICATE]
+              invitation: { $ref: '#/components/schemas/Invitation' }
+    InviteCode:
+      type: object
+      required: [code, expiresAt]
+      properties:
+        code: { type: string, example: K7Q2M9XA }
+        expiresAt: { type: string, format: date-time }
+
+    TeamFocusPolicy:
+      type: object
+      required: [focusEnabledByDefault, cameraAllowed, defaultLevel, appExceptions, version]
+      properties:
+        focusEnabledByDefault: { type: boolean, default: true }
+        cameraAllowed: { type: boolean, default: true, description: Tắt thì chủ trì không bật được camera ở cuộc họp của nhóm }
+        defaultLevel: { $ref: '#/components/schemas/FocusLevel' }
+        appExceptions:
+          type: array
+          maxItems: 50
+          description: Khóa mục trong danh mục ứng dụng của focus-service, coi là hợp lệ trong cuộc họp của nhóm
+          items: { type: string }
+        version: { type: integer }
+    UpdateTeamFocusPolicyRequest:
+      type: object
+      required: [focusEnabledByDefault, cameraAllowed, defaultLevel, appExceptions, version]
+      properties:
+        focusEnabledByDefault: { type: boolean }
+        cameraAllowed: { type: boolean }
+        defaultLevel: { $ref: '#/components/schemas/FocusLevel' }
+        appExceptions:
+          type: array
+          maxItems: 50
+          items: { type: string }
+        version: { type: integer }
+
+    TeamSettings:
+      type: object
+      required: [llmMode, transcriptRetentionDays, version]
+      properties:
+        llmMode: { $ref: '#/components/schemas/LlmMode' }
+        transcriptRetentionDays:
+          type: integer
+          enum: [30, 90, 180, 365]
+          default: 90
+        minutesRetentionDays:
+          type: integer
+          enum: [180, 365]
+          nullable: true
+          description: null nghĩa là không tự xóa (mặc định, C13)
+        version: { type: integer }
+    UpdateTeamSettingsRequest:
+      type: object
+      required: [llmMode, transcriptRetentionDays, minutesRetentionDays, version]
+      properties:
+        llmMode: { $ref: '#/components/schemas/LlmMode' }
+        transcriptRetentionDays:
+          type: integer
+          enum: [30, 90, 180, 365]
+        minutesRetentionDays:
+          type: integer
+          enum: [180, 365]
+          nullable: true
+        version: { type: integer }
+
+    MeetingDefaults:
+      type: object
+      required: [teamId, teamName, timezone, llmMode, transcriptRetentionDays, focusPolicy]
+      properties:
+        teamId: { type: string, format: uuid }
+        teamName: { type: string }
+        timezone: { type: string }
+        llmMode: { $ref: '#/components/schemas/LlmMode' }
+        transcriptRetentionDays: { type: integer }
+        minutesRetentionDays: { type: integer, nullable: true }
+        focusPolicy: { $ref: '#/components/schemas/TeamFocusPolicy' }

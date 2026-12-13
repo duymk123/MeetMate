@@ -158,7 +158,7 @@ Màn hình: SCR-19.
 | Mục | Nội dung |
 |---|---|
 | Actor chính | Quản trị viên |
-| Service | Mỗi service trả thống kê của mình qua `/api/v1/admin/stats`; desktop gộp |
+| Service | Mỗi service trả thống kê của mình qua `/api/v1/admin/<tài nguyên>/stats` (`users`, `teams`, `meetings`, `ai`, `tasks`); desktop gộp |
 | Ưu tiên | C |
 | Kích hoạt | Admin mở tab "Thống kê" ở SCR-19 |
 | Tiền điều kiện | Có role `ADMIN` |

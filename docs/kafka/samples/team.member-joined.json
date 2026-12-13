@@ -1,0 +1,12 @@
+{
+  "messageId": "00000000-0000-4000-8000-000000000202",
+  "eventType": "team.member-joined",
+  "occurredAt": "2026-12-13T03:00:00Z",
+  "teamId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  "teamName": "Nhóm đồ án MeetMate",
+  "userId": "33333333-3333-4333-8333-333333333333",
+  "displayName": "Hà",
+  "joinedVia": "INVITATION",
+  "invitationId": "ffffffff-ffff-4fff-8fff-ffffffffffff",
+  "ownerId": "11111111-1111-4111-8111-111111111111"
+}

@@ -1,0 +1,107 @@
+# meetmate_focus
+
+Schema: [init.sql](init.sql). Use case: [07-focus.md](../../use-cases/07-focus.md), UC-ADM-03, UC-ADM-04. API: [focus-service-openapi.yaml](../../api/focus-service-openapi.yaml).
+
+```mermaid
+erDiagram
+    meeting_focus_policies ||--o{ focus_sessions : has
+    focus_sessions ||--o{ focus_self_pauses : has
+    focus_sessions ||--o{ focus_warnings : raises
+    focus_warnings ||--o| warning_disputes : has
+    meeting_focus_policies ||--o| focus_reports : has
+    focus_reports ||--o{ focus_participant_reports : has
+    meeting_focus_policies {
+        CHAR36 meeting_id PK
+        CHAR36 host_id
+        VARCHAR level
+        JSON thresholds
+        JSON enabled_signals
+    }
+    focus_sessions {
+        CHAR36 id PK
+        CHAR36 meeting_id FK
+        CHAR36 user_id
+        VARCHAR status
+    }
+    focus_self_pauses {
+        CHAR36 id PK
+        CHAR36 session_id FK
+    }
+    focus_warnings {
+        CHAR36 id PK
+        CHAR36 session_id FK
+        CHAR36 client_event_id
+        VARCHAR signal_type
+        VARCHAR catalog_item_key
+        VARCHAR status
+    }
+    warning_disputes {
+        CHAR36 warning_id PK
+        VARCHAR reason
+        VARCHAR decision
+    }
+    focus_reports {
+        CHAR36 meeting_id PK
+        DATETIME dispute_deadline
+        DATETIME review_deadline
+        JSON anonymous_summary
+    }
+    focus_participant_reports {
+        CHAR36 id PK
+        CHAR36 meeting_id FK
+        CHAR36 user_id
+        DECIMAL focus_ratio
+    }
+    focus_settings {
+        VARCHAR config_key PK
+        JSON levels
+        INT catalog_version
+    }
+    app_catalog_items {
+        VARCHAR item_key PK
+        VARCHAR category
+        BOOLEAN active
+    }
+```
+
+`focus_warnings.catalog_item_key` trỏ tới `app_catalog_items.item_key` nhưng không có khóa ngoại: mục danh mục chỉ bị tắt (`active = FALSE`), không bị xóa.
+
+## Bảng
+
+| Bảng | Nội dung | Ghi chú |
+|---|---|---|
+| `focus_settings` | Ngưỡng theo mức, thời hạn giải trình | Một dòng `global`, seed trong migration với V14 cho `MEDIUM` |
+| `app_catalog_items` | Danh mục ứng dụng | Seed các mục nhóm `MEETING` với `is_system = TRUE` |
+| `meeting_focus_policies` | Chính sách đã khóa của cuộc họp | Tạo khi nhận `meeting.started`; cuộc họp tắt giám sát vẫn có dòng với `enabled = FALSE` để từ chối mở phiên |
+| `focus_sessions` | Phiên giám sát từng người | `monitored_seconds` cộng dồn khi phiên rời `ACTIVE` |
+| `focus_self_pauses` | Khoảng tự tạm dừng | Mỗi phiên tối đa một khoảng mở |
+| `focus_warnings` | Cảnh báo | `duration_sec` là generated column |
+| `warning_disputes` | Giải trình và quyết định | Một giải trình mỗi cảnh báo |
+| `focus_reports` | Báo cáo cuộc họp | Giữ lại sau khi xóa dữ liệu từng người |
+| `focus_participant_reports` | Số liệu từng người | Xóa theo `focus_reports.review_deadline` |
+| `admin_audit_logs` | Nhật ký đổi cấu hình, danh mục | BR-ADM-03 |
+| `outbox_events` | `focus.live-status`, `focus.report-ready`, `focus.warning-disputed`, `focus.dispute-resolved` | |
+| `processed_events` | Dedup `meeting.started`, `participant.left`, `meeting.ended` | |
+
+## Quy tắc ghi
+
+| Tình huống | Cách ghi |
+|---|---|
+| Mở phiên | Kiểm `meeting_focus_policies.enabled` và `meeting_status <> 'ENDED'`. Đã có phiên của người này thì mở lại (`CLOSED` sang `ACTIVE`) |
+| Nhận cảnh báo | `INSERT` với `uk_focus_warnings_client_event`; trùng thì trả cảnh báo đã có (200 thay vì 201) |
+| Số liệu trực tiếp | Đếm `focus_sessions` `ACTIVE` và người có cảnh báo `ended_at IS NULL`; tăng `live_sequence` trong cùng transaction rồi ghi outbox |
+| `participant.left`, `meeting.ended` | Đóng phiên, đóng khoảng tự tạm dừng, đặt `ended_at` cho cảnh báo còn mở bằng thời điểm của message |
+| Tạo báo cáo | Sau `meeting.ended`: tính `focus_participant_reports` từ phiên và cảnh báo, ghi `focus_reports`, ghi outbox `focus.report-ready` |
+| Hết `dispute_deadline` | Từ chối giải trình mới (`DISPUTE_WINDOW_CLOSED`) bằng cách so thời gian, không cần job |
+| Hết `review_deadline` | Job tính `anonymous_summary` (bỏ cảnh báo `DISMISSED` và `DISPUTED` chưa xử lý), xóa cứng `focus_participant_reports`, `focus_self_pauses`, rồi `focus_sessions` (kéo theo cảnh báo và giải trình), đặt `purged_at` |
+
+## Ánh xạ
+
+| Nguồn | Bảng |
+|---|---|
+| `FocusSessionBundle` | `focus_sessions`, `meeting_focus_policies`, `focus_settings.catalog_version` |
+| `Warning`, `Dispute` | `focus_warnings`, `warning_disputes`, tên mục từ `app_catalog_items` |
+| `MeetingFocusReport`, `ParticipantReport` | `focus_reports`, `focus_participant_reports`; `pendingDisputes` đếm `warning_disputes` chưa có `decision` |
+| `AnonymousSummary` | `focus_reports.anonymous_summary` |
+| `AppCatalog`, `CatalogItem` | `app_catalog_items` có `active = TRUE`, `focus_settings.catalog_version` |
+| `FocusSettings` | `focus_settings` |

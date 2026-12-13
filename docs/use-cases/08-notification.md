@@ -8,7 +8,7 @@ Loại thông báo:
 |---|---|---|---|---|
 | `TEAM_INVITED` | `team.member-invited` | Người được mời | Có (nếu đã có tài khoản) | Có |
 | `TEAM_MEMBER_JOINED` | `team.member-joined` | Trưởng nhóm | Có | Không |
-| `TEAM_MEMBER_REMOVED` | `team.member-removed` | Người bị xóa; trưởng nhóm (danh sách việc mất người phụ trách) | Có | Có cho người bị xóa |
+| `TEAM_MEMBER_REMOVED` | `team.member-removed` cho người bị xóa; `tasks.unassigned` cho trưởng nhóm | Người bị xóa; trưởng nhóm (danh sách việc mất người phụ trách) | Có | Có cho người bị xóa |
 | `MEETING_SCHEDULED` | `meeting.scheduled` | Người được mời | Có | Có |
 | `MEETING_UPDATED` | `meeting.updated` | Người được mời | Có | Có khi đổi giờ |
 | `MEETING_CANCELLED` | `meeting.cancelled` | Người được mời | Có | Có |
@@ -23,9 +23,10 @@ Loại thông báo:
 | `TASK_DUE_SOON` | `task.due-soon` | Người phụ trách | Có | Có |
 | `TASK_OVERDUE` | `task.overdue` | Người phụ trách; chủ trì nguồn hoặc người tạo | Có | Có |
 | `FOCUS_REPORT_READY` | `focus.report-ready` | Chủ trì; người có cảnh báo | Có | Không |
+| `FOCUS_DISPUTE_SUBMITTED` | `focus.warning-disputed` | Chủ trì | Có | Không |
 | `FOCUS_DISPUTE_RESOLVED` | `focus.dispute-resolved` | Người giải trình | Có | Không |
 
-Ghi chú: số việc gợi ý chỉ biết sau khi task-service lưu xong, nên task-service phát `tasks.suggested` (meetingId, số việc gợi ý) sau UC-TASK-01 bước 5. Topic này đã được thêm vào mục 7.3 SYSTEM-OVERVIEW.
+Ghi chú: số việc gợi ý chỉ biết sau khi task-service lưu xong, nên task-service phát `tasks.suggested` (meetingId, số việc gợi ý) sau UC-TASK-01 bước 5. Topic này đã được thêm vào mục 7.3 SYSTEM-OVERVIEW. Hai topic `tasks.unassigned` và `focus.warning-disputed` được thêm khi viết [Kafka contract](../kafka/events.md), cùng lý do: notification-service cần dữ liệu mà chỉ service khác biết.
 
 Quy tắc dùng chung của nhóm:
 

@@ -1,0 +1,740 @@
+openapi: 3.0.3
+info:
+  title: MeetMate task-service API
+  version: 0.1.0
+  description: |
+    Công việc, nguồn gốc từ phiên âm, lịch sử thay đổi, duyệt việc AI gợi ý.
+    Máy trạng thái: SUGGESTED, OPEN, IN_PROGRESS, DONE, REJECTED, CANCELLED. Không có chuyển thẳng OPEN sang DONE. "Quá hạn" là trường suy ra (`overdue`), không lưu.
+    Use case: docs/use-cases/06-task.md, UC-ADM-05.
+servers:
+  - url: http://localhost:8080
+    description: API Gateway
+  - url: http://localhost:8084
+    description: task-service trực tiếp (dev, /internal)
+tags:
+  - name: Tasks
+  - name: Suggestions
+  - name: Status
+  - name: Admin
+  - name: Internal
+security:
+  - userJwt: []
+
+paths:
+  /api/v1/tasks:
+    get:
+      tags: [Tasks]
+      operationId: listTeamTasks
+      summary: Việc của một nhóm
+      description: |
+        Quyền: thành viên nhóm. Không trả việc `SUGGESTED`, `REJECTED` (BR-TASK-05); xem chúng qua `/tasks/suggestions`.
+        Kanban dùng `status=OPEN&status=IN_PROGRESS&status=DONE`.
+      x-use-cases: [UC-TASK-06]
+      parameters:
+        - name: teamId
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/StatusFilter'
+        - name: assigneeId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: unassigned
+          in: query
+          description: true thì chỉ lấy việc "Chưa giao"
+          schema: { type: boolean }
+        - name: meetingId
+          in: query
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/DueFilter'
+        - name: priority
+          in: query
+          schema: { $ref: '#/components/schemas/Priority' }
+        - name: q
+          in: query
+          schema: { type: string, maxLength: 100 }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+        - $ref: '#/components/parameters/Sort'
+      responses:
+        '200':
+          description: Trang việc. Sort cho phép `dueAt`, `createdAt`, `priority`, `updatedAt`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaskPage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/TeamServiceUnavailable' }
+    post:
+      tags: [Tasks]
+      operationId: createTask
+      summary: Tạo việc thủ công, trạng thái OPEN
+      description: 'Quyền: thành viên nhóm. Có `meetingId` thì cuộc họp phải thuộc nhóm. Phát `task.assigned` nếu có người phụ trách.'
+      x-use-cases: [UC-TASK-03, UC-TASK-02]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateTaskRequest' }
+      responses:
+        '201':
+          description: Việc mới
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaskDetail' }
+        '200':
+          description: Gửi lặp cùng Idempotency-Key
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaskDetail' }
+        '400':
+          description: '`VALIDATION_ERROR`, `ASSIGNEE_NOT_TEAM_MEMBER`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`IDEMPOTENCY_KEY_REUSED`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '503': { $ref: '#/components/responses/TeamServiceUnavailable' }
+
+  /api/v1/tasks/me:
+    get:
+      tags: [Tasks]
+      operationId: listMyTasks
+      summary: Việc tôi phụ trách trên mọi nhóm
+      description: Mặc định `OPEN`, `IN_PROGRESS`, sắp theo hạn tăng dần, việc không có hạn xếp cuối.
+      x-use-cases: [UC-TASK-06]
+      parameters:
+        - $ref: '#/components/parameters/StatusFilter'
+        - name: teamId
+          in: query
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/DueFilter'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Trang việc
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaskPage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/v1/tasks/suggestions:
+    get:
+      tags: [Suggestions]
+      operationId: listSuggestions
+      summary: Việc AI gợi ý chờ duyệt
+      description: |
+        Quyền: chủ trì cuộc họp nguồn hoặc OWNER (BR-TASK-05).
+        Có `meetingId` thì trả việc của cuộc họp đó (SCR-14); chỉ có `teamId` thì trả việc của mọi cuộc họp người gọi được duyệt (tab "Chờ duyệt").
+      x-use-cases: [UC-TASK-02, UC-TASK-06, UC-SUM-05]
+      parameters:
+        - name: meetingId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: teamId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: includeRejected
+          in: query
+          schema: { type: boolean, default: false }
+      responses:
+        '200':
+          description: Việc `SUGGESTED` (và `REJECTED` nếu yêu cầu), nhóm theo cuộc họp
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [pendingCount, items]
+                properties:
+                  pendingCount: { type: integer, description: Desktop dùng cho cảnh báo trước khi phát hành biên bản }
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/TaskDetail' }
+        '400':
+          description: '`VALIDATION_ERROR` (thiếu cả `meetingId` và `teamId`)'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/tasks/suggestions/review:
+    post:
+      tags: [Suggestions]
+      operationId: reviewSuggestions
+      summary: Chấp nhận, sửa rồi chấp nhận, hoặc loại nhiều việc gợi ý
+      description: |
+        Quyền: chủ trì cuộc họp nguồn hoặc OWNER. Mỗi việc xử lý riêng; việc lỗi không làm hỏng việc khác.
+        Phát `task.assigned` cho việc được chấp nhận có người phụ trách.
+      x-use-cases: [UC-TASK-02]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReviewSuggestionsRequest' }
+      responses:
+        '200':
+          description: Kết quả từng việc
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReviewSuggestionsResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/TeamServiceUnavailable' }
+
+  /api/v1/tasks/{taskId}:
+    parameters:
+      - $ref: '#/components/parameters/TaskId'
+    get:
+      tags: [Tasks]
+      operationId: getTask
+      summary: Chi tiết việc, kèm nguồn gốc
+      description: 'Quyền: theo BR-TASK-05. Không có quyền trả 404.'
+      x-use-cases: [UC-TASK-06, UC-TASK-08]
+      responses:
+        '200':
+          description: Chi tiết
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaskDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Tasks]
+      operationId: updateTask
+      summary: Sửa tiêu đề, mô tả, người phụ trách, hạn, ưu tiên
+      description: |
+        Quyền: BR-TASK-02. Không sửa được việc `DONE`, `CANCELLED`, `REJECTED`. Việc `SUGGESTED` sửa qua `/suggestions/review`.
+        `assigneeId: null` là bỏ người phụ trách. Đổi hạn thì đặt lại cờ nhắc hạn (UC-TASK-07).
+      x-use-cases: [UC-TASK-04]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateTaskRequest' }
+      responses:
+        '200':
+          description: Việc sau khi sửa
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaskDetail' }
+        '400':
+          description: '`VALIDATION_ERROR`, `ASSIGNEE_NOT_TEAM_MEMBER`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`INVALID_STATE`, `CONCURRENT_UPDATE`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '503': { $ref: '#/components/responses/TeamServiceUnavailable' }
+
+  /api/v1/tasks/{taskId}/history:
+    parameters:
+      - $ref: '#/components/parameters/TaskId'
+    get:
+      tags: [Tasks]
+      operationId: getTaskHistory
+      summary: Lịch sử thay đổi và ghi chú tiến độ
+      description: 'Quyền: theo BR-TASK-05.'
+      x-use-cases: [UC-TASK-06, UC-TASK-05]
+      responses:
+        '200':
+          description: Mới nhất trước
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/TaskHistoryEntry' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/tasks/{taskId}/start:
+    parameters:
+      - $ref: '#/components/parameters/TaskId'
+    post:
+      tags: [Status]
+      operationId: startTask
+      summary: OPEN sang IN_PROGRESS
+      description: 'Quyền: BR-TASK-03. Phát `task.status-changed`.'
+      x-use-cases: [UC-TASK-05]
+      requestBody:
+        $ref: '#/components/requestBodies/Transition'
+      responses:
+        '200': { $ref: '#/components/responses/TaskOk' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/TransitionConflict' }
+
+  /api/v1/tasks/{taskId}/complete:
+    parameters:
+      - $ref: '#/components/parameters/TaskId'
+    post:
+      tags: [Status]
+      operationId: completeTask
+      summary: IN_PROGRESS sang DONE
+      description: 'Quyền: BR-TASK-03. Từ `OPEN` trả `INVALID_TRANSITION`.'
+      x-use-cases: [UC-TASK-05]
+      requestBody:
+        $ref: '#/components/requestBodies/Transition'
+      responses:
+        '200': { $ref: '#/components/responses/TaskOk' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/TransitionConflict' }
+
+  /api/v1/tasks/{taskId}/reopen:
+    parameters:
+      - $ref: '#/components/parameters/TaskId'
+    post:
+      tags: [Status]
+      operationId: reopenTask
+      summary: DONE sang IN_PROGRESS
+      description: 'Quyền: BR-TASK-03.'
+      x-use-cases: [UC-TASK-05]
+      requestBody:
+        $ref: '#/components/requestBodies/Transition'
+      responses:
+        '200': { $ref: '#/components/responses/TaskOk' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/TransitionConflict' }
+
+  /api/v1/tasks/{taskId}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/TaskId'
+    post:
+      tags: [Status]
+      operationId: cancelTask
+      summary: Hủy việc (OPEN hoặc IN_PROGRESS sang CANCELLED)
+      description: 'Quyền: BR-TASK-04.'
+      x-use-cases: [UC-TASK-05]
+      requestBody:
+        $ref: '#/components/requestBodies/Transition'
+      responses:
+        '200': { $ref: '#/components/responses/TaskOk' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/TransitionConflict' }
+
+  /api/v1/tasks/{taskId}/notes:
+    parameters:
+      - $ref: '#/components/parameters/TaskId'
+    post:
+      tags: [Status]
+      operationId: addTaskNote
+      summary: Ghi chú tiến độ, không đổi trạng thái
+      description: 'Quyền: người phụ trách.'
+      x-use-cases: [UC-TASK-05]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [note]
+              properties:
+                note: { type: string, minLength: 1, maxLength: 1000 }
+      responses:
+        '201':
+          description: Dòng lịch sử mới
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaskHistoryEntry' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`INVALID_STATE` (việc `CANCELLED`, `REJECTED`)'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/v1/admin/tasks/stats:
+    get:
+      tags: [Admin]
+      operationId: adminTaskStats
+      summary: Thống kê công việc
+      description: 'Quyền: ADMIN. Chỉ số đếm.'
+      x-use-cases: [UC-ADM-05]
+      parameters:
+        - name: period
+          in: query
+          schema:
+            type: string
+            enum: [7d, 30d, 90d]
+            default: 30d
+      responses:
+        '200':
+          description: Thống kê
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [period, tasksCreated, tasksFromAi, suggestionsAccepted, suggestionsRejected, completionRate]
+                properties:
+                  period: { type: string, enum: [7d, 30d, 90d] }
+                  tasksCreated: { type: integer }
+                  tasksFromAi: { type: integer }
+                  suggestionsAccepted: { type: integer }
+                  suggestionsRejected: { type: integer }
+                  completionRate: { type: number, minimum: 0, maximum: 1 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /internal/tasks:
+    get:
+      tags: [Internal]
+      operationId: internalListMeetingTasks
+      summary: Việc của một cuộc họp, cho bảng công việc trong biên bản xuất
+      description: Chỉ trả việc `OPEN`, `IN_PROGRESS`, `DONE`.
+      x-allowed-callers: [meeting-service]
+      security:
+        - serviceJwt: []
+      parameters:
+        - name: meetingId
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Danh sách
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/TaskSummary' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+components:
+  securitySchemes:
+    userJwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    serviceJwt:
+      type: oauth2
+      description: Token client_credentials của service gọi, role SVC_<TÊN>
+      flows:
+        clientCredentials:
+          tokenUrl: http://localhost:8180/realms/meetmate/protocol/openid-connect/token
+          scopes: {}
+
+  parameters:
+    TaskId:
+      name: taskId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema: { type: string, format: uuid }
+    StatusFilter:
+      name: status
+      in: query
+      schema:
+        type: array
+        items:
+          type: string
+          enum: [OPEN, IN_PROGRESS, DONE, CANCELLED]
+      style: form
+      explode: true
+    DueFilter:
+      name: due
+      in: query
+      schema:
+        type: string
+        enum: [OVERDUE, NEXT_7_DAYS, NONE]
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 0, default: 0 }
+    Size:
+      name: size
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+    Sort:
+      name: sort
+      in: query
+      schema:
+        type: array
+        items: { type: string }
+      style: form
+      explode: true
+
+  requestBodies:
+    Transition:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [version]
+            properties:
+              version: { type: integer }
+              reason: { type: string, maxLength: 500 }
+
+  responses:
+    TaskOk:
+      description: Việc sau khi chuyển trạng thái
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/TaskDetail' }
+    TransitionConflict:
+      description: '`INVALID_TRANSITION` (kèm `currentStatus`), `CONCURRENT_UPDATE`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    BadRequest:
+      description: '`VALIDATION_ERROR`, kèm `fieldErrors`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Unauthorized:
+      description: '`UNAUTHORIZED`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Forbidden:
+      description: '`FORBIDDEN`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    NotFound:
+      description: '`NOT_FOUND`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    TeamServiceUnavailable:
+      description: '`TEAM_SERVICE_UNAVAILABLE`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [code, message, timestamp, path]
+      properties:
+        code: { type: string }
+        message: { type: string }
+        timestamp: { type: string, format: date-time }
+        path: { type: string }
+        fieldErrors:
+          type: array
+          items:
+            type: object
+            properties:
+              field: { type: string }
+              code: { type: string }
+              message: { type: string }
+        currentStatus: { type: string }
+      additionalProperties: true
+    PageMeta:
+      type: object
+      required: [size, number, totalElements, totalPages]
+      properties:
+        size: { type: integer }
+        number: { type: integer }
+        totalElements: { type: integer, format: int64 }
+        totalPages: { type: integer }
+
+    TaskStatus:
+      type: string
+      enum: [SUGGESTED, OPEN, IN_PROGRESS, DONE, REJECTED, CANCELLED]
+    Priority:
+      type: string
+      enum: [LOW, MEDIUM, HIGH]
+    PersonRef:
+      type: object
+      required: [userId, displayName]
+      properties:
+        userId: { type: string, format: uuid }
+        displayName: { type: string }
+        avatarUrl: { type: string, format: uri, nullable: true }
+
+    TaskSummary:
+      type: object
+      required: [taskId, teamId, title, status, priority, overdue, version]
+      properties:
+        taskId: { type: string, format: uuid }
+        teamId: { type: string, format: uuid }
+        teamName: { type: string }
+        title: { type: string }
+        status: { $ref: '#/components/schemas/TaskStatus' }
+        priority: { $ref: '#/components/schemas/Priority' }
+        assignee:
+          allOf:
+            - $ref: '#/components/schemas/PersonRef'
+          nullable: true
+        dueAt: { type: string, format: date-time, nullable: true }
+        overdue: { type: boolean, description: dueAt đã qua và trạng thái OPEN hoặc IN_PROGRESS }
+        meetingId: { type: string, format: uuid, nullable: true }
+        meetingTitle: { type: string, nullable: true }
+        aiExtracted: { type: boolean }
+        updatedAt: { type: string, format: date-time }
+        version: { type: integer }
+    TaskDetail:
+      allOf:
+        - $ref: '#/components/schemas/TaskSummary'
+        - type: object
+          required: [createdAt, permissions]
+          properties:
+            description: { type: string, nullable: true }
+            createdBy:
+              allOf:
+                - $ref: '#/components/schemas/PersonRef'
+              nullable: true
+              description: null với việc AI trích xuất
+            createdAt: { type: string, format: date-time }
+            source:
+              allOf:
+                - $ref: '#/components/schemas/TaskSource'
+              nullable: true
+            permissions:
+              type: object
+              description: Desktop dùng để ẩn, hiện nút
+              required: [canEdit, canChangeStatus, canCancel, canReview]
+              properties:
+                canEdit: { type: boolean }
+                canChangeStatus: { type: boolean }
+                canCancel: { type: boolean }
+                canReview: { type: boolean }
+    TaskSource:
+      type: object
+      required: [meetingId, segmentIds, quote]
+      properties:
+        meetingId: { type: string, format: uuid }
+        meetingTitle: { type: string }
+        meetingDate: { type: string, format: date-time }
+        segmentIds:
+          type: array
+          items: { type: string, format: uuid }
+        quote: { type: string, description: Trích đoạn nguyên văn, lưu trong task-service nên còn sau khi phiên âm bị xóa }
+        speakerName: { type: string }
+        startMs: { type: integer, format: int64 }
+        confidence: { type: number, minimum: 0, maximum: 1 }
+        suggestedAssigneeName: { type: string, nullable: true, description: Tên như được nhắc trong phiên âm }
+        originalDueText: { type: string, nullable: true, description: Câu gốc về hạn khi AI không quy ra ngày }
+    TaskPage:
+      type: object
+      required: [content, page]
+      properties:
+        content:
+          type: array
+          items: { $ref: '#/components/schemas/TaskSummary' }
+        page: { $ref: '#/components/schemas/PageMeta' }
+
+    CreateTaskRequest:
+      type: object
+      required: [teamId, title]
+      properties:
+        teamId: { type: string, format: uuid }
+        meetingId: { type: string, format: uuid }
+        title: { type: string, minLength: 3, maxLength: 200 }
+        description: { type: string, maxLength: 2000 }
+        assigneeId: { type: string, format: uuid, nullable: true }
+        dueAt: { type: string, format: date-time, nullable: true }
+        priority:
+          allOf:
+            - $ref: '#/components/schemas/Priority'
+          default: MEDIUM
+    UpdateTaskRequest:
+      type: object
+      required: [version]
+      properties:
+        title: { type: string, minLength: 3, maxLength: 200 }
+        description: { type: string, maxLength: 2000, nullable: true }
+        assigneeId: { type: string, format: uuid, nullable: true }
+        dueAt: { type: string, format: date-time, nullable: true }
+        priority: { $ref: '#/components/schemas/Priority' }
+        version: { type: integer }
+    ReviewSuggestionsRequest:
+      type: object
+      required: [decisions]
+      properties:
+        decisions:
+          type: array
+          minItems: 1
+          maxItems: 30
+          items:
+            type: object
+            required: [taskId, action, version]
+            properties:
+              taskId: { type: string, format: uuid }
+              action:
+                type: string
+                enum: [ACCEPT, REJECT]
+              version: { type: integer }
+              edits:
+                type: object
+                description: Chỉ với ACCEPT; sửa trước khi chấp nhận
+                properties:
+                  title: { type: string, minLength: 3, maxLength: 200 }
+                  description: { type: string, maxLength: 2000, nullable: true }
+                  assigneeId: { type: string, format: uuid, nullable: true }
+                  dueAt: { type: string, format: date-time, nullable: true }
+                  priority: { $ref: '#/components/schemas/Priority' }
+    ReviewSuggestionsResult:
+      type: object
+      required: [results]
+      properties:
+        results:
+          type: array
+          items:
+            type: object
+            required: [taskId, outcome]
+            properties:
+              taskId: { type: string, format: uuid }
+              outcome:
+                type: string
+                enum: [ACCEPTED, REJECTED, FAILED]
+              errorCode:
+                type: string
+                nullable: true
+                description: '`ASSIGNEE_NOT_TEAM_MEMBER`, `INVALID_STATE`, `CONCURRENT_UPDATE`, `VALIDATION_ERROR`, `NOT_FOUND`'
+              task: { $ref: '#/components/schemas/TaskDetail' }
+
+    TaskHistoryEntry:
+      type: object
+      required: [entryId, kind, changedAt]
+      properties:
+        entryId: { type: string, format: uuid }
+        kind:
+          type: string
+          enum: [CREATED, FIELD_CHANGED, STATUS_CHANGED, NOTE]
+        field:
+          type: string
+          nullable: true
+          enum: [title, description, assigneeId, dueAt, priority, status]
+        oldValue: { type: string, nullable: true }
+        newValue: { type: string, nullable: true }
+        note: { type: string, nullable: true, description: Ghi chú tiến độ hoặc lý do chuyển trạng thái }
+        changedBy:
+          allOf:
+            - $ref: '#/components/schemas/PersonRef'
+          nullable: true
+          description: null khi hệ thống thay đổi (ví dụ bỏ người phụ trách vì rời nhóm)
+        changedAt: { type: string, format: date-time }

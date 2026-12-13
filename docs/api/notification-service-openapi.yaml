@@ -1,0 +1,322 @@
+openapi: 3.0.3
+info:
+  title: MeetMate notification-service API
+  version: 0.1.0
+  description: |
+    Thông báo trong app, tùy chọn kênh nhận, hub realtime STOMP. Email gửi qua SMTP (Mailpit khi dev), không có REST.
+    Use case: docs/use-cases/08-notification.md; realtime cho UC-TRANS-01, UC-MEET-03, UC-FOCUS-04.
+
+    ## Hub /ws/realtime (STOMP over WebSocket)
+
+    Desktop mở `ws://localhost:8080/ws/realtime`, gửi frame `CONNECT` có header `Authorization: Bearer <access token>`. Token sai thì server trả frame `ERROR` có `message: UNAUTHORIZED` rồi đóng.
+    Khi làm mới token, desktop ngắt và `CONNECT` lại với token mới trước khi token cũ hết hạn.
+    Heart-beat `10000,10000`.
+
+    | Destination | Ai được SUBSCRIBE | Payload | Nguồn |
+    |---|---|---|---|
+    | `/user/queue/notifications` | Chính người dùng | `Notification` | Mọi loại thông báo |
+    | `/topic/meetings/{meetingId}/state` | Người được mời, trừ `REMOVED` | `MeetingStateMessage` | `meeting.*`, `participant.*`, `summary.generated`, `processing.failed`, `minutes.published` |
+    | `/topic/meetings/{meetingId}/transcript` | Người được mời, trừ `REMOVED` | `TranscriptSegmentMessage` | `transcript.segment-finalized` |
+    | `/topic/meetings/{meetingId}/focus` | Chỉ chủ trì | `FocusLiveStatusMessage` | `focus.live-status` |
+
+    Quyền `SUBSCRIBE` vào `/topic/meetings/**` được kiểm qua meeting-service `GET /internal/meetings/{meetingId}/participants/{userId}`, kết quả cache 30 giây. Không có quyền thì server trả frame `ERROR` `FORBIDDEN` cho subscription đó.
+    Client không `SEND` được tới destination nào. Mọi thay đổi đi qua REST của service sở hữu.
+    Message là "gợi ý làm mới": mất message thì desktop gọi REST để lấy trạng thái đúng.
+servers:
+  - url: http://localhost:8080
+    description: API Gateway
+  - url: http://localhost:8086
+    description: notification-service trực tiếp (dev)
+tags:
+  - name: Notifications
+  - name: Preferences
+  - name: Realtime
+security:
+  - userJwt: []
+
+paths:
+  /api/v1/notifications:
+    get:
+      tags: [Notifications]
+      operationId: listNotifications
+      summary: Thông báo của tôi, mới nhất trước
+      description: Lưu 90 ngày (V16). Dùng `after` để tải thông báo bị lỡ khi nối lại STOMP.
+      x-use-cases: [UC-NOTI-01]
+      parameters:
+        - name: unreadOnly
+          in: query
+          schema: { type: boolean, default: false }
+        - name: after
+          in: query
+          description: Chỉ lấy thông báo tạo sau thời điểm này
+          schema: { type: string, format: date-time }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+        - name: size
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        '200':
+          description: Trang thông báo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NotificationPage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/v1/notifications/unread-count:
+    get:
+      tags: [Notifications]
+      operationId: getUnreadCount
+      summary: Số thông báo chưa đọc
+      x-use-cases: [UC-NOTI-01]
+      responses:
+        '200':
+          description: Số chưa đọc
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [unread]
+                properties:
+                  unread: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/v1/notifications/{notificationId}/read:
+    parameters:
+      - name: notificationId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Notifications]
+      operationId: markRead
+      summary: Đánh dấu đã đọc
+      description: 'Quyền: người nhận. Gọi lặp trả 204.'
+      x-use-cases: [UC-NOTI-01]
+      responses:
+        '204':
+          description: Đã đánh dấu
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/notifications/read-all:
+    post:
+      tags: [Notifications]
+      operationId: markAllRead
+      summary: Đánh dấu đã đọc tất cả
+      x-use-cases: [UC-NOTI-01]
+      responses:
+        '200':
+          description: Số thông báo vừa được đánh dấu
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [updated]
+                properties:
+                  updated: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/v1/notifications/preferences:
+    get:
+      tags: [Preferences]
+      operationId: getPreferences
+      summary: Kênh nhận theo từng loại
+      description: Loại chưa từng lưu trả giá trị mặc định ở bảng loại thông báo của 08-notification.md.
+      x-use-cases: [UC-NOTI-03]
+      responses:
+        '200':
+          description: Tùy chọn của tôi
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Preferences' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      tags: [Preferences]
+      operationId: updatePreferences
+      summary: Lưu tùy chọn kênh nhận
+      description: 'Thông báo trong app luôn bật. Email `TEAM_INVITED` không tắt được: gửi `email: false` cho loại này trả `VALIDATION_ERROR`.'
+      x-use-cases: [UC-NOTI-03]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Preferences' }
+      responses:
+        '200':
+          description: Tùy chọn sau khi lưu
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Preferences' }
+        '400':
+          description: '`VALIDATION_ERROR`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /ws/realtime:
+    get:
+      tags: [Realtime]
+      operationId: openRealtime
+      summary: Nâng cấp WebSocket cho STOMP
+      description: Giao thức ở phần mô tả đầu file. JWT gửi trong frame `CONNECT`.
+      x-use-cases: [UC-NOTI-01, UC-TRANS-01, UC-FOCUS-04, UC-MEET-03]
+      security: []
+      parameters:
+        - name: Upgrade
+          in: header
+          required: true
+          schema: { type: string, enum: [websocket] }
+      responses:
+        '101':
+          description: Đã chuyển sang WebSocket
+
+components:
+  securitySchemes:
+    userJwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  responses:
+    Unauthorized:
+      description: '`UNAUTHORIZED`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    NotFound:
+      description: '`NOT_FOUND`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [code, message, timestamp, path]
+      properties:
+        code: { type: string }
+        message: { type: string }
+        timestamp: { type: string, format: date-time }
+        path: { type: string }
+        fieldErrors:
+          type: array
+          items:
+            type: object
+            properties:
+              field: { type: string }
+              code: { type: string }
+              message: { type: string }
+      additionalProperties: true
+
+    NotificationType:
+      type: string
+      enum:
+        - TEAM_INVITED
+        - TEAM_MEMBER_JOINED
+        - TEAM_MEMBER_REMOVED
+        - MEETING_SCHEDULED
+        - MEETING_UPDATED
+        - MEETING_CANCELLED
+        - MEETING_REMINDER
+        - MEETING_STARTED
+        - MINUTES_DRAFT_READY
+        - PROCESSING_FAILED
+        - MINUTES_PUBLISHED
+        - TASKS_SUGGESTED
+        - TASK_ASSIGNED
+        - TASK_DONE
+        - TASK_DUE_SOON
+        - TASK_OVERDUE
+        - FOCUS_REPORT_READY
+        - FOCUS_DISPUTE_SUBMITTED
+        - FOCUS_DISPUTE_RESOLVED
+    Notification:
+      type: object
+      required: [notificationId, type, title, body, link, read, createdAt]
+      properties:
+        notificationId: { type: string, format: uuid }
+        type: { $ref: '#/components/schemas/NotificationType' }
+        title: { type: string, maxLength: 200 }
+        body: { type: string, maxLength: 500, description: Không chứa nội dung phiên âm (BR-NOTI-03) }
+        link:
+          type: string
+          description: Deep link desktop mở khi bấm
+          example: meetmate://meetings/0d6f2a1c-5b1e-4c2a-9f1e-2b7f6c0d9a11/minutes
+        teamId: { type: string, format: uuid, nullable: true }
+        meetingId: { type: string, format: uuid, nullable: true }
+        taskId: { type: string, format: uuid, nullable: true }
+        read: { type: boolean }
+        createdAt: { type: string, format: date-time }
+    NotificationPage:
+      type: object
+      required: [content, page]
+      properties:
+        content:
+          type: array
+          items: { $ref: '#/components/schemas/Notification' }
+        page:
+          type: object
+          required: [size, number, totalElements, totalPages]
+          properties:
+            size: { type: integer }
+            number: { type: integer }
+            totalElements: { type: integer, format: int64 }
+            totalPages: { type: integer }
+    Preferences:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [type, email, osNotification]
+            properties:
+              type: { $ref: '#/components/schemas/NotificationType' }
+              email: { type: boolean }
+              osNotification: { type: boolean, description: Thông báo của Windows }
+
+    MeetingStateMessage:
+      type: object
+      description: Payload trên /topic/meetings/{meetingId}/state
+      required: [meetingId, kind, occurredAt]
+      properties:
+        meetingId: { type: string, format: uuid }
+        kind:
+          type: string
+          enum: [STATUS_CHANGED, POLICY_UPDATED, PARTICIPANT_JOINED, PARTICIPANT_LEFT, PROCESSING_CHANGED, MINUTES_CHANGED]
+        status:
+          type: string
+          enum: [SCHEDULED, LIVE, PAUSED, ENDED, CANCELLED]
+        termsVersion: { type: integer, description: Với POLICY_UPDATED; desktop yêu cầu đồng ý lại }
+        userId: { type: string, format: uuid, description: Với PARTICIPANT_* }
+        processingStatus: { type: string, description: Với PROCESSING_CHANGED }
+        minutesStatus: { type: string, enum: [DRAFT, PUBLISHED] }
+        autoEndAt: { type: string, format: date-time, description: "Với STATUS_CHANGED sang LIVE; desktop chủ trì tự nhắc 10 phút trước mốc này (UC-MEET-09 A1)" }
+        offsetMs: { type: integer, format: int64, description: Mốc PAUSED, LIVE tính từ startedAt }
+        occurredAt: { type: string, format: date-time }
+    TranscriptSegmentMessage:
+      type: object
+      description: Payload trên /topic/meetings/{meetingId}/transcript, cùng hình với Segment của ai-service
+      required: [meetingId, segmentId, startMs, endMs, speakerKey, speakerName, text, confidence]
+      properties:
+        meetingId: { type: string, format: uuid }
+        segmentId: { type: string, format: uuid }
+        startMs: { type: integer, format: int64 }
+        endMs: { type: integer, format: int64 }
+        speakerKey: { type: string }
+        speakerName: { type: string }
+        text: { type: string }
+        confidence: { type: number }
+    FocusLiveStatusMessage:
+      type: object
+      description: Payload trên /topic/meetings/{meetingId}/focus, chỉ có số (BR-FOCUS-03)
+      required: [meetingId, distractedCount, monitoredCount, updatedAt]
+      properties:
+        meetingId: { type: string, format: uuid }
+        distractedCount: { type: integer }
+        monitoredCount: { type: integer }
+        updatedAt: { type: string, format: date-time }

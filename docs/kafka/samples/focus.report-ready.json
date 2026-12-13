@@ -1,0 +1,17 @@
+{
+  "messageId": "00000000-0000-4000-8000-000000000602",
+  "eventType": "focus.report-ready",
+  "occurredAt": "2026-12-15T04:00:20Z",
+  "meetingId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+  "teamId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  "hostId": "11111111-1111-4111-8111-111111111111",
+  "meetingTitle": "Họp sprint 3",
+  "disputeDeadline": "2026-12-22T04:00:20Z",
+  "reviewDeadline": "2026-12-29T04:00:20Z",
+  "participantsWithWarnings": [
+    {
+      "userId": "33333333-3333-4333-8333-333333333333",
+      "warningCount": 2
+    }
+  ]
+}

@@ -1,0 +1,1429 @@
+openapi: 3.0.3
+info:
+  title: MeetMate meeting-service API
+  version: 0.1.0
+  description: |
+    Cuộc họp, người tham gia, đồng ý điều khoản, bookmark, biên bản và phiên bản biên bản.
+    Máy trạng thái cuộc họp: SCHEDULED, LIVE, PAUSED, ENDED, CANCELLED. Biên bản: DRAFT, PUBLISHED.
+    Use case: docs/use-cases/03-meeting.md, docs/use-cases/05-minutes.md, UC-FOCUS-01, UC-ADM-05.
+servers:
+  - url: http://localhost:8080
+    description: API Gateway
+  - url: http://localhost:8083
+    description: meeting-service trực tiếp (dev, /internal)
+tags:
+  - name: Meetings
+  - name: Lifecycle
+  - name: Participants
+  - name: Bookmarks
+  - name: Minutes
+  - name: Admin
+  - name: Internal
+security:
+  - userJwt: []
+
+paths:
+  /api/v1/meetings:
+    get:
+      tags: [Meetings]
+      operationId: listTeamMeetings
+      summary: Cuộc họp của một nhóm
+      description: |
+        Quyền: thành viên nhóm.
+        Trả cuộc họp người dùng được mời. Với `status=ENDED`, trả thêm cuộc họp người dùng không được mời nhưng biên bản đã phát hành (`access = MINUTES_ONLY`).
+      x-use-cases: [UC-MEET-03]
+      parameters:
+        - name: teamId
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/StatusFilter'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/TitleQuery'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+        - $ref: '#/components/parameters/Sort'
+      responses:
+        '200':
+          description: Trang cuộc họp. Sort cho phép `scheduledStartAt`, `createdAt`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MeetingPage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/TeamServiceUnavailable' }
+    post:
+      tags: [Meetings]
+      operationId: createMeeting
+      summary: Lên lịch cuộc họp hoặc họp ngay
+      description: |
+        Quyền: thành viên nhóm, người tạo là chủ trì (BR-MEET-01).
+        meeting-service chụp cài đặt nhóm vào cuộc họp (BR-MEET-03), sinh `termsVersion`, phát `meeting.scheduled`.
+        Bỏ trống `scheduledStartAt` nghĩa là họp ngay.
+      x-use-cases: [UC-MEET-01, UC-FOCUS-01]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateMeetingRequest' }
+      responses:
+        '201':
+          description: Cuộc họp mới, `SCHEDULED`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MeetingDetail' }
+        '200':
+          description: Gửi lặp cùng Idempotency-Key
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MeetingDetail' }
+        '400':
+          description: '`VALIDATION_ERROR`, `INVITEE_NOT_TEAM_MEMBER` (kèm `userIds`), `CAMERA_NOT_ALLOWED_BY_TEAM`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`IDEMPOTENCY_KEY_REUSED`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '503': { $ref: '#/components/responses/TeamServiceUnavailable' }
+
+  /api/v1/meetings/me:
+    get:
+      tags: [Meetings]
+      operationId: listMyMeetings
+      summary: Cuộc họp tôi được mời, trên mọi nhóm
+      x-use-cases: [UC-MEET-03]
+      parameters:
+        - name: teamId
+          in: query
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/StatusFilter'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/TitleQuery'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+        - $ref: '#/components/parameters/Sort'
+      responses:
+        '200':
+          description: Trang cuộc họp, không gồm cuộc họp tôi bị `REMOVED`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MeetingPage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/v1/meetings/imports:
+    post:
+      tags: [Meetings]
+      operationId: importMeeting
+      summary: Tạo cuộc họp IMPORT từ file đã tải lên ai-service
+      description: |
+        Quyền: thành viên nhóm. Cuộc họp tạo thẳng ở `ENDED`, không có giám sát, phát `meeting.ended`.
+        meeting-service gọi ai-service `GET /internal/recordings/{recordingId}` để kiểm file thuộc người gọi và đã `READY`.
+      x-use-cases: [UC-MEET-10]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ImportMeetingRequest' }
+      responses:
+        '201':
+          description: Cuộc họp `ENDED`, `captureMode = IMPORT`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MeetingDetail' }
+        '200':
+          description: Gửi lặp cùng Idempotency-Key
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MeetingDetail' }
+        '400':
+          description: '`VALIDATION_ERROR`, `CONSENT_REQUIRED` (chưa tích ô xác nhận), `INVITEE_NOT_TEAM_MEMBER`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`RECORDING_NOT_READY`, `IDEMPOTENCY_KEY_REUSED`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '503':
+          description: '`TEAM_SERVICE_UNAVAILABLE`, `AI_SERVICE_UNAVAILABLE`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/v1/meetings/{meetingId}:
+    parameters:
+      - $ref: '#/components/parameters/MeetingId'
+    get:
+      tags: [Meetings]
+      operationId: getMeeting
+      summary: Chi tiết cuộc họp
+      description: 'Quyền: người được mời (trừ `REMOVED`). Thành viên nhóm khác nhận 404, họ mở biên bản đã phát hành qua `/minutes`.'
+      x-use-cases: [UC-MEET-03]
+      responses:
+        '200':
+          description: Chi tiết, kèm trạng thái đồng ý của người gọi
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MeetingDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Meetings]
+      operationId: updateMeeting
+      summary: Sửa cuộc họp
+      description: |
+        Quyền: chủ trì. Chỉ khi `SCHEDULED` (BR-MEET-04).
+        Đổi `captureMode` hoặc `focusPolicy` thì `termsVersion` tăng và mọi đồng ý cũ mất hiệu lực (BR-MEET-05). Phát `meeting.updated`.
+      x-use-cases: [UC-MEET-02]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateMeetingRequest' }
+      responses:
+        '200':
+          description: Cuộc họp sau khi sửa
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MeetingDetail' }
+        '400':
+          description: '`VALIDATION_ERROR`, `INVITEE_NOT_TEAM_MEMBER`, `CAMERA_NOT_ALLOWED_BY_TEAM`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/StateOrConcurrency' }
+        '503': { $ref: '#/components/responses/TeamServiceUnavailable' }
+
+  /api/v1/meetings/{meetingId}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/MeetingId'
+    post:
+      tags: [Lifecycle]
+      operationId: cancelMeeting
+      summary: Hủy cuộc họp, phát meeting.cancelled
+      description: 'Quyền: chủ trì. Chỉ khi `SCHEDULED`.'
+      x-use-cases: [UC-MEET-02]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string, maxLength: 500 }
+      responses:
+        '200':
+          description: Cuộc họp `CANCELLED`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MeetingDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/InvalidState' }
+
+  /api/v1/meetings/{meetingId}/terms:
+    parameters:
+      - $ref: '#/components/parameters/MeetingId'
+    get:
+      tags: [Participants]
+      operationId: getMeetingTerms
+      summary: Điều khoản ghi âm, giám sát của cuộc họp
+      description: 'Quyền: người được mời. Nội dung sinh từ chính sách cuộc họp (UC-MEET-04).'
+      x-use-cases: [UC-MEET-04]
+      responses:
+        '200':
+          description: Điều khoản phiên bản hiện tại
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MeetingTerms' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/meetings/{meetingId}/consent:
+    parameters:
+      - $ref: '#/components/parameters/MeetingId'
+    post:
+      tags: [Participants]
+      operationId: giveConsent
+      summary: Đồng ý điều khoản phiên bản hiện tại
+      description: 'Quyền: người được mời, gồm cả chủ trì (BR-MEET-06). Gửi lặp cùng `termsVersion` trả 200 với đồng ý cũ.'
+      x-use-cases: [UC-MEET-04]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [termsVersion]
+              properties:
+                termsVersion: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: Đã ghi đồng ý
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Consent' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`TERMS_OUTDATED`, `INVALID_STATE`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/v1/meetings/{meetingId}/join:
+    parameters:
+      - $ref: '#/components/parameters/MeetingId'
+    post:
+      tags: [Participants]
+      operationId: joinMeeting
+      summary: Vào phòng họp, phát participant.joined
+      description: 'Quyền: người được mời đã đồng ý điều khoản hiện tại. Vào lại khi đang `JOINED` trả 200.'
+      x-use-cases: [UC-MEET-05]
+      responses:
+        '200':
+          description: Thông tin để desktop mở phòng
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JoinResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`CONSENT_REQUIRED`, `MEETING_NOT_OPEN_YET` (kèm `opensAt`), `INVALID_STATE`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/v1/meetings/{meetingId}/heartbeat:
+    parameters:
+      - $ref: '#/components/parameters/MeetingId'
+    post:
+      tags: [Participants]
+      operationId: meetingHeartbeat
+      summary: Báo desktop còn trong phòng
+      description: 'Desktop gửi mỗi 30 giây khi `JOINED`. Quá 2 phút không có heartbeat thì meeting-service chuyển người đó sang `LEFT` (UC-MEET-05 A4).'
+      x-use-cases: [UC-MEET-05]
+      responses:
+        '204':
+          description: Đã ghi
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`INVALID_STATE` (cuộc họp đã kết thúc hoặc người gọi không `JOINED`)'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/v1/meetings/{meetingId}/leave:
+    parameters:
+      - $ref: '#/components/parameters/MeetingId'
+    post:
+      tags: [Participants]
+      operationId: leaveMeeting
+      summary: Rời phòng, phát participant.left
+      x-use-cases: [UC-MEET-05]
+      responses:
+        '204':
+          description: Đã rời. Gọi khi đã `LEFT` cũng trả 204
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/meetings/{meetingId}/participants:
+    parameters:
+      - $ref: '#/components/parameters/MeetingId'
+    get:
+      tags: [Participants]
+      operationId: listParticipants
+      summary: Người được mời và trạng thái trong phòng
+      description: 'Quyền: người được mời. Không trả trạng thái đồng ý của người khác.'
+      x-use-cases: [UC-MEET-05]
+      responses:
+        '200':
+          description: Danh sách
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Participant' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/meetings/{meetingId}/start:
+    parameters:
+      - $ref: '#/components/parameters/MeetingId'
+    post:
+      tags: [Lifecycle]
+      operationId: startMeeting
+      summary: Bắt đầu cuộc họp, khóa chính sách, phát meeting.started
+      description: 'Quyền: chủ trì đã đồng ý điều khoản và đang `JOINED`. Từ 30 phút trước giờ hẹn (V06).'
+      x-use-cases: [UC-MEET-06]
+      responses:
+        '200':
+          description: Cuộc họp `LIVE`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MeetingDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`INVALID_STATE`, `MEETING_NOT_OPEN_YET`, `CONSENT_REQUIRED`, `HOST_NOT_JOINED`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/v1/meetings/{meetingId}/pause:
+    parameters:
+      - $ref: '#/components/parameters/MeetingId'
+    post:
+      tags: [Lifecycle]
+      operationId: pauseMeeting
+      summary: Tạm dừng ghi âm (LIVE sang PAUSED)
+      description: 'Quyền: chủ trì. Phát `meeting.paused`.'
+      x-use-cases: [UC-MEET-07]
+      responses:
+        '200':
+          description: Cuộc họp `PAUSED`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MeetingDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/InvalidState' }
+
+  /api/v1/meetings/{meetingId}/resume:
+    parameters:
+      - $ref: '#/components/parameters/MeetingId'
+    post:
+      tags: [Lifecycle]
+      operationId: resumeMeeting
+      summary: Tiếp tục ghi âm (PAUSED sang LIVE)
+      description: 'Quyền: chủ trì. Phát `meeting.resumed`.'
+      x-use-cases: [UC-MEET-07]
+      responses:
+        '200':
+          description: Cuộc họp `LIVE`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MeetingDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/InvalidState' }
+
+  /api/v1/meetings/{meetingId}/end:
+    parameters:
+      - $ref: '#/components/parameters/MeetingId'
+    post:
+      tags: [Lifecycle]
+      operationId: endMeeting
+      summary: Kết thúc cuộc họp, phát meeting.ended
+      description: 'Quyền: chủ trì. Gọi lặp khi đã `ENDED` trả 200 với trạng thái hiện tại.'
+      x-use-cases: [UC-MEET-09]
+      responses:
+        '200':
+          description: Cuộc họp `ENDED`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MeetingDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/InvalidState' }
+
+  /api/v1/meetings/{meetingId}/bookmarks:
+    parameters:
+      - $ref: '#/components/parameters/MeetingId'
+    get:
+      tags: [Bookmarks]
+      operationId: listBookmarks
+      summary: Bookmark của cuộc họp
+      description: 'Quyền: người được mời.'
+      x-use-cases: [UC-MEET-08, UC-TRANS-02]
+      responses:
+        '200':
+          description: Sắp theo `offsetMs`
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Bookmark' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Bookmarks]
+      operationId: createBookmark
+      summary: Đánh dấu thời điểm hiện tại
+      description: 'Quyền: người tham gia đang `JOINED`, cuộc họp `LIVE`. Server tự tính `offsetMs` từ `startedAt`.'
+      x-use-cases: [UC-MEET-08]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note: { type: string, maxLength: 200 }
+      responses:
+        '201':
+          description: Bookmark mới
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Bookmark' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`INVALID_STATE`, `BOOKMARK_LIMIT_REACHED` (100 một cuộc họp)'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/v1/meetings/{meetingId}/bookmarks/{bookmarkId}:
+    parameters:
+      - $ref: '#/components/parameters/MeetingId'
+      - name: bookmarkId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    delete:
+      tags: [Bookmarks]
+      operationId: deleteBookmark
+      summary: Xóa bookmark của mình
+      description: 'Quyền: người tạo bookmark, trước khi cuộc họp kết thúc.'
+      x-use-cases: [UC-MEET-08]
+      responses:
+        '204':
+          description: Đã xóa
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/InvalidState' }
+
+  /api/v1/meetings/{meetingId}/minutes:
+    parameters:
+      - $ref: '#/components/parameters/MeetingId'
+    get:
+      tags: [Minutes]
+      operationId: getMinutes
+      summary: Biên bản theo quyền người xem
+      description: |
+        Người được mời nhận phiên bản mới nhất. Thành viên nhóm khác chỉ nhận phiên bản đã phát hành gần nhất (BR-SUM-04).
+        Chưa có biên bản thì trả 200 với `minutes = null` và `processing` cho biết tiến độ.
+      x-use-cases: [UC-SUM-02]
+      responses:
+        '200':
+          description: Biên bản
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MinutesView' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '410':
+          description: '`MINUTES_EXPIRED`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+    put:
+      tags: [Minutes]
+      operationId: saveMinutes
+      summary: Lưu phiên bản mới nguồn HOST
+      description: 'Quyền: chủ trì. Biên bản phải `DRAFT`. `baseVersionNumber` khác phiên bản mới nhất thì trả `CONCURRENT_UPDATE` (BR-SUM-03).'
+      x-use-cases: [UC-SUM-03]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SaveMinutesRequest' }
+      responses:
+        '200':
+          description: Biên bản với phiên bản mới
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MinutesView' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/StateOrConcurrency' }
+
+  /api/v1/meetings/{meetingId}/minutes/versions:
+    parameters:
+      - $ref: '#/components/parameters/MeetingId'
+    get:
+      tags: [Minutes]
+      operationId: listMinutesVersions
+      summary: Lịch sử phiên bản
+      description: 'Quyền: người được mời.'
+      x-use-cases: [UC-SUM-02]
+      responses:
+        '200':
+          description: Mới nhất trước
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/MinutesVersionSummary' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/meetings/{meetingId}/minutes/versions/{versionNumber}:
+    parameters:
+      - $ref: '#/components/parameters/MeetingId'
+      - name: versionNumber
+        in: path
+        required: true
+        schema: { type: integer, minimum: 1 }
+    get:
+      tags: [Minutes]
+      operationId: getMinutesVersion
+      summary: Một phiên bản cụ thể
+      description: 'Quyền: người được mời.'
+      x-use-cases: [UC-SUM-02]
+      responses:
+        '200':
+          description: Phiên bản
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MinutesVersion' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/meetings/{meetingId}/minutes/publish:
+    parameters:
+      - $ref: '#/components/parameters/MeetingId'
+    post:
+      tags: [Minutes]
+      operationId: publishMinutes
+      summary: Phát hành phiên bản mới nhất, phát minutes.published
+      description: 'Quyền: chủ trì. Desktop tự kiểm việc `SUGGESTED` còn lại qua task-service trước khi gọi.'
+      x-use-cases: [UC-SUM-05]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [versionNumber]
+              properties:
+                versionNumber:
+                  type: integer
+                  description: Phiên bản chủ trì đang xem; khác phiên bản mới nhất thì trả CONCURRENT_UPDATE
+      responses:
+        '200':
+          description: Biên bản `PUBLISHED`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MinutesView' }
+        '400':
+          description: '`MINUTES_EMPTY`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/StateOrConcurrency' }
+
+  /api/v1/meetings/{meetingId}/minutes/reopen:
+    parameters:
+      - $ref: '#/components/parameters/MeetingId'
+    post:
+      tags: [Minutes]
+      operationId: reopenMinutes
+      summary: Mở lại biên bản đã phát hành để sửa
+      description: 'Quyền: chủ trì. Thành viên không được mời vẫn thấy phiên bản đã phát hành gần nhất.'
+      x-use-cases: [UC-SUM-03]
+      responses:
+        '200':
+          description: Biên bản `DRAFT`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MinutesView' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/InvalidState' }
+
+  /api/v1/meetings/{meetingId}/minutes/regenerate:
+    parameters:
+      - $ref: '#/components/parameters/MeetingId'
+    post:
+      tags: [Minutes]
+      operationId: regenerateMinutes
+      summary: Tạo lại tóm tắt bằng AI
+      description: 'Quyền: chủ trì. Tối đa 5 lần (V11). meeting-service gọi ai-service `POST /internal/meetings/{meetingId}/reprocess`.'
+      x-use-cases: [UC-SUM-04]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reextractTasks: { type: boolean, default: false }
+      responses:
+        '202':
+          description: Đã nhận, job AI chạy lại
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProcessingState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`INVALID_STATE`, `REPROCESS_LIMIT_REACHED`, `PROCESSING_IN_PROGRESS`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '410':
+          description: '`TRANSCRIPT_EXPIRED`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '503':
+          description: '`AI_SERVICE_UNAVAILABLE`, không tính vào V11'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/v1/meetings/{meetingId}/minutes/export:
+    parameters:
+      - $ref: '#/components/parameters/MeetingId'
+    get:
+      tags: [Minutes]
+      operationId: exportMinutes
+      summary: Xuất biên bản ra Markdown, DOCX, PDF
+      description: |
+        Quyền: như GET biên bản. Bảng công việc lấy từ task-service `GET /internal/tasks?meetingId=` lúc xuất.
+        `includeTranscript` chỉ cho người được mời.
+      x-use-cases: [UC-SUM-06]
+      parameters:
+        - name: format
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [md, docx, pdf]
+        - name: versionNumber
+          in: query
+          description: Bỏ trống thì lấy phiên bản người gọi đang xem theo quyền
+          schema: { type: integer, minimum: 1 }
+        - name: includeTranscript
+          in: query
+          schema: { type: boolean, default: false }
+      responses:
+        '200':
+          description: File; tên gợi ý trong `Content-Disposition`
+          headers:
+            Content-Disposition:
+              schema: { type: string, example: 'attachment; filename="2026-12-13-hop-sprint.docx"' }
+          content:
+            text/markdown:
+              schema: { type: string, format: binary }
+            application/vnd.openxmlformats-officedocument.wordprocessingml.document:
+              schema: { type: string, format: binary }
+            application/pdf:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500':
+          description: '`EXPORT_FAILED`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/v1/admin/meetings/stats:
+    get:
+      tags: [Admin]
+      operationId: adminMeetingStats
+      summary: Thống kê cuộc họp
+      description: 'Quyền: ADMIN. Chỉ số đếm.'
+      x-use-cases: [UC-ADM-05]
+      parameters:
+        - name: period
+          in: query
+          schema:
+            type: string
+            enum: [7d, 30d, 90d]
+            default: 30d
+      responses:
+        '200':
+          description: Thống kê
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MeetingStats' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /internal/meetings/{meetingId}:
+    parameters:
+      - $ref: '#/components/parameters/MeetingId'
+    get:
+      tags: [Internal]
+      operationId: internalGetMeeting
+      summary: Cuộc họp kèm giá trị đã chụp
+      x-allowed-callers: [ai-service, task-service]
+      security:
+        - serviceJwt: []
+      responses:
+        '200':
+          description: Cuộc họp
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InternalMeeting' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /internal/meetings/{meetingId}/participants/{userId}:
+    parameters:
+      - $ref: '#/components/parameters/MeetingId'
+      - name: userId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Internal]
+      operationId: internalGetParticipant
+      summary: Quyền của một người trong cuộc họp
+      description: Dùng để kiểm luồng audio, mở phiên giám sát, quyền SUBSCRIBE topic, quyền xem phiên âm.
+      x-allowed-callers: [ai-service, focus-service, notification-service]
+      security:
+        - serviceJwt: []
+      responses:
+        '200':
+          description: Người này được mời (kể cả `REMOVED`, xem `status`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InternalParticipant' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: '`NOT_A_PARTICIPANT` hoặc `NOT_FOUND`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /internal/meetings/viewable:
+    get:
+      tags: [Internal]
+      operationId: internalViewableMeetings
+      summary: Id các cuộc họp một người được xem phiên âm trong một nhóm
+      description: Cho ai-service tìm kiếm phiên âm trên cả nhóm (UC-TRANS-03). Chỉ cuộc họp `ENDED` người đó được mời và chưa `REMOVED`.
+      x-allowed-callers: [ai-service]
+      security:
+        - serviceJwt: []
+      parameters:
+        - name: teamId
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+        - name: userId
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Danh sách id
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [meetingIds]
+                properties:
+                  meetingIds:
+                    type: array
+                    items: { type: string, format: uuid }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+components:
+  securitySchemes:
+    userJwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    serviceJwt:
+      type: oauth2
+      description: Token client_credentials của service gọi, role SVC_<TÊN>
+      flows:
+        clientCredentials:
+          tokenUrl: http://localhost:8180/realms/meetmate/protocol/openid-connect/token
+          scopes: {}
+
+  parameters:
+    MeetingId:
+      name: meetingId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema: { type: string, format: uuid }
+    StatusFilter:
+      name: status
+      in: query
+      description: Lặp được, ví dụ `status=LIVE&status=PAUSED` cho tab "Đang diễn ra"
+      schema:
+        type: array
+        items: { $ref: '#/components/schemas/MeetingStatus' }
+      style: form
+      explode: true
+    From:
+      name: from
+      in: query
+      description: Lọc `scheduledStartAt` từ thời điểm này (dạng lịch tuần, tháng)
+      schema: { type: string, format: date-time }
+    To:
+      name: to
+      in: query
+      schema: { type: string, format: date-time }
+    TitleQuery:
+      name: q
+      in: query
+      description: Tìm theo tiêu đề
+      schema: { type: string, maxLength: 100 }
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 0, default: 0 }
+    Size:
+      name: size
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+    Sort:
+      name: sort
+      in: query
+      schema:
+        type: array
+        items: { type: string }
+        default: [scheduledStartAt,asc]
+      style: form
+      explode: true
+
+  responses:
+    BadRequest:
+      description: '`VALIDATION_ERROR`, kèm `fieldErrors`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Unauthorized:
+      description: '`UNAUTHORIZED`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Forbidden:
+      description: '`FORBIDDEN`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    NotFound:
+      description: '`NOT_FOUND`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    InvalidState:
+      description: '`INVALID_STATE`, kèm `currentStatus`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    StateOrConcurrency:
+      description: '`INVALID_STATE` hoặc `CONCURRENT_UPDATE`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    TeamServiceUnavailable:
+      description: '`TEAM_SERVICE_UNAVAILABLE`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [code, message, timestamp, path]
+      properties:
+        code: { type: string }
+        message: { type: string }
+        timestamp: { type: string, format: date-time }
+        path: { type: string }
+        fieldErrors:
+          type: array
+          items:
+            type: object
+            properties:
+              field: { type: string }
+              code: { type: string }
+              message: { type: string }
+        userIds:
+          type: array
+          description: Với INVITEE_NOT_TEAM_MEMBER
+          items: { type: string, format: uuid }
+        opensAt: { type: string, format: date-time, description: Với MEETING_NOT_OPEN_YET }
+        currentStatus: { type: string, description: Với INVALID_STATE }
+      additionalProperties: true
+    PageMeta:
+      type: object
+      required: [size, number, totalElements, totalPages]
+      properties:
+        size: { type: integer }
+        number: { type: integer }
+        totalElements: { type: integer, format: int64 }
+        totalPages: { type: integer }
+
+    MeetingStatus:
+      type: string
+      enum: [SCHEDULED, LIVE, PAUSED, ENDED, CANCELLED]
+    CaptureMode:
+      type: string
+      enum: [PER_DEVICE, HOST_LOOPBACK, ROOM, IMPORT]
+      description: IMPORT chỉ do /meetings/imports đặt
+    LiveCaptureMode:
+      type: string
+      enum: [PER_DEVICE, HOST_LOOPBACK, ROOM]
+    LlmMode:
+      type: string
+      enum: [EXTERNAL_API, INTERNAL]
+    FocusLevel:
+      type: string
+      enum: [LIGHT, MEDIUM, STRICT]
+    ParticipantRole:
+      type: string
+      enum: [HOST, PARTICIPANT]
+    ParticipantStatus:
+      type: string
+      enum: [INVITED, JOINED, LEFT, REMOVED]
+    MinutesStatus:
+      type: string
+      enum: [DRAFT, PUBLISHED]
+    ProcessingStatus:
+      type: string
+      enum: [NOT_STARTED, PENDING, TRANSCRIBING, SUMMARIZING, EXTRACTING, COMPLETED, FAILED]
+      description: Bản sao trạng thái job AI, meeting-service cập nhật từ sự kiện của ai-service
+
+    FocusPolicy:
+      type: object
+      required: [enabled, level, cameraEnabled]
+      properties:
+        enabled: { type: boolean }
+        level: { $ref: '#/components/schemas/FocusLevel' }
+        cameraEnabled: { type: boolean, description: Bật S2, S3 }
+        appExceptions:
+          type: array
+          description: Chép từ chính sách nhóm lúc tạo, chỉ đọc
+          readOnly: true
+          items: { type: string }
+    FocusPolicyInput:
+      type: object
+      properties:
+        enabled: { type: boolean }
+        level: { $ref: '#/components/schemas/FocusLevel' }
+        cameraEnabled: { type: boolean }
+      description: Trường bỏ trống lấy theo chính sách nhóm
+    AgendaItemInput:
+      type: string
+      minLength: 1
+      maxLength: 200
+    AgendaItem:
+      type: object
+      required: [position, title]
+      properties:
+        position: { type: integer }
+        title: { type: string }
+
+    CreateMeetingRequest:
+      type: object
+      required: [teamId, title]
+      properties:
+        teamId: { type: string, format: uuid }
+        title: { type: string, minLength: 3, maxLength: 200 }
+        description: { type: string, maxLength: 2000 }
+        scheduledStartAt:
+          type: string
+          format: date-time
+          description: Không sớm hơn hiện tại 5 phút. Bỏ trống là họp ngay
+        expectedDurationMinutes: { type: integer, minimum: 15, maximum: 240, default: 60 }
+        agenda:
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/AgendaItemInput' }
+        inviteeIds:
+          type: array
+          description: Bỏ trống là mời mọi thành viên nhóm. Người tạo luôn có mặt với vai trò HOST
+          maxItems: 50
+          items: { type: string, format: uuid }
+        captureMode: { $ref: '#/components/schemas/LiveCaptureMode' }
+        focusPolicy: { $ref: '#/components/schemas/FocusPolicyInput' }
+        externalMeetingUrl: { type: string, format: uri, maxLength: 500 }
+    UpdateMeetingRequest:
+      type: object
+      required: [version]
+      properties:
+        title: { type: string, minLength: 3, maxLength: 200 }
+        description: { type: string, maxLength: 2000 }
+        scheduledStartAt: { type: string, format: date-time }
+        expectedDurationMinutes: { type: integer, minimum: 15, maximum: 240 }
+        agenda:
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/AgendaItemInput' }
+        inviteeIds:
+          type: array
+          description: Danh sách đầy đủ sau khi sửa
+          maxItems: 50
+          items: { type: string, format: uuid }
+        captureMode: { $ref: '#/components/schemas/LiveCaptureMode' }
+        focusPolicy: { $ref: '#/components/schemas/FocusPolicyInput' }
+        externalMeetingUrl: { type: string, format: uri, maxLength: 500, nullable: true }
+        version: { type: integer }
+    ImportMeetingRequest:
+      type: object
+      required: [teamId, title, occurredAt, recordingId, consentConfirmed]
+      properties:
+        teamId: { type: string, format: uuid }
+        title: { type: string, minLength: 3, maxLength: 200 }
+        occurredAt: { type: string, format: date-time, description: Thời điểm cuộc họp thật diễn ra }
+        participantIds:
+          type: array
+          maxItems: 50
+          items: { type: string, format: uuid }
+        agenda:
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/AgendaItemInput' }
+        recordingId: { type: string, format: uuid }
+        consentConfirmed:
+          type: boolean
+          description: Phải là true, "Tôi đã được những người trong file ghi âm đồng ý cho xử lý"
+
+    MeetingSummary:
+      type: object
+      required: [meetingId, teamId, teamName, title, status, captureMode, host, access]
+      properties:
+        meetingId: { type: string, format: uuid }
+        teamId: { type: string, format: uuid }
+        teamName: { type: string }
+        title: { type: string }
+        status: { $ref: '#/components/schemas/MeetingStatus' }
+        captureMode: { $ref: '#/components/schemas/CaptureMode' }
+        scheduledStartAt: { type: string, format: date-time, nullable: true }
+        startedAt: { type: string, format: date-time, nullable: true }
+        endedAt: { type: string, format: date-time, nullable: true }
+        timezone: { type: string, description: Múi giờ nhóm để hiển thị }
+        host: { $ref: '#/components/schemas/PersonRef' }
+        access:
+          type: string
+          enum: [INVITED, MINUTES_ONLY]
+        consentRequired: { type: boolean, description: Người gọi chưa đồng ý termsVersion hiện tại }
+        processingStatus: { $ref: '#/components/schemas/ProcessingStatus' }
+        minutesStatus:
+          allOf:
+            - $ref: '#/components/schemas/MinutesStatus'
+          nullable: true
+    MeetingPage:
+      type: object
+      required: [content, page]
+      properties:
+        content:
+          type: array
+          items: { $ref: '#/components/schemas/MeetingSummary' }
+        page: { $ref: '#/components/schemas/PageMeta' }
+    MeetingDetail:
+      allOf:
+        - $ref: '#/components/schemas/MeetingSummary'
+        - type: object
+          required: [termsVersion, llmMode, focusPolicy, myRole, version]
+          properties:
+            description: { type: string, nullable: true }
+            expectedDurationMinutes: { type: integer }
+            agenda:
+              type: array
+              items: { $ref: '#/components/schemas/AgendaItem' }
+            externalMeetingUrl: { type: string, format: uri, nullable: true }
+            termsVersion: { type: integer }
+            llmMode: { $ref: '#/components/schemas/LlmMode' }
+            transcriptRetentionDays: { type: integer }
+            minutesRetentionDays: { type: integer, nullable: true }
+            focusPolicy: { $ref: '#/components/schemas/FocusPolicy' }
+            opensAt: { type: string, format: date-time, description: scheduledStartAt trừ 30 phút (V06) }
+            autoEndAt: { type: string, format: date-time, nullable: true, description: startedAt cộng 4 giờ (V07) }
+            pauses:
+              type: array
+              items: { $ref: '#/components/schemas/PauseInterval' }
+            endReason:
+              type: string
+              enum: [HOST_ENDED, MAX_DURATION, IMPORTED]
+              nullable: true
+            myRole: { $ref: '#/components/schemas/ParticipantRole' }
+            myStatus: { $ref: '#/components/schemas/ParticipantStatus' }
+            invitees:
+              type: array
+              items: { $ref: '#/components/schemas/Participant' }
+            version: { type: integer }
+    PauseInterval:
+      type: object
+      required: [pausedAtMs]
+      properties:
+        pausedAtMs: { type: integer, format: int64, description: Mili giây từ startedAt }
+        resumedAtMs: { type: integer, format: int64, nullable: true }
+    PersonRef:
+      type: object
+      required: [userId, displayName]
+      properties:
+        userId: { type: string, format: uuid }
+        displayName: { type: string }
+        avatarUrl: { type: string, format: uri, nullable: true }
+    Participant:
+      type: object
+      required: [userId, displayName, role, status]
+      properties:
+        userId: { type: string, format: uuid }
+        displayName: { type: string }
+        avatarUrl: { type: string, format: uri, nullable: true }
+        role: { $ref: '#/components/schemas/ParticipantRole' }
+        status: { $ref: '#/components/schemas/ParticipantStatus' }
+        joinedAt: { type: string, format: date-time, nullable: true }
+        sendsAudio: { type: boolean, description: Máy người này gửi audio theo chế độ thu âm }
+
+    MeetingTerms:
+      type: object
+      required: [meetingId, termsVersion, captureMode, llmMode, sections]
+      properties:
+        meetingId: { type: string, format: uuid }
+        termsVersion: { type: integer }
+        captureMode: { $ref: '#/components/schemas/CaptureMode' }
+        llmMode: { $ref: '#/components/schemas/LlmMode' }
+        focusPolicy: { $ref: '#/components/schemas/FocusPolicy' }
+        sections:
+          type: array
+          description: Bốn phần theo UC-MEET-04, desktop hiện theo thứ tự
+          items:
+            type: object
+            required: [key, title, body]
+            properties:
+              key:
+                type: string
+                enum: [RECORDING, TRANSCRIPTION, EXTERNAL_LLM, FOCUS]
+              title: { type: string }
+              body: { type: string }
+        myConsent:
+          allOf:
+            - $ref: '#/components/schemas/Consent'
+          nullable: true
+    Consent:
+      type: object
+      required: [meetingId, userId, termsVersion, consentedAt]
+      properties:
+        meetingId: { type: string, format: uuid }
+        userId: { type: string, format: uuid }
+        termsVersion: { type: integer }
+        consentedAt: { type: string, format: date-time }
+    JoinResult:
+      type: object
+      required: [meeting, sendsAudio, topics]
+      properties:
+        meeting: { $ref: '#/components/schemas/MeetingDetail' }
+        sendsAudio: { type: boolean, description: false với máy không phải máy gửi audio ở HOST_LOOPBACK, ROOM }
+        audioWsPath: { type: string, example: /ws/audio }
+        topics:
+          type: array
+          items: { type: string }
+          example: [/topic/meetings/0d6f.../transcript, /topic/meetings/0d6f.../state]
+        heartbeatIntervalSeconds: { type: integer, example: 30 }
+
+    Bookmark:
+      type: object
+      required: [bookmarkId, meetingId, createdBy, offsetMs, createdAt]
+      properties:
+        bookmarkId: { type: string, format: uuid }
+        meetingId: { type: string, format: uuid }
+        createdBy: { $ref: '#/components/schemas/PersonRef' }
+        offsetMs: { type: integer, format: int64 }
+        note: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+
+    EvidenceRefs:
+      type: array
+      description: Id đoạn phiên âm làm bằng chứng (BR-SUM-01). Ý do HOST viết được để rỗng
+      items: { type: string, format: uuid }
+    MinutesContent:
+      type: object
+      required: [overview, topics, decisions, openIssues]
+      properties:
+        overview: { type: string, maxLength: 1000 }
+        topics:
+          type: array
+          maxItems: 50
+          items:
+            type: object
+            required: [title, points]
+            properties:
+              title: { type: string, maxLength: 200 }
+              points:
+                type: array
+                maxItems: 30
+                items:
+                  type: object
+                  required: [text]
+                  properties:
+                    text: { type: string, maxLength: 1000 }
+                    evidence: { $ref: '#/components/schemas/EvidenceRefs' }
+              evidence: { $ref: '#/components/schemas/EvidenceRefs' }
+        decisions:
+          type: array
+          maxItems: 50
+          items:
+            type: object
+            required: [text]
+            properties:
+              text: { type: string, maxLength: 1000 }
+              evidence: { $ref: '#/components/schemas/EvidenceRefs' }
+        openIssues:
+          type: array
+          maxItems: 50
+          items:
+            type: object
+            required: [text]
+            properties:
+              text: { type: string, maxLength: 1000 }
+              mentionedUserIds:
+                type: array
+                items: { type: string, format: uuid }
+        actionItemIds:
+          type: array
+          readOnly: true
+          description: Id công việc của task-service, server tự điền
+          items: { type: string, format: uuid }
+    MinutesVersionSummary:
+      type: object
+      required: [versionNumber, source, createdAt]
+      properties:
+        versionNumber: { type: integer }
+        source:
+          type: string
+          enum: [AI, HOST]
+        createdBy:
+          allOf:
+            - $ref: '#/components/schemas/PersonRef'
+          nullable: true
+          description: null với nguồn AI
+        createdAt: { type: string, format: date-time }
+        published: { type: boolean, description: Là phiên bản đang phát hành }
+    MinutesVersion:
+      allOf:
+        - $ref: '#/components/schemas/MinutesVersionSummary'
+        - type: object
+          required: [content, aiGenerated]
+          properties:
+            content: { $ref: '#/components/schemas/MinutesContent' }
+            aiGenerated: { type: boolean, description: true thì giao diện gắn nhãn "Do AI tạo" (BR-SUM-05) }
+    MinutesView:
+      type: object
+      required: [meetingId, processing]
+      properties:
+        meetingId: { type: string, format: uuid }
+        status:
+          allOf:
+            - $ref: '#/components/schemas/MinutesStatus'
+          nullable: true
+        minutes:
+          allOf:
+            - $ref: '#/components/schemas/MinutesVersion'
+          nullable: true
+          description: Phiên bản người gọi được xem; null nếu chưa có
+        latestVersionNumber: { type: integer, nullable: true, description: Chỉ trả cho người được mời }
+        publishedVersionNumber: { type: integer, nullable: true }
+        publishedAt: { type: string, format: date-time, nullable: true }
+        publishedBy:
+          allOf:
+            - $ref: '#/components/schemas/PersonRef'
+          nullable: true
+        canEdit: { type: boolean }
+        regenerateRemaining: { type: integer, description: Còn bao nhiêu lần theo V11 }
+        transcriptAvailable: { type: boolean, description: false khi phiên âm đã hết thời gian lưu }
+        processing: { $ref: '#/components/schemas/ProcessingState' }
+    ProcessingState:
+      type: object
+      required: [status]
+      properties:
+        status: { $ref: '#/components/schemas/ProcessingStatus' }
+        failureReason:
+          type: string
+          enum: [INSUFFICIENT_CONTENT, LLM_UNAVAILABLE, LLM_MODE_UNAVAILABLE, TRANSCRIPTION_FAILED, EXTRACTION_FAILED]
+          nullable: true
+        updatedAt: { type: string, format: date-time }
+    SaveMinutesRequest:
+      type: object
+      required: [baseVersionNumber, content]
+      properties:
+        baseVersionNumber:
+          type: integer
+          nullable: true
+          description: Phiên bản mở sửa; null khi viết biên bản rỗng lần đầu
+        content: { $ref: '#/components/schemas/MinutesContent' }
+
+    MeetingStats:
+      type: object
+      required: [period, meetingsHeld, totalMinutes, importedMeetings, minutesPublished]
+      properties:
+        period: { type: string, enum: [7d, 30d, 90d] }
+        meetingsHeld: { type: integer }
+        totalMinutes: { type: integer }
+        importedMeetings: { type: integer }
+        minutesPublished: { type: integer }
+        byCaptureMode:
+          type: object
+          additionalProperties: { type: integer }
+
+    InternalMeeting:
+      type: object
+      required: [meetingId, teamId, title, status, captureMode, llmMode, hostId, timezone]
+      properties:
+        meetingId: { type: string, format: uuid }
+        teamId: { type: string, format: uuid }
+        title: { type: string }
+        status: { $ref: '#/components/schemas/MeetingStatus' }
+        captureMode: { $ref: '#/components/schemas/CaptureMode' }
+        llmMode: { $ref: '#/components/schemas/LlmMode' }
+        hostId: { type: string, format: uuid }
+        timezone: { type: string }
+        startedAt: { type: string, format: date-time, nullable: true }
+        endedAt: { type: string, format: date-time, nullable: true }
+        transcriptRetentionDays: { type: integer }
+        focusPolicy: { $ref: '#/components/schemas/FocusPolicy' }
+        agenda:
+          type: array
+          items: { $ref: '#/components/schemas/AgendaItem' }
+        participants:
+          type: array
+          items: { $ref: '#/components/schemas/Participant' }
+    InternalParticipant:
+      type: object
+      required: [meetingId, userId, role, status, meetingStatus, consentValid, sendsAudio]
+      properties:
+        meetingId: { type: string, format: uuid }
+        teamId: { type: string, format: uuid }
+        userId: { type: string, format: uuid }
+        role: { $ref: '#/components/schemas/ParticipantRole' }
+        status: { $ref: '#/components/schemas/ParticipantStatus' }
+        meetingStatus: { $ref: '#/components/schemas/MeetingStatus' }
+        consentValid: { type: boolean, description: Đã đồng ý termsVersion hiện tại }
+        sendsAudio: { type: boolean }

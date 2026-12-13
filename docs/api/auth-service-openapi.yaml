@@ -1,0 +1,775 @@
+openapi: 3.0.3
+info:
+  title: MeetMate auth-service API
+  version: 0.1.0
+  description: |
+    Facade của Keycloak: đăng ký bằng OTP, đăng nhập cho desktop, hồ sơ người dùng, quản lý người dùng cho admin.
+    Desktop giữ refresh token trong main process, mã hóa bằng safeStorage (C08), nên các endpoint desktop trả và nhận refresh token trong body.
+    Use case: docs/use-cases/01-auth.md, UC-ADM-01, UC-ADM-05.
+servers:
+  - url: http://localhost:8080
+    description: API Gateway (desktop gọi qua đây)
+  - url: http://localhost:8081
+    description: auth-service trực tiếp (dev, /internal)
+tags:
+  - name: Register
+  - name: Session
+  - name: Password
+  - name: Profile
+  - name: Admin
+  - name: Internal
+security:
+  - userJwt: []
+
+paths:
+  /api/v1/auth/register/otp:
+    post:
+      tags: [Register]
+      operationId: requestRegisterOtp
+      summary: Gửi OTP xác minh email để đăng ký
+      x-use-cases: [UC-AUTH-01]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmailRequest' }
+      responses:
+        '202':
+          description: Đã gửi OTP
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OtpSentResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409':
+          description: '`EMAIL_ALREADY_REGISTERED`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '429': { $ref: '#/components/responses/OtpRateLimited' }
+        '503':
+          description: '`EMAIL_DELIVERY_FAILED`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/v1/auth/register/verify:
+    post:
+      tags: [Register]
+      operationId: verifyRegisterOtp
+      summary: Kiểm OTP, nhận verificationToken
+      x-use-cases: [UC-AUTH-01]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OtpVerifyRequest' }
+      responses:
+        '200':
+          description: OTP đúng
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VerificationTokenResponse' }
+        '400': { $ref: '#/components/responses/OtpError' }
+
+  /api/v1/auth/register:
+    post:
+      tags: [Register]
+      operationId: register
+      summary: Tạo tài khoản và đăng nhập luôn
+      description: Tạo user Keycloak (`email_verified = true`, role `USER`), tạo hồ sơ, phát `user.registered`.
+      x-use-cases: [UC-AUTH-01]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterRequest' }
+      responses:
+        '201':
+          description: Đã tạo tài khoản
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DesktopTokenResponse' }
+        '400':
+          description: '`VALIDATION_ERROR`, `WEAK_PASSWORD`, `VERIFICATION_EXPIRED`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '409':
+          description: '`EMAIL_ALREADY_REGISTERED`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '503': { $ref: '#/components/responses/IdpUnavailable' }
+
+  /api/v1/auth/desktop/login:
+    post:
+      tags: [Session]
+      operationId: desktopLogin
+      summary: Đăng nhập từ desktop (C08)
+      x-use-cases: [UC-AUTH-02]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200':
+          description: Đăng nhập thành công
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DesktopTokenResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401':
+          description: '`INVALID_CREDENTIALS`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '403':
+          description: '`ACCOUNT_DISABLED`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '423':
+          description: '`ACCOUNT_TEMPORARILY_LOCKED` (V03), kèm `retryAfterSeconds`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '503': { $ref: '#/components/responses/IdpUnavailable' }
+
+  /api/v1/auth/desktop/refresh:
+    post:
+      tags: [Session]
+      operationId: desktopRefresh
+      summary: Làm mới access token, xoay vòng refresh token
+      x-use-cases: [UC-AUTH-02]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshTokenRequest' }
+      responses:
+        '200':
+          description: Cặp token mới; refresh token cũ hết hiệu lực (BR-AUTH-06)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DesktopTokenResponse' }
+        '401':
+          description: '`INVALID_REFRESH_TOKEN` (hết hạn, đã dùng, bị thu hồi). Desktop xóa token và về màn hình đăng nhập'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '403':
+          description: '`ACCOUNT_DISABLED`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '503': { $ref: '#/components/responses/IdpUnavailable' }
+
+  /api/v1/auth/desktop/logout:
+    post:
+      tags: [Session]
+      operationId: desktopLogout
+      summary: Kết thúc phiên Keycloak
+      x-use-cases: [UC-AUTH-03]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshTokenRequest' }
+      responses:
+        '204':
+          description: Đã đăng xuất. Trả 204 cả khi token đã hết hạn
+        '503': { $ref: '#/components/responses/IdpUnavailable' }
+
+  /api/v1/auth/password/forgot:
+    post:
+      tags: [Password]
+      operationId: requestPasswordResetOtp
+      summary: Gửi OTP đặt lại mật khẩu
+      description: Luôn trả 202 dù email có tài khoản hay không (BR-AUTH-05).
+      x-use-cases: [UC-AUTH-04]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmailRequest' }
+      responses:
+        '202':
+          description: Đã nhận yêu cầu
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OtpSentResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '429': { $ref: '#/components/responses/OtpRateLimited' }
+
+  /api/v1/auth/password/verify:
+    post:
+      tags: [Password]
+      operationId: verifyPasswordResetOtp
+      summary: Kiểm OTP, nhận resetToken
+      x-use-cases: [UC-AUTH-04]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OtpVerifyRequest' }
+      responses:
+        '200':
+          description: OTP đúng
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ResetTokenResponse' }
+        '400': { $ref: '#/components/responses/OtpError' }
+
+  /api/v1/auth/password/reset:
+    post:
+      tags: [Password]
+      operationId: resetPassword
+      summary: Đặt mật khẩu mới, thu hồi mọi phiên
+      x-use-cases: [UC-AUTH-04]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ResetPasswordRequest' }
+      responses:
+        '204':
+          description: Đã đặt mật khẩu mới
+        '400':
+          description: '`VALIDATION_ERROR`, `WEAK_PASSWORD`, `VERIFICATION_EXPIRED`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '503': { $ref: '#/components/responses/IdpUnavailable' }
+
+  /api/v1/me:
+    get:
+      tags: [Profile]
+      operationId: getMyProfile
+      summary: Hồ sơ của tôi
+      x-use-cases: [UC-AUTH-02, UC-AUTH-05]
+      responses:
+        '200':
+          description: Hồ sơ
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserProfile' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    patch:
+      tags: [Profile]
+      operationId: updateMyProfile
+      summary: Sửa họ tên, tên hiển thị
+      x-use-cases: [UC-AUTH-05]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateProfileRequest' }
+      responses:
+        '200':
+          description: Hồ sơ sau khi sửa
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserProfile' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/ConcurrentUpdate' }
+
+  /api/v1/me/avatar:
+    put:
+      tags: [Profile]
+      operationId: uploadMyAvatar
+      summary: Đổi ảnh đại diện (png, jpg, tối đa 2 MB)
+      x-use-cases: [UC-AUTH-05]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Hồ sơ sau khi đổi ảnh
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserProfile' }
+        '400':
+          description: '`INVALID_AVATAR`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/v1/me/password:
+    post:
+      tags: [Profile]
+      operationId: changeMyPassword
+      summary: Đổi mật khẩu, thu hồi các phiên khác
+      x-use-cases: [UC-AUTH-05]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChangePasswordRequest' }
+      responses:
+        '204':
+          description: Đã đổi mật khẩu
+        '400':
+          description: '`VALIDATION_ERROR`, `WEAK_PASSWORD`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '401':
+          description: '`INVALID_CREDENTIALS` (mật khẩu hiện tại sai) hoặc `UNAUTHORIZED`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '503': { $ref: '#/components/responses/IdpUnavailable' }
+
+  /api/v1/admin/users:
+    get:
+      tags: [Admin]
+      operationId: adminListUsers
+      summary: Danh sách người dùng
+      description: 'Quyền: ADMIN.'
+      x-use-cases: [UC-ADM-01]
+      parameters:
+        - name: q
+          in: query
+          description: Tìm theo họ tên hoặc email
+          schema: { type: string, maxLength: 100 }
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/AccountStatus' }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+        - $ref: '#/components/parameters/Sort'
+      responses:
+        '200':
+          description: Trang người dùng. Sort cho phép `createdAt`, `fullName`, `email`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminUserPage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/v1/admin/users/stats:
+    get:
+      tags: [Admin]
+      operationId: adminUserStats
+      summary: Thống kê người dùng
+      description: 'Quyền: ADMIN. Chỉ số đếm, không có danh tính.'
+      x-use-cases: [UC-ADM-05]
+      parameters:
+        - $ref: '#/components/parameters/StatsPeriod'
+      responses:
+        '200':
+          description: Thống kê
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserStats' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/v1/admin/users/{userId}:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    get:
+      tags: [Admin]
+      operationId: adminGetUser
+      summary: Chi tiết người dùng
+      description: 'Quyền: ADMIN.'
+      x-use-cases: [UC-ADM-01]
+      responses:
+        '200':
+          description: Chi tiết
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminUserDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/IdpUnavailable' }
+
+  /api/v1/admin/users/{userId}/disable:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    post:
+      tags: [Admin]
+      operationId: adminDisableUser
+      summary: Khóa tài khoản, thu hồi mọi phiên
+      description: 'Quyền: ADMIN. Ghi nhật ký (BR-ADM-03).'
+      x-use-cases: [UC-ADM-01]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DisableUserRequest' }
+      responses:
+        '200':
+          description: Tài khoản sau khi khóa
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminUser' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`CANNOT_DISABLE_SELF`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '503': { $ref: '#/components/responses/IdpUnavailable' }
+
+  /api/v1/admin/users/{userId}/enable:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    post:
+      tags: [Admin]
+      operationId: adminEnableUser
+      summary: Mở khóa tài khoản
+      description: 'Quyền: ADMIN.'
+      x-use-cases: [UC-ADM-01]
+      responses:
+        '200':
+          description: Tài khoản sau khi mở khóa
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminUser' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/IdpUnavailable' }
+
+  /internal/users/batch:
+    post:
+      tags: [Internal]
+      operationId: internalGetUsers
+      summary: Lấy hồ sơ rút gọn của nhiều người dùng
+      x-allowed-callers: [team-service, notification-service]
+      security:
+        - serviceJwt: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [userIds]
+              properties:
+                userIds:
+                  type: array
+                  minItems: 1
+                  maxItems: 200
+                  items: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Người dùng tìm thấy; id không tồn tại bị bỏ qua
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/UserSummary' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+components:
+  securitySchemes:
+    userJwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token Keycloak của người dùng, audience `meetmate-api`
+    serviceJwt:
+      type: oauth2
+      description: Token client_credentials của service gọi, role SVC_<TÊN>
+      flows:
+        clientCredentials:
+          tokenUrl: http://localhost:8180/realms/meetmate/protocol/openid-connect/token
+          scopes: {}
+
+  parameters:
+    UserId:
+      name: userId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 0, default: 0 }
+    Size:
+      name: size
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+    Sort:
+      name: sort
+      in: query
+      description: 'Dạng `field,asc|desc`, lặp được. Chỉ nhận field trong danh sách cho phép của từng endpoint'
+      schema:
+        type: array
+        items: { type: string }
+      style: form
+      explode: true
+    StatsPeriod:
+      name: period
+      in: query
+      schema:
+        type: string
+        enum: [7d, 30d, 90d]
+        default: 30d
+
+  responses:
+    BadRequest:
+      description: '`VALIDATION_ERROR`, kèm `fieldErrors`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Unauthorized:
+      description: '`UNAUTHORIZED`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Forbidden:
+      description: '`FORBIDDEN`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    NotFound:
+      description: '`NOT_FOUND`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    ConcurrentUpdate:
+      description: '`CONCURRENT_UPDATE`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    OtpRateLimited:
+      description: '`OTP_RATE_LIMITED` (V01), kèm `retryAfterSeconds`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    OtpError:
+      description: '`VALIDATION_ERROR`, `OTP_INVALID` (kèm `remainingAttempts`), `OTP_EXPIRED`, `OTP_ATTEMPTS_EXCEEDED`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    IdpUnavailable:
+      description: '`IDENTITY_PROVIDER_UNAVAILABLE`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [code, message, timestamp, path]
+      properties:
+        code: { type: string, example: VALIDATION_ERROR }
+        message: { type: string }
+        timestamp: { type: string, format: date-time }
+        path: { type: string, example: /api/v1/auth/register }
+        fieldErrors:
+          type: array
+          items: { $ref: '#/components/schemas/FieldError' }
+        remainingAttempts: { type: integer, description: Với OTP_INVALID }
+        retryAfterSeconds: { type: integer, description: Với lỗi giới hạn }
+      additionalProperties: true
+    FieldError:
+      type: object
+      required: [field, code]
+      properties:
+        field: { type: string }
+        code: { type: string, example: SIZE }
+        message: { type: string }
+    PageMeta:
+      type: object
+      required: [size, number, totalElements, totalPages]
+      properties:
+        size: { type: integer }
+        number: { type: integer }
+        totalElements: { type: integer, format: int64 }
+        totalPages: { type: integer }
+
+    Email:
+      type: string
+      format: email
+      maxLength: 254
+      description: Lưu dạng chữ thường (BR-AUTH-02)
+    Password:
+      type: string
+      minLength: 8
+      maxLength: 128
+      description: Có cả chữ và số (V02)
+    Otp:
+      type: string
+      pattern: '^[0-9]{6}$'
+
+    EmailRequest:
+      type: object
+      required: [email]
+      properties:
+        email: { $ref: '#/components/schemas/Email' }
+    OtpSentResponse:
+      type: object
+      required: [expiresInSeconds, resendAfterSeconds]
+      properties:
+        expiresInSeconds: { type: integer, example: 300 }
+        resendAfterSeconds: { type: integer, example: 60 }
+    OtpVerifyRequest:
+      type: object
+      required: [email, otp]
+      properties:
+        email: { $ref: '#/components/schemas/Email' }
+        otp: { $ref: '#/components/schemas/Otp' }
+    VerificationTokenResponse:
+      type: object
+      required: [verificationToken, expiresInSeconds]
+      properties:
+        verificationToken: { type: string }
+        expiresInSeconds: { type: integer, example: 900 }
+    ResetTokenResponse:
+      type: object
+      required: [resetToken, expiresInSeconds]
+      properties:
+        resetToken: { type: string }
+        expiresInSeconds: { type: integer, example: 900 }
+    RegisterRequest:
+      type: object
+      required: [verificationToken, fullName, password]
+      properties:
+        verificationToken: { type: string }
+        fullName: { type: string, minLength: 2, maxLength: 100 }
+        displayName:
+          type: string
+          minLength: 2
+          maxLength: 50
+          description: Để trống thì lấy họ tên. AI dùng tên này để nhận người nói và người được giao việc
+        password: { $ref: '#/components/schemas/Password' }
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { $ref: '#/components/schemas/Email' }
+        password: { type: string, maxLength: 128 }
+    RefreshTokenRequest:
+      type: object
+      required: [refreshToken]
+      properties:
+        refreshToken: { type: string }
+    ResetPasswordRequest:
+      type: object
+      required: [resetToken, newPassword]
+      properties:
+        resetToken: { type: string }
+        newPassword: { $ref: '#/components/schemas/Password' }
+    ChangePasswordRequest:
+      type: object
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword: { type: string, maxLength: 128 }
+        newPassword: { $ref: '#/components/schemas/Password' }
+    DesktopTokenResponse:
+      type: object
+      required: [accessToken, expiresIn, refreshToken, refreshExpiresIn, tokenType]
+      properties:
+        accessToken: { type: string }
+        expiresIn: { type: integer, description: Giây, example: 300 }
+        refreshToken: { type: string, description: Main process mã hóa bằng safeStorage, renderer không nhận }
+        refreshExpiresIn: { type: integer, description: Giây }
+        tokenType: { type: string, enum: [Bearer] }
+
+    UserProfile:
+      type: object
+      required: [userId, email, fullName, displayName, roles, version]
+      properties:
+        userId: { type: string, format: uuid }
+        email: { $ref: '#/components/schemas/Email' }
+        fullName: { type: string }
+        displayName: { type: string }
+        avatarUrl: { type: string, format: uri, nullable: true }
+        roles:
+          type: array
+          items: { type: string, enum: [USER, ADMIN] }
+        createdAt: { type: string, format: date-time }
+        version: { type: integer }
+    UpdateProfileRequest:
+      type: object
+      required: [version]
+      properties:
+        fullName: { type: string, minLength: 2, maxLength: 100 }
+        displayName: { type: string, minLength: 2, maxLength: 50 }
+        version: { type: integer }
+    UserSummary:
+      type: object
+      required: [userId, email, displayName]
+      properties:
+        userId: { type: string, format: uuid }
+        email: { $ref: '#/components/schemas/Email' }
+        fullName: { type: string }
+        displayName: { type: string }
+        avatarUrl: { type: string, format: uri, nullable: true }
+        status: { $ref: '#/components/schemas/AccountStatus' }
+
+    AccountStatus:
+      type: string
+      enum: [ACTIVE, DISABLED]
+    AdminUser:
+      type: object
+      required: [userId, email, fullName, status, roles, createdAt]
+      properties:
+        userId: { type: string, format: uuid }
+        email: { $ref: '#/components/schemas/Email' }
+        fullName: { type: string }
+        displayName: { type: string }
+        status: { $ref: '#/components/schemas/AccountStatus' }
+        roles:
+          type: array
+          items: { type: string, enum: [USER, ADMIN] }
+        createdAt: { type: string, format: date-time }
+        disabledAt: { type: string, format: date-time, nullable: true }
+        disabledReason: { type: string, nullable: true }
+    AdminUserDetail:
+      allOf:
+        - $ref: '#/components/schemas/AdminUser'
+        - type: object
+          properties:
+            lastLoginAt: { type: string, format: date-time, nullable: true }
+            disabledBy: { type: string, format: uuid, nullable: true }
+    AdminUserPage:
+      type: object
+      required: [content, page]
+      properties:
+        content:
+          type: array
+          items: { $ref: '#/components/schemas/AdminUser' }
+        page: { $ref: '#/components/schemas/PageMeta' }
+    DisableUserRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 1, maxLength: 500 }
+    UserStats:
+      type: object
+      required: [period, totalUsers, newUsers, disabledUsers]
+      properties:
+        period: { type: string, enum: [7d, 30d, 90d] }
+        totalUsers: { type: integer }
+        newUsers: { type: integer }
+        disabledUsers: { type: integer }

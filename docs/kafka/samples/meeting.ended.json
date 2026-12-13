@@ -1,0 +1,67 @@
+{
+  "messageId": "00000000-0000-4000-8000-000000000306",
+  "eventType": "meeting.ended",
+  "occurredAt": "2026-12-15T04:00:00Z",
+  "meetingId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+  "meetingVersion": 6,
+  "teamId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  "title": "Họp sprint 3",
+  "hostId": "11111111-1111-4111-8111-111111111111",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "captureMode": "PER_DEVICE",
+  "llmMode": "EXTERNAL_API",
+  "startedAt": "2026-12-15T02:58:00Z",
+  "endedAt": "2026-12-15T04:00:00Z",
+  "endReason": "HOST_ENDED",
+  "transcriptRetentionDays": 90,
+  "agenda": [
+    "Demo tính năng phiên âm",
+    "Phân việc sprint 4"
+  ],
+  "participants": [
+    {
+      "userId": "11111111-1111-4111-8111-111111111111",
+      "displayName": "Lan",
+      "role": "HOST",
+      "status": "LEFT",
+      "sendsAudio": true
+    },
+    {
+      "userId": "22222222-2222-4222-8222-222222222222",
+      "displayName": "Minh",
+      "role": "PARTICIPANT",
+      "status": "LEFT",
+      "sendsAudio": true
+    },
+    {
+      "userId": "33333333-3333-4333-8333-333333333333",
+      "displayName": "Hà",
+      "role": "PARTICIPANT",
+      "status": "LEFT",
+      "sendsAudio": true
+    }
+  ],
+  "bookmarks": [
+    {
+      "bookmarkId": "99999999-9999-4999-8999-999999999991",
+      "offsetMs": 1800000,
+      "note": "Chốt deadline demo",
+      "createdBy": "22222222-2222-4222-8222-222222222222"
+    }
+  ],
+  "pauses": [
+    {
+      "pausedAtMs": 1320000,
+      "resumedAtMs": 1500000
+    }
+  ],
+  "focusPolicy": {
+    "enabled": true,
+    "level": "MEDIUM",
+    "cameraEnabled": false,
+    "appExceptions": [
+      "figma"
+    ]
+  },
+  "recordingId": null
+}

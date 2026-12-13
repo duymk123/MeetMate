@@ -1,0 +1,991 @@
+openapi: 3.0.3
+info:
+  title: MeetMate focus-service API
+  version: 0.1.0
+  description: |
+    Phiên giám sát, cảnh báo, giải trình, báo cáo tập trung, danh mục ứng dụng, ngưỡng mặc định.
+    Phát hiện chạy trên desktop. Server chỉ nhận loại tín hiệu, danh mục ứng dụng, thời điểm và độ tin cậy; không nhận ảnh camera, tên cửa sổ, tiêu đề tab, tên tiến trình (BR-FOCUS-01, P14).
+    Máy trạng thái cảnh báo: RAISED, ACKNOWLEDGED, DISPUTED, UPHELD, DISMISSED.
+    Use case: docs/use-cases/07-focus.md, UC-ADM-03, UC-ADM-04.
+servers:
+  - url: http://localhost:8080
+    description: API Gateway
+  - url: http://localhost:8085
+    description: focus-service trực tiếp (dev, /internal)
+tags:
+  - name: Sessions
+  - name: Warnings
+  - name: Reports
+  - name: Disputes
+  - name: Catalog
+  - name: Admin
+  - name: Internal
+security:
+  - userJwt: []
+
+paths:
+  /api/v1/focus/sessions:
+    post:
+      tags: [Sessions]
+      operationId: openFocusSession
+      summary: Mở phiên giám sát cho người gọi
+      description: |
+        Quyền: người tham gia `JOINED`, đã đồng ý điều khoản, cuộc họp `LIVE` có bật giám sát. Kiểm qua meeting-service.
+        Mở lặp khi đã có phiên đang mở trả lại phiên đó (200).
+      x-use-cases: [UC-FOCUS-02]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OpenSessionRequest' }
+      responses:
+        '201':
+          description: Phiên mới, kèm chính sách đã khóa và danh mục ứng dụng
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FocusSessionBundle' }
+        '200':
+          description: Phiên đang mở của người gọi
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FocusSessionBundle' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`INVALID_STATE`, `CONSENT_REQUIRED`, `FOCUS_NOT_ENABLED`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '503':
+          description: '`MEETING_SERVICE_UNAVAILABLE`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/v1/focus/sessions/{sessionId}:
+    parameters:
+      - $ref: '#/components/parameters/SessionId'
+    patch:
+      tags: [Sessions]
+      operationId: updateFocusSession
+      summary: Báo tín hiệu không chạy được trên máy (mất quyền camera, không đọc được cửa sổ)
+      description: 'Quyền: chủ phiên. Báo cáo ghi "Không có dữ liệu camera" (UC-FOCUS-02 E1, E2).'
+      x-use-cases: [UC-FOCUS-02]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [unavailableSignals]
+              properties:
+                unavailableSignals:
+                  type: array
+                  items: { $ref: '#/components/schemas/SignalType' }
+      responses:
+        '200':
+          description: Phiên
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FocusSession' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/focus/sessions/{sessionId}/pause:
+    parameters:
+      - $ref: '#/components/parameters/SessionId'
+    post:
+      tags: [Sessions]
+      operationId: pauseFocusSession
+      summary: Người tham gia tự tạm dừng giám sát
+      description: 'Quyền: chủ phiên. Người này không còn được tính vào số người đang được giám sát. Phát `focus.live-status`.'
+      x-use-cases: [UC-FOCUS-02]
+      requestBody:
+        $ref: '#/components/requestBodies/AtTime'
+      responses:
+        '200':
+          description: Phiên `SELF_PAUSED`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FocusSession' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/InvalidState' }
+
+  /api/v1/focus/sessions/{sessionId}/resume:
+    parameters:
+      - $ref: '#/components/parameters/SessionId'
+    post:
+      tags: [Sessions]
+      operationId: resumeFocusSession
+      summary: Tiếp tục giám sát
+      description: 'Quyền: chủ phiên. Phát `focus.live-status`.'
+      x-use-cases: [UC-FOCUS-02]
+      requestBody:
+        $ref: '#/components/requestBodies/AtTime'
+      responses:
+        '200':
+          description: Phiên `ACTIVE`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FocusSession' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/InvalidState' }
+
+  /api/v1/focus/sessions/{sessionId}/close:
+    parameters:
+      - $ref: '#/components/parameters/SessionId'
+    post:
+      tags: [Sessions]
+      operationId: closeFocusSession
+      summary: Đóng phiên khi rời phòng
+      description: 'Quyền: chủ phiên. Cảnh báo còn mở được đóng với `endedAt` gửi lên. Đóng lặp trả 200.'
+      x-use-cases: [UC-FOCUS-02]
+      requestBody:
+        $ref: '#/components/requestBodies/AtTime'
+      responses:
+        '200':
+          description: Phiên `CLOSED`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FocusSession' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/focus/sessions/{sessionId}/warnings:
+    parameters:
+      - $ref: '#/components/parameters/SessionId'
+    post:
+      tags: [Warnings]
+      operationId: raiseWarning
+      summary: Gửi cảnh báo khi tín hiệu vượt ngưỡng cảnh báo
+      description: |
+        Quyền: chủ phiên. Cùng `clientEventId` trong cùng phiên trả lại cảnh báo đã có (200).
+        Nhận cảnh báo gửi muộn tới 5 phút sau khi cuộc họp kết thúc nếu `startedAt` nằm trong khoảng `LIVE` (UC-FOCUS-04 A3).
+      x-use-cases: [UC-FOCUS-04]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RaiseWarningRequest' }
+      responses:
+        '201':
+          description: Cảnh báo `RAISED`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Warning' }
+        '200':
+          description: Gửi lặp cùng `clientEventId`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Warning' }
+        '400':
+          description: '`VALIDATION_ERROR`, `SIGNAL_NOT_ENABLED`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/InvalidState' }
+
+  /api/v1/focus/warnings/{warningId}:
+    parameters:
+      - $ref: '#/components/parameters/WarningId'
+    patch:
+      tags: [Warnings]
+      operationId: endWarning
+      summary: Báo tín hiệu đã kết thúc
+      description: 'Quyền: chủ cảnh báo. Đặt `endedAt` một lần; gửi lại cùng giá trị trả 200. Phát `focus.live-status`.'
+      x-use-cases: [UC-FOCUS-04]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [endedAt]
+              properties:
+                endedAt: { type: string, format: date-time }
+      responses:
+        '200':
+          description: Cảnh báo đã đóng
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Warning' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`INVALID_STATE` (đã có `endedAt` khác)'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/v1/focus/warnings/{warningId}/acknowledge:
+    parameters:
+      - $ref: '#/components/parameters/WarningId'
+    post:
+      tags: [Disputes]
+      operationId: acknowledgeWarning
+      summary: Người bị cảnh báo xác nhận (RAISED sang ACKNOWLEDGED)
+      x-use-cases: [UC-FOCUS-06]
+      responses:
+        '200':
+          description: Cảnh báo `ACKNOWLEDGED`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Warning' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/InvalidState' }
+        '410': { $ref: '#/components/responses/ReportExpired' }
+
+  /api/v1/focus/warnings/{warningId}/disputes:
+    parameters:
+      - $ref: '#/components/parameters/WarningId'
+    post:
+      tags: [Disputes]
+      operationId: disputeWarning
+      summary: Giải trình một cảnh báo
+      description: 'Quyền: chủ cảnh báo, trạng thái `RAISED` hoặc `ACKNOWLEDGED`, còn hạn giải trình. Mỗi cảnh báo một lần.'
+      x-use-cases: [UC-FOCUS-07]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 10, maxLength: 1000 }
+      responses:
+        '201':
+          description: Cảnh báo `DISPUTED`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Warning' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`DISPUTE_WINDOW_CLOSED`, `DISPUTE_ALREADY_EXISTS`, `INVALID_STATE`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '410': { $ref: '#/components/responses/ReportExpired' }
+
+  /api/v1/focus/warnings/{warningId}/dispute-resolution:
+    parameters:
+      - $ref: '#/components/parameters/WarningId'
+    post:
+      tags: [Disputes]
+      operationId: resolveDispute
+      summary: Chủ trì giữ hoặc bỏ cảnh báo đã giải trình
+      description: 'Quyền: chủ trì cuộc họp. Phát `focus.dispute-resolved`. Bỏ cảnh báo thì báo cáo của người đó được tính lại.'
+      x-use-cases: [UC-FOCUS-08]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision:
+                  type: string
+                  enum: [UPHOLD, DISMISS]
+                response: { type: string, maxLength: 500 }
+      responses:
+        '200':
+          description: Cảnh báo `UPHELD` hoặc `DISMISSED`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Warning' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`DISPUTE_REVIEW_CLOSED`, `INVALID_STATE`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '410': { $ref: '#/components/responses/ReportExpired' }
+
+  /api/v1/focus/app-catalog:
+    get:
+      tags: [Catalog]
+      operationId: getAppCatalog
+      summary: Danh mục ứng dụng phiên bản mới nhất
+      description: Desktop tải khi mở phiên giám sát và cache theo `catalogVersion`. Trả 304 nếu `If-None-Match` trùng.
+      x-use-cases: [UC-FOCUS-02, UC-TEAM-06]
+      parameters:
+        - name: If-None-Match
+          in: header
+          schema: { type: string }
+      responses:
+        '200':
+          description: Danh mục
+          headers:
+            ETag:
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AppCatalog' }
+        '304':
+          description: Không đổi
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/v1/focus/meetings/{meetingId}/live-status:
+    parameters:
+      - $ref: '#/components/parameters/MeetingId'
+    get:
+      tags: [Reports]
+      operationId: getLiveStatus
+      summary: Số người mất tập trung lúc này
+      description: 'Quyền: chủ trì. Chỉ có số, không có tên (BR-FOCUS-03). Cập nhật tiếp theo qua `/topic/meetings/{id}/focus`.'
+      x-use-cases: [UC-FOCUS-04]
+      responses:
+        '200':
+          description: Hai con số
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LiveStatus' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/focus/meetings/{meetingId}/report:
+    parameters:
+      - $ref: '#/components/parameters/MeetingId'
+    get:
+      tags: [Reports]
+      operationId: getMeetingFocusReport
+      summary: Báo cáo tập trung của cả cuộc họp
+      description: 'Quyền: chủ trì, sau khi cuộc họp `ENDED` (BR-FOCUS-04). Hết hạn thì trả 410 kèm số liệu không tên.'
+      x-use-cases: [UC-FOCUS-05]
+      responses:
+        '200':
+          description: Báo cáo theo từng người
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MeetingFocusReport' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`REPORT_NOT_READY` (cuộc họp chưa kết thúc hoặc đang tổng hợp)'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '410':
+          description: '`FOCUS_REPORT_EXPIRED`, kèm `anonymousSummary`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/v1/focus/meetings/{meetingId}/report/participants/{userId}:
+    parameters:
+      - $ref: '#/components/parameters/MeetingId'
+      - name: userId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Reports]
+      operationId: getParticipantFocusDetail
+      summary: Chi tiết cảnh báo của một người
+      description: 'Quyền: chủ trì.'
+      x-use-cases: [UC-FOCUS-05]
+      responses:
+        '200':
+          description: Báo cáo và từng cảnh báo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ParticipantFocusDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '410': { $ref: '#/components/responses/ReportExpired' }
+
+  /api/v1/focus/me/meetings:
+    get:
+      tags: [Reports]
+      operationId: listMyFocusMeetings
+      summary: Các cuộc họp tôi từng được giám sát còn dữ liệu
+      x-use-cases: [UC-FOCUS-06]
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+        - name: size
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        '200':
+          description: Mới nhất trước
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyFocusMeetingPage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/v1/focus/me/meetings/{meetingId}:
+    parameters:
+      - $ref: '#/components/parameters/MeetingId'
+    get:
+      tags: [Reports]
+      operationId: getMyFocusDetail
+      summary: Dữ liệu giám sát của tôi trong một cuộc họp
+      description: Dùng cả trong lúc họp (mục "Cảnh báo của tôi", `report` là null) và sau họp.
+      x-use-cases: [UC-FOCUS-06]
+      responses:
+        '200':
+          description: Phần của tôi
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ParticipantFocusDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '410': { $ref: '#/components/responses/ReportExpired' }
+
+  /api/v1/admin/focus/settings:
+    get:
+      tags: [Admin]
+      operationId: adminGetFocusSettings
+      summary: Ngưỡng các mức và thời hạn giải trình
+      description: 'Quyền: ADMIN.'
+      x-use-cases: [UC-ADM-03, UC-ADM-04]
+      responses:
+        '200':
+          description: Cấu hình
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FocusSettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [Admin]
+      operationId: adminUpdateFocusSettings
+      summary: Sửa ngưỡng và thời hạn
+      description: |
+        Quyền: ADMIN. Ghi nhật ký (BR-ADM-03).
+        Với mỗi tín hiệu phải có STRICT nhỏ hơn hoặc bằng MEDIUM, MEDIUM nhỏ hơn hoặc bằng LIGHT. Cuộc họp đã bắt đầu giữ ngưỡng đã khóa; thời hạn mới áp dụng cho báo cáo tạo sau lúc lưu.
+      x-use-cases: [UC-ADM-03, UC-ADM-04]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FocusSettings' }
+      responses:
+        '200':
+          description: Cấu hình sau khi lưu
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FocusSettings' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/ConcurrentUpdate' }
+
+  /api/v1/admin/focus/app-catalog/items:
+    get:
+      tags: [Admin]
+      operationId: adminListCatalogItems
+      summary: Mục trong danh mục, kèm quy tắc nhận diện
+      description: 'Quyền: ADMIN.'
+      x-use-cases: [UC-ADM-03]
+      responses:
+        '200':
+          description: Danh mục
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AppCatalog' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Admin]
+      operationId: adminCreateCatalogItem
+      summary: Thêm mục, tăng phiên bản danh mục
+      description: 'Quyền: ADMIN.'
+      x-use-cases: [UC-ADM-03]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CatalogItem' }
+      responses:
+        '201':
+          description: Mục mới
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CatalogItem' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: '`CATALOG_ITEM_EXISTS`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/v1/admin/focus/app-catalog/items/{itemKey}:
+    parameters:
+      - $ref: '#/components/parameters/ItemKey'
+    put:
+      tags: [Admin]
+      operationId: adminUpdateCatalogItem
+      summary: Sửa mục, tăng phiên bản danh mục
+      description: 'Quyền: ADMIN. Không đổi được `itemKey`.'
+      x-use-cases: [UC-ADM-03]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CatalogItem' }
+      responses:
+        '200':
+          description: Mục sau khi sửa
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CatalogItem' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/ConcurrentUpdate' }
+    delete:
+      tags: [Admin]
+      operationId: adminDeleteCatalogItem
+      summary: Xóa mục; ngoại lệ của nhóm trỏ tới mục này tự mất
+      description: 'Quyền: ADMIN. Không xóa được mục hệ thống nhóm `MEETING` (MeetMate, Meet, Zoom, Teams).'
+      x-use-cases: [UC-ADM-03]
+      responses:
+        '204':
+          description: Đã xóa
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`CATALOG_ITEM_PROTECTED`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /internal/app-catalog/items:
+    get:
+      tags: [Internal]
+      operationId: internalCheckCatalogItems
+      summary: Kiểm các khóa mục có trong danh mục
+      x-allowed-callers: [team-service]
+      security:
+        - serviceJwt: []
+      parameters:
+        - name: keys
+          in: query
+          required: true
+          schema:
+            type: array
+            maxItems: 50
+            items: { type: string }
+          style: form
+          explode: false
+      responses:
+        '200':
+          description: Khóa có và khóa không có
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [found, missing]
+                properties:
+                  found:
+                    type: array
+                    items: { type: string }
+                  missing:
+                    type: array
+                    items: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+components:
+  securitySchemes:
+    userJwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    serviceJwt:
+      type: oauth2
+      description: Token client_credentials của service gọi, role SVC_<TÊN>
+      flows:
+        clientCredentials:
+          tokenUrl: http://localhost:8180/realms/meetmate/protocol/openid-connect/token
+          scopes: {}
+
+  parameters:
+    SessionId:
+      name: sessionId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    WarningId:
+      name: warningId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    MeetingId:
+      name: meetingId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    ItemKey:
+      name: itemKey
+      in: path
+      required: true
+      schema: { type: string, pattern: '^[a-z0-9-]{2,50}$' }
+
+  requestBodies:
+    AtTime:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [at]
+            properties:
+              at: { type: string, format: date-time, description: Thời điểm trên máy khi người dùng bấm }
+
+  responses:
+    BadRequest:
+      description: '`VALIDATION_ERROR`, kèm `fieldErrors`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Unauthorized:
+      description: '`UNAUTHORIZED`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Forbidden:
+      description: '`FORBIDDEN`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    NotFound:
+      description: '`NOT_FOUND`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    InvalidState:
+      description: '`INVALID_STATE`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    ConcurrentUpdate:
+      description: '`CONCURRENT_UPDATE`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    ReportExpired:
+      description: '`FOCUS_REPORT_EXPIRED`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [code, message, timestamp, path]
+      properties:
+        code: { type: string }
+        message: { type: string }
+        timestamp: { type: string, format: date-time }
+        path: { type: string }
+        fieldErrors:
+          type: array
+          items:
+            type: object
+            properties:
+              field: { type: string }
+              code: { type: string }
+              message: { type: string }
+        anonymousSummary: { $ref: '#/components/schemas/AnonymousSummary' }
+      additionalProperties: true
+
+    SignalType:
+      type: string
+      enum: [S1_OFF_MEETING_APP, S2_ABSENT, S3_NOT_LOOKING, S4_IDLE_SILENT]
+      description: S5 chưa làm ở giai đoạn đầu (C05)
+    AppCategory:
+      type: string
+      enum: [MEETING, WORK, SOCIAL, VIDEO, GAME, OTHER]
+    FocusLevel:
+      type: string
+      enum: [LIGHT, MEDIUM, STRICT]
+    WarningStatus:
+      type: string
+      enum: [RAISED, ACKNOWLEDGED, DISPUTED, UPHELD, DISMISSED]
+
+    Threshold:
+      type: object
+      required: [nudgeAfterSeconds, warnAfterSeconds]
+      properties:
+        nudgeAfterSeconds: { type: integer, minimum: 10, maximum: 1800, description: Tín hiệu kéo dài bấy nhiêu giây thì nhắc riêng }
+        warnAfterSeconds: { type: integer, minimum: 10, maximum: 1800, description: Sau lời nhắc thêm bấy nhiêu giây thì gửi cảnh báo }
+    LockedPolicy:
+      type: object
+      required: [meetingId, level, cameraEnabled, enabledSignals, thresholds, appExceptions]
+      properties:
+        meetingId: { type: string, format: uuid }
+        level: { $ref: '#/components/schemas/FocusLevel' }
+        cameraEnabled: { type: boolean }
+        enabledSignals:
+          type: array
+          items: { $ref: '#/components/schemas/SignalType' }
+        thresholds:
+          type: object
+          description: Khóa là SignalType. Mức MEDIUM mặc định theo V14
+          additionalProperties: { $ref: '#/components/schemas/Threshold' }
+        appExceptions:
+          type: array
+          items: { type: string }
+    OpenSessionRequest:
+      type: object
+      required: [meetingId, clientStartedAt]
+      properties:
+        meetingId: { type: string, format: uuid }
+        clientStartedAt: { type: string, format: date-time }
+        unavailableSignals:
+          type: array
+          items: { $ref: '#/components/schemas/SignalType' }
+        appVersion: { type: string, example: 0.1.0 }
+    FocusSession:
+      type: object
+      required: [sessionId, meetingId, userId, status, openedAt]
+      properties:
+        sessionId: { type: string, format: uuid }
+        meetingId: { type: string, format: uuid }
+        userId: { type: string, format: uuid }
+        status:
+          type: string
+          enum: [ACTIVE, SELF_PAUSED, CLOSED]
+        openedAt: { type: string, format: date-time }
+        closedAt: { type: string, format: date-time, nullable: true }
+        unavailableSignals:
+          type: array
+          items: { $ref: '#/components/schemas/SignalType' }
+    FocusSessionBundle:
+      type: object
+      required: [session, policy, catalogVersion]
+      properties:
+        session: { $ref: '#/components/schemas/FocusSession' }
+        policy: { $ref: '#/components/schemas/LockedPolicy' }
+        catalogVersion: { type: integer, description: Khác bản cache thì desktop gọi GET /focus/app-catalog }
+
+    RaiseWarningRequest:
+      type: object
+      required: [clientEventId, signal, startedAt, confidence]
+      properties:
+        clientEventId: { type: string, format: uuid }
+        signal: { $ref: '#/components/schemas/SignalType' }
+        appCategory:
+          allOf:
+            - $ref: '#/components/schemas/AppCategory'
+          description: Chỉ với S1. Không gửi tên ứng dụng hay tiêu đề cửa sổ
+        catalogItemKey:
+          type: string
+          nullable: true
+          description: Khóa mục trong danh mục nếu nhận ra, ví dụ `youtube`; null với ứng dụng không có trong danh mục
+        startedAt: { type: string, format: date-time, description: Lúc tín hiệu bắt đầu, không phải lúc vượt ngưỡng }
+        endedAt: { type: string, format: date-time, nullable: true, description: Có khi gửi muộn sau mất mạng }
+        confidence: { type: number, minimum: 0, maximum: 1 }
+      additionalProperties: false
+    Warning:
+      type: object
+      required: [warningId, sessionId, meetingId, userId, signal, startedAt, status, confidence]
+      properties:
+        warningId: { type: string, format: uuid }
+        sessionId: { type: string, format: uuid }
+        meetingId: { type: string, format: uuid }
+        userId: { type: string, format: uuid }
+        signal: { $ref: '#/components/schemas/SignalType' }
+        appCategory:
+          allOf:
+            - $ref: '#/components/schemas/AppCategory'
+          nullable: true
+        catalogItemKey: { type: string, nullable: true }
+        catalogItemName: { type: string, nullable: true }
+        startedAt: { type: string, format: date-time }
+        endedAt: { type: string, format: date-time, nullable: true }
+        durationSeconds: { type: integer, nullable: true }
+        offsetMs: { type: integer, format: int64, description: Mili giây từ startedAt của cuộc họp, cho trục thời gian }
+        confidence: { type: number }
+        status: { $ref: '#/components/schemas/WarningStatus' }
+        dispute:
+          allOf:
+            - $ref: '#/components/schemas/Dispute'
+          nullable: true
+    Dispute:
+      type: object
+      required: [reason, submittedAt]
+      properties:
+        reason: { type: string }
+        submittedAt: { type: string, format: date-time }
+        decision:
+          type: string
+          enum: [UPHOLD, DISMISS]
+          nullable: true
+        response: { type: string, nullable: true }
+        resolvedAt: { type: string, format: date-time, nullable: true }
+
+    LiveStatus:
+      type: object
+      required: [meetingId, distractedCount, monitoredCount, updatedAt]
+      properties:
+        meetingId: { type: string, format: uuid }
+        distractedCount: { type: integer, description: Số người có ít nhất một cảnh báo mở }
+        monitoredCount: { type: integer, description: Số người có phiên ACTIVE }
+        updatedAt: { type: string, format: date-time }
+
+    ParticipantReport:
+      type: object
+      required: [userId, displayName, monitoredSeconds, selfPausedSeconds, focusRatio, warningCounts, distractedSeconds]
+      properties:
+        userId: { type: string, format: uuid }
+        displayName: { type: string }
+        monitoredSeconds: { type: integer }
+        selfPausedSeconds: { type: integer }
+        focusRatio: { type: number, minimum: 0, maximum: 1 }
+        warningCounts:
+          type: object
+          description: Khóa là SignalType; không tính cảnh báo DISMISSED
+          additionalProperties: { type: integer }
+        distractedSeconds:
+          type: object
+          additionalProperties: { type: integer }
+        unavailableSignals:
+          type: array
+          description: Hiện "Không có dữ liệu camera" khi có S2, S3
+          items: { $ref: '#/components/schemas/SignalType' }
+        pendingDisputes: { type: integer }
+    MeetingFocusReport:
+      type: object
+      required: [meetingId, generatedAt, disputeDeadline, reviewDeadline, participants]
+      properties:
+        meetingId: { type: string, format: uuid }
+        generatedAt: { type: string, format: date-time }
+        disputeDeadline: { type: string, format: date-time, description: Mặc định generatedAt cộng 7 ngày }
+        reviewDeadline: { type: string, format: date-time, description: Mặc định disputeDeadline cộng 7 ngày }
+        participants:
+          type: array
+          items: { $ref: '#/components/schemas/ParticipantReport' }
+        timeline:
+          type: array
+          description: Cảnh báo trên trục thời gian cuộc họp
+          items: { $ref: '#/components/schemas/Warning' }
+    ParticipantFocusDetail:
+      type: object
+      required: [meetingId, userId, warnings]
+      properties:
+        meetingId: { type: string, format: uuid }
+        meetingTitle: { type: string }
+        userId: { type: string, format: uuid }
+        report:
+          allOf:
+            - $ref: '#/components/schemas/ParticipantReport'
+          nullable: true
+          description: null khi cuộc họp chưa kết thúc
+        disputeDeadline: { type: string, format: date-time, nullable: true }
+        warnings:
+          type: array
+          items: { $ref: '#/components/schemas/Warning' }
+    MyFocusMeetingPage:
+      type: object
+      required: [content, page]
+      properties:
+        content:
+          type: array
+          items:
+            type: object
+            required: [meetingId, meetingTitle, endedAt, warningCount]
+            properties:
+              meetingId: { type: string, format: uuid }
+              meetingTitle: { type: string }
+              endedAt: { type: string, format: date-time, nullable: true }
+              warningCount: { type: integer }
+              disputeDeadline: { type: string, format: date-time, nullable: true }
+        page:
+          type: object
+          required: [size, number, totalElements, totalPages]
+          properties:
+            size: { type: integer }
+            number: { type: integer }
+            totalElements: { type: integer, format: int64 }
+            totalPages: { type: integer }
+    AnonymousSummary:
+      type: object
+      description: Số liệu không tên giữ lại sau khi xóa (BR-FOCUS-05)
+      properties:
+        monitoredParticipants: { type: integer }
+        averageFocusRatio: { type: number }
+        warningCounts:
+          type: object
+          additionalProperties: { type: integer }
+
+    AppCatalog:
+      type: object
+      required: [catalogVersion, items]
+      properties:
+        catalogVersion: { type: integer }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/CatalogItem' }
+    CatalogItem:
+      type: object
+      required: [itemKey, displayName, category, processNames, windowTitleKeywords]
+      properties:
+        itemKey: { type: string, pattern: '^[a-z0-9-]{2,50}$', example: youtube }
+        displayName: { type: string, maxLength: 100 }
+        category: { $ref: '#/components/schemas/AppCategory' }
+        processNames:
+          type: array
+          maxItems: 20
+          description: So khớp không phân biệt hoa thường trên máy, ví dụ `Zoom.exe`
+          items: { type: string, maxLength: 100 }
+        windowTitleKeywords:
+          type: array
+          maxItems: 20
+          description: Dùng cho trình duyệt, ví dụ `YouTube`
+          items: { type: string, maxLength: 100 }
+        system: { type: boolean, readOnly: true, description: Mục nhóm MEETING, không xóa được }
+        version: { type: integer }
+
+    FocusSettings:
+      type: object
+      required: [levels, disputeWindowDays, reviewWindowDays, version]
+      properties:
+        levels:
+          type: object
+          required: [LIGHT, MEDIUM, STRICT]
+          description: Mỗi mức gồm ngưỡng cho từng SignalType
+          properties:
+            LIGHT:
+              type: object
+              additionalProperties: { $ref: '#/components/schemas/Threshold' }
+            MEDIUM:
+              type: object
+              additionalProperties: { $ref: '#/components/schemas/Threshold' }
+              example:
+                S1_OFF_MEETING_APP: { nudgeAfterSeconds: 60, warnAfterSeconds: 120 }
+                S2_ABSENT: { nudgeAfterSeconds: 60, warnAfterSeconds: 120 }
+                S3_NOT_LOOKING: { nudgeAfterSeconds: 60, warnAfterSeconds: 120 }
+                S4_IDLE_SILENT: { nudgeAfterSeconds: 300, warnAfterSeconds: 300 }
+            STRICT:
+              type: object
+              additionalProperties: { $ref: '#/components/schemas/Threshold' }
+        disputeWindowDays: { type: integer, minimum: 3, maximum: 14, default: 7 }
+        reviewWindowDays: { type: integer, minimum: 3, maximum: 14, default: 7 }
+        updatedAt: { type: string, format: date-time, readOnly: true }
+        updatedBy: { type: string, format: uuid, readOnly: true }
+        version: { type: integer }
