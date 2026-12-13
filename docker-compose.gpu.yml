@@ -1,0 +1,18 @@
+# Ghép thêm vào docker-compose.yml trên laptop có GPU NVIDIA (RTX 3050 4 GB, C16):
+#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build
+# Cần Docker Desktop dùng WSL 2 và driver NVIDIA trên Windows; kiểm bằng:
+#   docker run --rm --gpus all nvidia/cuda:12.4.1-base-ubuntu22.04 nvidia-smi
+services:
+  ai-service:
+    environment:
+      STT_DEVICE: cuda
+      STT_COMPUTE_TYPE: ${STT_COMPUTE_TYPE:-int8}
+      # STT và pyannote chung 4 GB VRAM; thiếu thì đặt DIARIZATION_DEVICE=cpu trong .env.
+      DIARIZATION_DEVICE: ${DIARIZATION_DEVICE:-cuda}
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]

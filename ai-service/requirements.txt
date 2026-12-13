@@ -1,0 +1,11 @@
+# Phụ thuộc của khung ai-service (phase 1). STT (faster-whisper), pyannote, MinIO client và SDK LLM
+# thêm ở phase 2 cùng image có CUDA (docs/plans).
+fastapi==0.115.12
+uvicorn[standard]==0.34.2
+pydantic-settings==2.9.1
+SQLAlchemy[asyncio]==2.0.41
+aiomysql==0.2.0
+alembic==1.16.1
+PyJWT[crypto]==2.10.1
+httpx==0.28.1
+aiokafka==0.12.0

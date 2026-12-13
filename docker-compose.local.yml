@@ -1,0 +1,63 @@
+name: meetmate
+
+# Chỉ chạy hạ tầng: Kafka, Kafka UI, Keycloak và Postgres của nó, Mailpit, MinIO, 7 MySQL.
+# Service chạy bằng IDE hoặc mvnw, mặc định trong application.yml đã trỏ về các cổng dưới.
+#   docker compose -f docker-compose.local.yml up -d
+# Cấu hình lấy nguyên từ docker-compose.yml (extends) nên hai file dùng chung container và volume.
+# Không chạy hai file cùng lúc vì trùng cổng.
+#
+#   Kafka      localhost:29092      Keycloak  http://localhost:8180
+#   Kafka UI   http://localhost:8089  Mailpit   http://localhost:8025 (SMTP 1025)
+#   MinIO      localhost:9000, console 9001
+#   MySQL      33101 auth, 33102 team, 33103 meeting, 33104 task, 33105 focus, 33106 notification, 33107 ai
+
+x-infra: &infra
+  file: docker-compose.yml
+
+services:
+  kafka:
+    extends: { <<: *infra, service: kafka }
+  kafka-init:
+    extends: { <<: *infra, service: kafka-init }
+  kafka-ui:
+    extends: { <<: *infra, service: kafka-ui }
+  mailpit:
+    extends: { <<: *infra, service: mailpit }
+  keycloak-db:
+    extends: { <<: *infra, service: keycloak-db }
+  keycloak:
+    extends: { <<: *infra, service: keycloak }
+  minio:
+    extends: { <<: *infra, service: minio }
+  minio-init:
+    extends: { <<: *infra, service: minio-init }
+  auth-db:
+    extends: { <<: *infra, service: auth-db }
+  team-db:
+    extends: { <<: *infra, service: team-db }
+  meeting-db:
+    extends: { <<: *infra, service: meeting-db }
+  task-db:
+    extends: { <<: *infra, service: task-db }
+  focus-db:
+    extends: { <<: *infra, service: focus-db }
+  notification-db:
+    extends: { <<: *infra, service: notification-db }
+  ai-db:
+    extends: { <<: *infra, service: ai-db }
+
+networks:
+  meetmate:
+    driver: bridge
+
+volumes:
+  kafka_data:
+  keycloak_db_data:
+  minio_data:
+  auth_mysql_data:
+  team_mysql_data:
+  meeting_mysql_data:
+  task_mysql_data:
+  focus_mysql_data:
+  notification_mysql_data:
+  ai_mysql_data:

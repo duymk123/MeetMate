@@ -153,7 +153,7 @@ Sửa realm trong admin console không được lưu vào repo. Muốn giữ th�
 
 ## Tài khoản demo
 
-Chỉ dùng khi dev. Seed tạo các tài khoản này trong Keycloak (realm JSON) và hồ sơ tương ứng trong `meetmate_auth` (`infrastructure/mysql/seed/`). `user_profiles.id` bằng `sub` cố định trong realm JSON, nên hai nơi khớp nhau sau mỗi lần import.
+Chỉ dùng khi dev. Realm JSON tạo các tài khoản này trong Keycloak. Hồ sơ tương ứng nằm ở seed của từng service (`src/main/resources/db/demo/R__demo_seed.sql`), chỉ chạy khi bật profile `demo`. Docker Compose bật `demo` mặc định; chạy bằng IDE thì lấy `SPRING_PROFILES_ACTIVE` từ `.env`. `user_profiles.id` bằng `sub` cố định trong realm JSON, nên hai nơi khớp nhau sau mỗi lần import.
 
 | Email | Mật khẩu | Vai trò | Dùng để thử |
 |---|---|---|---|
@@ -164,7 +164,17 @@ Chỉ dùng khi dev. Seed tạo các tài khoản này trong Keycloak (realm JSO
 
 Mật khẩu theo V02 (từ 8 ký tự, có chữ và số). Tên người khớp cuộc họp mẫu ở [docs/ai/examples/sprint-3](ai/examples/sprint-3/transcript.txt).
 
-Seed của team-service tạo "Nhóm demo" với ba người dùng trên và cài đặt nhóm mặc định (giám sát mức `MEDIUM`, LLM `EXTERNAL_API`). Không seed cuộc họp; tạo cuộc họp qua desktop để thử đúng luồng.
+Seed của team-service tạo "Nhóm demo" với ba người dùng trên và cài đặt nhóm mặc định (giám sát mức `MEDIUM`, LLM `EXTERNAL_API`). Seed của notification-service chép email và tên hiển thị của 4 tài khoản vào `user_directory`. Không seed cuộc họp; tạo cuộc họp qua desktop để thử đúng luồng.
+
+| Đối tượng | ID cố định |
+|---|---|
+| Lan | `11111111-1111-4111-8111-111111111111` |
+| Minh | `22222222-2222-4222-8222-222222222222` |
+| Hà | `33333333-3333-4333-8333-333333333333` |
+| Admin | `99999999-9999-4999-8999-999999999999` |
+| "Nhóm demo" | `aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa` |
+
+ID của Lan, Minh, Hà và nhóm trùng mẫu ID ở [docs/kafka/events.md](kafka/events.md#mẫu-id-dùng-trong-ví-dụ).
 
 Đăng ký tài khoản mới vẫn dùng được: OTP gửi tới Mailpit.
 

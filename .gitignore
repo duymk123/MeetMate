@@ -53,3 +53,10 @@ logs/
 
 # Cấu hình cá nhân của Claude Code
 .claude/settings.local.json
+
+# Maven cục bộ
+.m2/
+.maven-user-home/
+
+# Chỉ mục CodeGraph trên máy
+.codegraph/

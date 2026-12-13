@@ -1,0 +1,525 @@
+name: meetmate
+
+# Chạy toàn bộ backend MeetMate (hạ tầng, 6 service Java, ai-service, Gateway) từ thư mục gốc repo:
+#   docker compose up -d --build
+# Laptop của nhóm (RTX 3050, C16) thêm file GPU cho ai-service:
+#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build
+# Chỉ chạy hạ tầng để code service bằng IDE: docker-compose.local.yml (không chạy hai file cùng lúc).
+#
+# Không service nào tự khởi động cùng Docker (restart: "no").
+# Dừng: docker compose down (giữ dữ liệu). Xóa sạch dữ liệu và import lại realm: docker compose down -v
+#
+# Địa chỉ trên máy (docs/local-development.md):
+#   API Gateway     http://localhost:8080
+#   Keycloak        http://localhost:8180   (admin console: admin / admin_dev_password)
+#   Kafka           localhost:29092         (trong mạng Docker: kafka:9092)
+#   Kafka UI        http://localhost:8089
+#   Mailpit         http://localhost:8025   (SMTP 1025)
+#   MinIO           http://localhost:9000, console http://localhost:9001
+#   Service lẻ      8081 auth, 8082 team, 8083 meeting, 8084 task, 8085 focus, 8086 notification, 8087 ai
+#   MySQL           33101 đến 33107 (root / MYSQL_ROOT_PASSWORD)
+#
+# Biến lấy từ .env cạnh file này (chép từ .env.sample, không commit).
+
+# Issuer là địa chỉ desktop và Postman thấy (KC_HOSTNAME); JWK và token endpoint gọi qua mạng nội bộ.
+x-keycloak-env: &keycloak-env
+  KEYCLOAK_ISSUER: http://localhost:8180/realms/meetmate
+  KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/meetmate/protocol/openid-connect/certs
+  KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/meetmate/protocol/openid-connect/token
+  MEETMATE_JWT_AUDIENCE: meetmate-api
+
+x-mysql: &mysql
+  image: mysql:8.4
+  healthcheck:
+    test: ["CMD-SHELL", 'mysqladmin ping -h localhost -uroot -p"$$MYSQL_ROOT_PASSWORD" --silent']
+    interval: 5s
+    timeout: 5s
+    retries: 20
+    start_period: 20s
+  restart: "no"
+  networks:
+    - meetmate
+
+x-mysql-env: &mysql-env
+  MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+  MYSQL_ROOT_HOST: "%"
+  TZ: UTC
+
+# Service Spring Boot: trong container mọi service nghe cổng 8080.
+x-backend-env: &backend-env
+  <<: *keycloak-env
+  SERVER_PORT: "8080"
+  DB_PORT: "3306"
+  DB_USERNAME: root
+  DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+  SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+  SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-demo}
+  JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
+  AUTH_SERVICE_URL: http://auth-service:8080
+  TEAM_SERVICE_URL: http://team-service:8080
+  MEETING_SERVICE_URL: http://meeting-service:8080
+  TASK_SERVICE_URL: http://task-service:8080
+  FOCUS_SERVICE_URL: http://focus-service:8080
+  AI_SERVICE_URL: http://ai-service:8080
+
+x-mail-env: &mail-env
+  MAIL_HOST: ${MAIL_HOST:-mailpit}
+  MAIL_PORT: ${MAIL_PORT:-1025}
+  MAIL_USERNAME: ${MAIL_USERNAME:-}
+  MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+  MAIL_SMTP_AUTH: ${MAIL_SMTP_AUTH:-false}
+  MAIL_SMTP_STARTTLS: ${MAIL_SMTP_STARTTLS:-false}
+  MAIL_FROM: ${MAIL_FROM:-noreply@meetmate.local}
+
+x-backend: &backend
+  restart: "no"
+  networks:
+    - meetmate
+
+# Service Java cần DB, Kafka đã có topic và Keycloak sẵn sàng (để tải JWK).
+x-backend-deps: &backend-deps
+  kafka-init:
+    condition: service_completed_successfully
+  keycloak:
+    condition: service_healthy
+
+services:
+  # ───────────────────────────── Hạ tầng ─────────────────────────────
+  kafka:
+    image: apache/kafka:3.8.1
+    hostname: kafka
+    ports:
+      - "127.0.0.1:29092:29092"
+    environment:
+      CLUSTER_ID: TWVldE1hdGVLYWZrYUNsdXN0
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:9092,EXTERNAL://:29092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://localhost:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
+      # Topic chỉ được tạo bởi kafka-init (docs/kafka/events.md, mục "Tạo topic").
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_RETENTION_HOURS: "168"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "kafka:9092", "--list"]
+      interval: 10s
+      timeout: 10s
+      retries: 15
+      start_period: 20s
+    restart: "no"
+    networks:
+      - meetmate
+
+  # Tạo 29 topic nghiệp vụ và 5 DLQ rồi thoát; chạy lại an toàn.
+  kafka-init:
+    image: apache/kafka:3.8.1
+    entrypoint: ["/bin/bash", "/scripts/init-topics.sh"]
+    volumes:
+      - ./infrastructure/kafka/init-topics.sh:/scripts/init-topics.sh:ro
+    depends_on:
+      kafka:
+        condition: service_healthy
+    restart: "no"
+    networks:
+      - meetmate
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:v0.7.2
+    ports:
+      - "127.0.0.1:8089:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: meetmate-local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+    restart: "no"
+    networks:
+      - meetmate
+
+  # Bắt mọi email (OTP, lời mời, nhắc hạn) để xem ở http://localhost:8025, không gửi ra ngoài.
+  mailpit:
+    image: axllent/mailpit:v1.20.5
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+    restart: "no"
+    networks:
+      - meetmate
+
+  keycloak-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: keycloak_dev_password
+    volumes:
+      - keycloak_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keycloak -d keycloak"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: "no"
+    networks:
+      - meetmate
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    # --import-realm nạp realm meetmate (role, client, user demo); realm đã có thì bỏ qua.
+    command: start-dev --import-realm
+    volumes:
+      - ./infrastructure/keycloak/meetmate-realm.json:/opt/keycloak/data/import/meetmate-realm.json:ro
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin_dev_password
+      KC_DB: postgres
+      KC_DB_URL_HOST: keycloak-db
+      KC_DB_URL_DATABASE: keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: keycloak_dev_password
+      # Issuer cố định cho token lấy từ máy lẫn từ container. Máy demo trong LAN đổi thành địa chỉ máy demo.
+      KC_HOSTNAME: ${KC_HOSTNAME:-http://localhost:8180}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+    ports:
+      - "8180:8080"
+    healthcheck:
+      # Image Keycloak không có curl; dùng /dev/tcp của bash, cổng quản trị 9000.
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    depends_on:
+      keycloak-db:
+        condition: service_healthy
+    restart: "no"
+    networks:
+      - meetmate
+
+  # Audio cuộc họp và avatar. Bucket private, service trả URL ký tạm thời.
+  minio:
+    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-meetmate}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-meetmate_dev_password}
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: "no"
+    networks:
+      - meetmate
+
+  minio-init:
+    image: minio/mc:RELEASE.2025-04-16T18-13-26Z
+    entrypoint: ["/bin/sh", "/scripts/init-buckets.sh"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-meetmate}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-meetmate_dev_password}
+    volumes:
+      - ./infrastructure/minio/init-buckets.sh:/scripts/init-buckets.sh:ro
+    depends_on:
+      minio:
+        condition: service_healthy
+    restart: "no"
+    networks:
+      - meetmate
+
+  # ───────────────────────────── MySQL, mỗi service một database ─────────────────────────────
+  auth-db:
+    <<: *mysql
+    environment:
+      <<: *mysql-env
+      MYSQL_DATABASE: meetmate_auth
+    ports:
+      - "127.0.0.1:33101:3306"
+    volumes:
+      - auth_mysql_data:/var/lib/mysql
+
+  team-db:
+    <<: *mysql
+    environment:
+      <<: *mysql-env
+      MYSQL_DATABASE: meetmate_team
+    ports:
+      - "127.0.0.1:33102:3306"
+    volumes:
+      - team_mysql_data:/var/lib/mysql
+
+  meeting-db:
+    <<: *mysql
+    environment:
+      <<: *mysql-env
+      MYSQL_DATABASE: meetmate_meeting
+    ports:
+      - "127.0.0.1:33103:3306"
+    volumes:
+      - meeting_mysql_data:/var/lib/mysql
+
+  task-db:
+    <<: *mysql
+    environment:
+      <<: *mysql-env
+      MYSQL_DATABASE: meetmate_task
+    ports:
+      - "127.0.0.1:33104:3306"
+    volumes:
+      - task_mysql_data:/var/lib/mysql
+
+  focus-db:
+    <<: *mysql
+    environment:
+      <<: *mysql-env
+      MYSQL_DATABASE: meetmate_focus
+    ports:
+      - "127.0.0.1:33105:3306"
+    volumes:
+      - focus_mysql_data:/var/lib/mysql
+
+  notification-db:
+    <<: *mysql
+    environment:
+      <<: *mysql-env
+      MYSQL_DATABASE: meetmate_notification
+    ports:
+      - "127.0.0.1:33106:3306"
+    volumes:
+      - notification_mysql_data:/var/lib/mysql
+
+  ai-db:
+    <<: *mysql
+    environment:
+      <<: *mysql-env
+      MYSQL_DATABASE: meetmate_ai
+    ports:
+      - "127.0.0.1:33107:3306"
+    volumes:
+      - ai_mysql_data:/var/lib/mysql
+
+  # ───────────────────────────── Backend ─────────────────────────────
+  auth-service:
+    <<: *backend
+    image: meetmate/auth-service:local
+    build:
+      context: .
+      dockerfile: auth-service/Dockerfile
+    ports:
+      - "127.0.0.1:8081:8080"
+    environment:
+      <<: [*backend-env, *mail-env]
+      DB_HOST: auth-db
+      DB_NAME: meetmate_auth
+      KEYCLOAK_SERVER_URL: http://keycloak:8080
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-meetmate}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-meetmate_dev_password}
+    depends_on:
+      <<: *backend-deps
+      auth-db:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+      minio-init:
+        condition: service_completed_successfully
+
+  team-service:
+    <<: *backend
+    image: meetmate/team-service:local
+    build:
+      context: .
+      dockerfile: team-service/Dockerfile
+    ports:
+      - "127.0.0.1:8082:8080"
+    environment:
+      <<: *backend-env
+      DB_HOST: team-db
+      DB_NAME: meetmate_team
+    depends_on:
+      <<: *backend-deps
+      team-db:
+        condition: service_healthy
+
+  meeting-service:
+    <<: *backend
+    image: meetmate/meeting-service:local
+    build:
+      context: .
+      dockerfile: meeting-service/Dockerfile
+    ports:
+      - "127.0.0.1:8083:8080"
+    environment:
+      <<: *backend-env
+      DB_HOST: meeting-db
+      DB_NAME: meetmate_meeting
+    depends_on:
+      <<: *backend-deps
+      meeting-db:
+        condition: service_healthy
+
+  task-service:
+    <<: *backend
+    image: meetmate/task-service:local
+    build:
+      context: .
+      dockerfile: task-service/Dockerfile
+    ports:
+      - "127.0.0.1:8084:8080"
+    environment:
+      <<: *backend-env
+      DB_HOST: task-db
+      DB_NAME: meetmate_task
+    depends_on:
+      <<: *backend-deps
+      task-db:
+        condition: service_healthy
+
+  focus-service:
+    <<: *backend
+    image: meetmate/focus-service:local
+    build:
+      context: .
+      dockerfile: focus-service/Dockerfile
+    ports:
+      - "127.0.0.1:8085:8080"
+    environment:
+      <<: *backend-env
+      DB_HOST: focus-db
+      DB_NAME: meetmate_focus
+    depends_on:
+      <<: *backend-deps
+      focus-db:
+        condition: service_healthy
+
+  notification-service:
+    <<: *backend
+    image: meetmate/notification-service:local
+    build:
+      context: .
+      dockerfile: notification-service/Dockerfile
+    ports:
+      - "127.0.0.1:8086:8080"
+    environment:
+      <<: [*backend-env, *mail-env]
+      DB_HOST: notification-db
+      DB_NAME: meetmate_notification
+    depends_on:
+      <<: *backend-deps
+      notification-db:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+
+  # Python/FastAPI. Phase 1 chỉ có khung; thư viện STT và pyannote thêm ở phase 2 (docs/plans).
+  ai-service:
+    <<: *backend
+    image: meetmate/ai-service:local
+    build:
+      context: ./ai-service
+    ports:
+      - "127.0.0.1:8087:8080"
+    environment:
+      <<: *keycloak-env
+      DB_URL: mysql+aiomysql://root:${MYSQL_ROOT_PASSWORD:-root}@ai-db:3306/meetmate_ai
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      MINIO_ENDPOINT: minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-meetmate}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-meetmate_dev_password}
+      MEETING_SERVICE_URL: http://meeting-service:8080
+      TEAM_SERVICE_URL: http://team-service:8080
+      AI_SERVICE_CLIENT_ID: meetmate-ai-service
+      AI_SERVICE_CLIENT_SECRET: meetmate-ai-service-dev-secret
+      LLM_PROVIDER: ${LLM_PROVIDER:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_INTERNAL_BASE_URL: ${LLM_INTERNAL_BASE_URL:-}
+      LLM_INTERNAL_MODEL: ${LLM_INTERNAL_MODEL:-}
+      # Không có docker-compose.gpu.yml thì chạy CPU, kể cả khi .env ghi cuda.
+      STT_MODEL: ${STT_MODEL:-small}
+      STT_DEVICE: cpu
+      STT_COMPUTE_TYPE: ${STT_COMPUTE_TYPE:-int8}
+      DIARIZATION_DEVICE: cpu
+      HF_TOKEN: ${HF_TOKEN:-}
+      HF_HOME: /models/huggingface
+    volumes:
+      - ai_models:/models
+    depends_on:
+      <<: *backend-deps
+      ai-db:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+
+  api-gateway:
+    <<: *backend
+    image: meetmate/api-gateway:local
+    build:
+      context: .
+      dockerfile: api-gateway/Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      <<: *keycloak-env
+      SERVER_PORT: "8080"
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
+      AUTH_SERVICE_URI: http://auth-service:8080
+      TEAM_SERVICE_URI: http://team-service:8080
+      MEETING_SERVICE_URI: http://meeting-service:8080
+      TASK_SERVICE_URI: http://task-service:8080
+      FOCUS_SERVICE_URI: http://focus-service:8080
+      NOTIFICATION_SERVICE_URI: http://notification-service:8080
+      AI_SERVICE_URI: http://ai-service:8080
+      NOTIFICATION_WS_URI: ws://notification-service:8080
+      AI_WS_URI: ws://ai-service:8080
+    depends_on:
+      keycloak:
+        condition: service_healthy
+      auth-service:
+        condition: service_started
+      team-service:
+        condition: service_started
+      meeting-service:
+        condition: service_started
+      task-service:
+        condition: service_started
+      focus-service:
+        condition: service_started
+      notification-service:
+        condition: service_started
+      ai-service:
+        condition: service_started
+
+networks:
+  meetmate:
+    driver: bridge
+
+volumes:
+  kafka_data:
+  keycloak_db_data:
+  minio_data:
+  ai_models:
+  auth_mysql_data:
+  team_mysql_data:
+  meeting_mysql_data:
+  task_mysql_data:
+  focus_mysql_data:
+  notification_mysql_data:
+  ai_mysql_data:

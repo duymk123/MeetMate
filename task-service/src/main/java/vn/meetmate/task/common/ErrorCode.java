@@ -1,0 +1,31 @@
+package vn.meetmate.task.common;
+
+/**
+ * Mã lỗi ổn định kèm HTTP status (mục 9.5 COMMON-ARCHITECTURE). Mã riêng của task-service lấy từ
+ * docs/api/task-service-openapi.yaml, thêm khi làm use case tương ứng.
+ */
+public enum ErrorCode {
+    VALIDATION_ERROR(400),
+    UNAUTHORIZED(401),
+    FORBIDDEN(403),
+    NOT_FOUND(404),
+    METHOD_NOT_ALLOWED(405),
+    /** Cùng Idempotency-Key, nội dung khác. */
+    IDEMPOTENCY_KEY_REUSED(409),
+    /** Sai version (khóa lạc quan), lock timeout hoặc deadlock; thử lại an toàn. */
+    CONCURRENT_UPDATE(409),
+    RATE_LIMITED(429),
+    INTERNAL_ERROR(500),
+    /** Service phụ thuộc tạm thời không phản hồi. */
+    SERVICE_UNAVAILABLE(503);
+
+    private final int httpStatus;
+
+    ErrorCode(int httpStatus) {
+        this.httpStatus = httpStatus;
+    }
+
+    public int httpStatus() {
+        return httpStatus;
+    }
+}

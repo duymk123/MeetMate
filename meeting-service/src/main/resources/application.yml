@@ -1,0 +1,104 @@
+spring:
+  application:
+    name: meeting-service
+  config:
+    # Chạy bằng IDE: đọc .env ở gốc repo (thư mục chạy là gốc repo hoặc thư mục module).
+    import: "optional:file:.env[.properties],optional:file:../.env[.properties]"
+  profiles:
+    # demo: nạp dữ liệu demo. Docker Compose đặt mặc định demo; IDE lấy từ .env.
+    active: ${SPRING_PROFILES_ACTIVE:}
+  datasource:
+    url: "${DB_URL:jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:33103}/${DB_NAME:meetmate_meeting}?serverTimezone=UTC&forceConnectionTimeZoneToSession=true&createDatabaseIfNotExist=true}"
+    username: "${DB_USERNAME:root}"
+    password: "${DB_PASSWORD:${MYSQL_ROOT_PASSWORD:root}}"
+  jpa:
+    hibernate:
+      # C15: schema do Flyway tạo (db/migration/V1__init.sql, chép từ docs/database/meeting/init.sql).
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate.jdbc.time_zone: UTC
+      hibernate.type.preferred_uuid_jdbc_type: CHAR
+  flyway:
+    enabled: ${SPRING_FLYWAY_ENABLED:true}
+    locations: classpath:db/migration
+  data:
+    web:
+      pageable:
+        # Page trả JSON {content, page{size, number, totalElements, totalPages}}.
+        serialization-mode: via-dto
+        max-page-size: 100
+  jackson:
+    time-zone: UTC
+  kafka:
+    bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:localhost:29092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+      properties:
+        enable.idempotence: true
+        max.block.ms: 5000
+        delivery.timeout.ms: 15000
+        request.timeout.ms: 10000
+    consumer:
+      group-id: meetmate-meeting
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    listener:
+      ack-mode: record
+      # Topic do kafka-init tạo; thiếu topic thì dừng ngay thay vì nghe topic rỗng.
+      missing-topics-fatal: true
+
+server:
+  port: "${SERVER_PORT:8083}"
+  # Chỉ gửi lỗi qua GlobalExceptionHandler, không lộ stacktrace.
+  error:
+    include-stacktrace: never
+    include-message: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+logging:
+  level:
+    # Kafka chưa chạy: chỉ báo lỗi, không cảnh báo kết nối lại mỗi giây (OutboxPublisher tự log một lần).
+    org.apache.kafka.clients.NetworkClient: ERROR
+    org.springframework.kafka.support.LoggingProducerListener: "OFF"
+
+meetmate:
+  security:
+    issuer: ${KEYCLOAK_ISSUER:http://localhost:8180/realms/meetmate}
+    jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/meetmate/protocol/openid-connect/certs}
+    # Mapper meetmate-api-audience của realm thêm aud này vào mọi token; để trống thì không kiểm.
+    audience: ${MEETMATE_JWT_AUDIENCE:meetmate-api}
+    role-claim: ${MEETMATE_ROLE_CLAIM:realm_access.roles}
+    # Client được gọi /internal/** của service này (claim azp) và role cấp cho nó, theo x-allowed-callers.
+    # Không bao giờ thêm meetmate-auth-service: token người dùng cũng mang azp đó (C08).
+    internal-clients:
+      meetmate-ai-service: SVC_AI
+      meetmate-task-service: SVC_TASK
+      meetmate-focus-service: SVC_FOCUS
+      meetmate-notification-service: SVC_NOTIFICATION
+  s2s:
+    # Token client_credentials của meeting-service để gọi /internal/** của service khác.
+    token-uri: ${KEYCLOAK_TOKEN_URI:http://localhost:8180/realms/meetmate/protocol/openid-connect/token}
+    client-id: ${MEETING_SERVICE_CLIENT_ID:meetmate-meeting-service}
+    client-secret: ${MEETING_SERVICE_CLIENT_SECRET:meetmate-meeting-service-dev-secret}
+  services:
+    team:
+      base-url: ${TEAM_SERVICE_URL:http://localhost:8082}
+    ai:
+      base-url: ${AI_SERVICE_URL:http://localhost:8087}
+    task:
+      base-url: ${TASK_SERVICE_URL:http://localhost:8084}
+  outbox:
+    publish-delay-ms: 1000

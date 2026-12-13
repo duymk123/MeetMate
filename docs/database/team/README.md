@@ -62,7 +62,7 @@ erDiagram
 | `team_members` | Thành viên và vai trò | Xóa thành viên là xóa dòng (dữ liệu nhóm không thuộc người đó); sự kiện `team.member-removed` giữ dấu vết |
 | `team_invitations` | Lời mời qua email | `PENDING` quá `expires_at` được job chuyển `EXPIRED`; gửi lại thì về `PENDING` với hạn mới |
 | `team_invite_codes` | Mã mời | Tạo mã mới: mã cũ sang `REPLACED`, cùng transaction |
-| `team_settings` | Chế độ LLM, thời gian lưu | Tạo cùng nhóm, `llm_mode` lấy chế độ đầu tiên admin đang bật |
+| `team_settings` | Chế độ LLM, thời gian lưu | Tạo cùng nhóm với `llm_mode = EXTERNAL_API` (C04, UC-TEAM-01) |
 | `team_focus_policies` | Chính sách giám sát mặc định | Tạo cùng nhóm với giá trị mặc định |
 | `team_app_exceptions` | Ngoại lệ ứng dụng | Lưu chính sách là xóa hết rồi thêm lại trong một transaction |
 | `outbox_events` | `team.member-invited`, `team.member-joined`, `team.member-removed` | |

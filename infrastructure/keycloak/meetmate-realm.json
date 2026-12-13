@@ -1,0 +1,459 @@
+{
+  "realm": "meetmate",
+  "displayName": "MeetMate",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "registrationEmailAsUsername": true,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": false,
+  "rememberMe": false,
+  "verifyEmail": false,
+  "editUsernameAllowed": false,
+  "passwordPolicy": "length(8) and maxLength(128) and digits(1) and notEmail",
+  "internationalizationEnabled": true,
+  "supportedLocales": [
+    "vi",
+    "en"
+  ],
+  "defaultLocale": "vi",
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 604800,
+  "ssoSessionMaxLifespan": 604800,
+  "revokeRefreshToken": true,
+  "refreshTokenMaxReuse": 0,
+  "bruteForceProtected": true,
+  "permanentLockout": false,
+  "failureFactor": 5,
+  "waitIncrementSeconds": 900,
+  "maxFailureWaitSeconds": 900,
+  "maxDeltaTimeSeconds": 43200,
+  "roles": {
+    "realm": [
+      {
+        "name": "USER",
+        "description": "Người dùng MeetMate (auth-service gán khi đăng ký)"
+      },
+      {
+        "name": "ADMIN",
+        "description": "Quản trị hệ thống"
+      },
+      {
+        "name": "offline_access",
+        "description": "${role_offline-access}"
+      },
+      {
+        "name": "uma_authorization",
+        "description": "${role_uma_authorization}"
+      },
+      {
+        "name": "default-roles-meetmate",
+        "description": "${role_default-roles}",
+        "composite": true,
+        "composites": {
+          "realm": [
+            "offline_access",
+            "uma_authorization"
+          ],
+          "client": {
+            "account": [
+              "view-profile",
+              "manage-account"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "defaultRole": {
+    "name": "default-roles-meetmate",
+    "description": "${role_default-roles}",
+    "composite": true
+  },
+  "clients": [
+    {
+      "clientId": "meetmate-auth-service",
+      "name": "MeetMate Auth Service",
+      "description": "auth-service: password grant thay desktop (C08), refresh, logout, và service account gọi Admin API để tạo/khóa user. Secret chỉ dùng khi dev.",
+      "enabled": true,
+      "publicClient": false,
+      "protocol": "openid-connect",
+      "clientAuthenticatorType": "client-secret",
+      "secret": "meetmate-auth-service-dev-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": true,
+      "defaultClientScopes": [
+        "basic",
+        "roles",
+        "profile",
+        "email",
+        "web-origins",
+        "acr"
+      ],
+      "optionalClientScopes": [
+        "offline_access"
+      ],
+      "protocolMappers": [
+        {
+          "name": "meetmate-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "meetmate-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "meetmate-team-service",
+      "name": "MeetMate team-service",
+      "description": "Token client_credentials của team-service để gọi /internal/** (role SVC_TEAM). Secret chỉ dùng khi dev.",
+      "enabled": true,
+      "publicClient": false,
+      "protocol": "openid-connect",
+      "clientAuthenticatorType": "client-secret",
+      "secret": "meetmate-team-service-dev-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "defaultClientScopes": [
+        "basic",
+        "acr"
+      ],
+      "optionalClientScopes": [],
+      "protocolMappers": [
+        {
+          "name": "meetmate-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "meetmate-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "meetmate-meeting-service",
+      "name": "MeetMate meeting-service",
+      "description": "Token client_credentials của meeting-service để gọi /internal/** (role SVC_MEETING). Secret chỉ dùng khi dev.",
+      "enabled": true,
+      "publicClient": false,
+      "protocol": "openid-connect",
+      "clientAuthenticatorType": "client-secret",
+      "secret": "meetmate-meeting-service-dev-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "defaultClientScopes": [
+        "basic",
+        "acr"
+      ],
+      "optionalClientScopes": [],
+      "protocolMappers": [
+        {
+          "name": "meetmate-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "meetmate-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "meetmate-task-service",
+      "name": "MeetMate task-service",
+      "description": "Token client_credentials của task-service để gọi /internal/** (role SVC_TASK). Secret chỉ dùng khi dev.",
+      "enabled": true,
+      "publicClient": false,
+      "protocol": "openid-connect",
+      "clientAuthenticatorType": "client-secret",
+      "secret": "meetmate-task-service-dev-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "defaultClientScopes": [
+        "basic",
+        "acr"
+      ],
+      "optionalClientScopes": [],
+      "protocolMappers": [
+        {
+          "name": "meetmate-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "meetmate-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "meetmate-focus-service",
+      "name": "MeetMate focus-service",
+      "description": "Token client_credentials của focus-service để gọi /internal/** (role SVC_FOCUS). Secret chỉ dùng khi dev.",
+      "enabled": true,
+      "publicClient": false,
+      "protocol": "openid-connect",
+      "clientAuthenticatorType": "client-secret",
+      "secret": "meetmate-focus-service-dev-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "defaultClientScopes": [
+        "basic",
+        "acr"
+      ],
+      "optionalClientScopes": [],
+      "protocolMappers": [
+        {
+          "name": "meetmate-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "meetmate-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "meetmate-notification-service",
+      "name": "MeetMate notification-service",
+      "description": "Token client_credentials của notification-service để gọi /internal/** (role SVC_NOTIFICATION). Secret chỉ dùng khi dev.",
+      "enabled": true,
+      "publicClient": false,
+      "protocol": "openid-connect",
+      "clientAuthenticatorType": "client-secret",
+      "secret": "meetmate-notification-service-dev-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "defaultClientScopes": [
+        "basic",
+        "acr"
+      ],
+      "optionalClientScopes": [],
+      "protocolMappers": [
+        {
+          "name": "meetmate-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "meetmate-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "meetmate-ai-service",
+      "name": "MeetMate ai-service",
+      "description": "Token client_credentials của ai-service để gọi /internal/** (role SVC_AI). Secret chỉ dùng khi dev.",
+      "enabled": true,
+      "publicClient": false,
+      "protocol": "openid-connect",
+      "clientAuthenticatorType": "client-secret",
+      "secret": "meetmate-ai-service-dev-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "defaultClientScopes": [
+        "basic",
+        "acr"
+      ],
+      "optionalClientScopes": [],
+      "protocolMappers": [
+        {
+          "name": "meetmate-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "meetmate-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "id": "99999999-9999-4999-8999-999999999999",
+      "username": "admin@meetmate.local",
+      "email": "admin@meetmate.local",
+      "firstName": "Admin",
+      "lastName": "MeetMate",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Admin1234",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-meetmate",
+        "ADMIN"
+      ]
+    },
+    {
+      "id": "11111111-1111-4111-8111-111111111111",
+      "username": "lan@meetmate.local",
+      "email": "lan@meetmate.local",
+      "firstName": "Lan",
+      "lastName": "Nguyễn Thị",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Demo1234",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-meetmate",
+        "USER"
+      ]
+    },
+    {
+      "id": "22222222-2222-4222-8222-222222222222",
+      "username": "minh@meetmate.local",
+      "email": "minh@meetmate.local",
+      "firstName": "Minh",
+      "lastName": "Trần Văn",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Demo1234",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-meetmate",
+        "USER"
+      ]
+    },
+    {
+      "id": "33333333-3333-4333-8333-333333333333",
+      "username": "ha@meetmate.local",
+      "email": "ha@meetmate.local",
+      "firstName": "Hà",
+      "lastName": "Lê Thu",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Demo1234",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-meetmate",
+        "USER"
+      ]
+    },
+    {
+      "username": "service-account-meetmate-auth-service",
+      "enabled": true,
+      "serviceAccountClientId": "meetmate-auth-service",
+      "realmRoles": [
+        "default-roles-meetmate"
+      ],
+      "clientRoles": {
+        "realm-management": [
+          "manage-users",
+          "view-users",
+          "query-users",
+          "view-realm"
+        ]
+      }
+    },
+    {
+      "username": "service-account-meetmate-team-service",
+      "enabled": true,
+      "serviceAccountClientId": "meetmate-team-service",
+      "realmRoles": [
+        "default-roles-meetmate"
+      ]
+    },
+    {
+      "username": "service-account-meetmate-meeting-service",
+      "enabled": true,
+      "serviceAccountClientId": "meetmate-meeting-service",
+      "realmRoles": [
+        "default-roles-meetmate"
+      ]
+    },
+    {
+      "username": "service-account-meetmate-task-service",
+      "enabled": true,
+      "serviceAccountClientId": "meetmate-task-service",
+      "realmRoles": [
+        "default-roles-meetmate"
+      ]
+    },
+    {
+      "username": "service-account-meetmate-focus-service",
+      "enabled": true,
+      "serviceAccountClientId": "meetmate-focus-service",
+      "realmRoles": [
+        "default-roles-meetmate"
+      ]
+    },
+    {
+      "username": "service-account-meetmate-notification-service",
+      "enabled": true,
+      "serviceAccountClientId": "meetmate-notification-service",
+      "realmRoles": [
+        "default-roles-meetmate"
+      ]
+    },
+    {
+      "username": "service-account-meetmate-ai-service",
+      "enabled": true,
+      "serviceAccountClientId": "meetmate-ai-service",
+      "realmRoles": [
+        "default-roles-meetmate"
+      ]
+    }
+  ]
+}

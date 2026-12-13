@@ -130,17 +130,18 @@ MeetMate/
 ├── notification-service/
 ├── ai-service/               # Python FastAPI
 ├── desktop-app/              # Electron + React
-├── infrastructure/           # Kafka topic, Keycloak realm, MinIO bucket, seed MySQL
+├── infrastructure/           # Kafka topic, Keycloak realm, MinIO bucket
 ├── docs/                     # OpenAPI, Kafka, database, use case, AI prompt, decision log
 ├── docker-compose.yml        # chạy toàn bộ
 ├── docker-compose.local.yml  # chỉ hạ tầng, service chạy bằng IDE
+├── docker-compose.gpu.yml    # thêm GPU cho ai-service (C16)
 ├── .env.sample
 ├── COMMON-ARCHITECTURE.md
 ├── SYSTEM-OVERVIEW.md
 └── README.md
 ```
 
-Hiện repo mới có ba file Markdown ở gốc và `docs/project-clarifications.md`. Các thư mục còn lại được tạo ở giai đoạn 1.
+Các service đã có khung chạy được nhưng chưa có nghiệp vụ. Khung gồm gì và thêm code vào đâu: [docs/architecture/service-skeleton.md](docs/architecture/service-skeleton.md). `desktop-app/` chưa được tạo.
 
 ## Chạy dự án
 
@@ -250,6 +251,8 @@ Realm Keycloak `meetmate` import sẵn một user cho mỗi vai trò (`USER`, `A
 | [docs/ai/](docs/ai/README.md) | Prompt tóm tắt, trích xuất việc, hỏi đáp; JSON schema đầu ra; cách đánh giá; cuộc họp mẫu |
 | [docs/architecture/desktop.md](docs/architecture/desktop.md) | Desktop app: process, bảo mật Electron, IPC, đăng nhập, thu âm, deep link `meetmate://`, đóng gói |
 | [docs/architecture/focus-engine.md](docs/architecture/focus-engine.md) | Focus engine trên desktop: tín hiệu S1 đến S4, bộ đếm và ngưỡng, danh mục ứng dụng, tỉ lệ tập trung, quyền riêng tư |
+| [docs/plans/phase-1.md](docs/plans/phase-1.md) | Kế hoạch giai đoạn 1: phạm vi, chia việc 4 người, mốc, kiểm chứng, bảng đối chiếu với code |
+| [docs/architecture/service-skeleton.md](docs/architecture/service-skeleton.md) | Khung code của các service: package, bảo mật, Kafka, outbox, migration, seed |
 | [docs/local-development.md](docs/local-development.md) | Chạy trên máy dev: hai cách chạy, biến môi trường, Keycloak, tài khoản demo, kiểm hệ thống, GPU laptop và máy demo, lỗi hay gặp |
 
 ## Quy ước làm việc
@@ -265,7 +268,7 @@ Realm Keycloak `meetmate` import sẵn một user cho mỗi vai trò (`USER`, `A
 | Giai đoạn | Nội dung | Trạng thái |
 |---|---|---|
 | 0. Thiết kế | Kiến trúc chung, tổng quan hệ thống, decision log C01 đến C16, đặc tả 57 use case. Hợp đồng: OpenAPI, Kafka, database, prompt AI. Kiến trúc: focus engine, desktop, hướng dẫn chạy local | Đang làm (các bản nháp đã có; còn đo model STT và chọn máy demo) |
-| 1. Nền | Khung repo, Docker Compose, Keycloak, Gateway, auth, team, đăng nhập trên desktop | Chưa bắt đầu |
+| 1. Nền | Khung repo, Docker Compose, Keycloak, Gateway, auth, team, đăng nhập trên desktop | Đã có [kế hoạch](docs/plans/phase-1.md) và khung service, chưa có nghiệp vụ |
 | 2. Họp và phiên âm | meeting-service, phiên âm trực tiếp, hub realtime | Chưa bắt đầu |
 | 3. Biên bản và công việc | Tóm tắt, trích xuất công việc, duyệt và giao việc | Chưa bắt đầu |
 | 4. Tập trung | Theo dõi trên máy, cảnh báo, báo cáo, giải trình | Chưa bắt đầu |

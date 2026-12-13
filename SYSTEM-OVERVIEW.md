@@ -985,20 +985,19 @@ meetmate/
 │   │   ├── prompts/                # prompt có version
 │   │   ├── messaging/              # consumer, outbox publisher
 │   │   └── storage.py              # MinIO
-│   ├── migrations/, tests/, requirements.txt, Dockerfile
+│   ├── alembic/, tests/, requirements.txt, Dockerfile
 ├── desktop-app/                    # Electron + React (mục 5.5)
 ├── infrastructure/
 │   ├── kafka/init-topics.sh
 │   ├── keycloak/meetmate-realm.json
-│   ├── minio/                      # tạo bucket, lifecycle xóa theo hạn
-│   └── mysql/seed/
+│   └── minio/                      # tạo bucket, lifecycle xóa theo hạn
 ├── docs/
 │   ├── api/, architecture/, database/, kafka/, plans/
 │   ├── use-cases/                  # đặc tả use case chi tiết
 │   ├── ai/                         # prompt, JSON schema, bộ dữ liệu đánh giá
 │   ├── local-development.md
 │   └── project-clarifications.md
-├── docker-compose.yml, docker-compose.local.yml, .env.sample
+├── docker-compose.yml, docker-compose.local.yml, docker-compose.gpu.yml, .env.sample
 ├── COMMON-ARCHITECTURE.md
 ├── SYSTEM-OVERVIEW.md              # tài liệu này
 ├── README.md, SKILL.md, WORKFLOW.md
@@ -1061,4 +1060,6 @@ Việc còn lại sau C16: đo các model STT trên laptop để chốt model, c
 | [docs/architecture/focus-engine.md](docs/architecture/focus-engine.md) | Đã có bản 0.1: thành phần trên desktop, điều kiện từng tín hiệu, bộ đếm và ngưỡng V14, danh mục seed, công thức tỉ lệ tập trung, quyền riêng tư, kịch bản test | C05, C06, V14 |
 | [docs/architecture/desktop.md](docs/architecture/desktop.md) | Đã có bản 0.1: process, cấu hình bảo mật Electron, kênh IPC, phiên đăng nhập, realtime, thu âm, nhập file, deep link, đóng gói và cập nhật | C02, C08, C09, C10 |
 | [docs/local-development.md](docs/local-development.md) | Đã có bản 0.1, viết trước khi có code: hai cách chạy, biến môi trường, Keycloak, tài khoản demo, kiểm hệ thống, GPU laptop và máy demo (chưa chọn), lỗi hay gặp | C09, C16, mục 19 COMMON-ARCHITECTURE |
+| [docs/plans/phase-1.md](docs/plans/phase-1.md) | Đã có bản 0.1: kế hoạch giai đoạn 1, chia việc 4 người, mốc M1 đến M4, kiểm chứng, bảng đối chiếu với code | Lộ trình mục 14, OpenAPI auth và team |
+| [docs/architecture/service-skeleton.md](docs/architecture/service-skeleton.md) | Đã có bản 0.1: khung code của Gateway, 6 service Java và ai-service; chưa chạy thử bằng Docker | Mục 8, 9, 12, 13 COMMON-ARCHITECTURE, docs/kafka/events.md |
 | Thiết kế giao diện | Danh sách màn hình và luồng chuyển màn hình | Use case |

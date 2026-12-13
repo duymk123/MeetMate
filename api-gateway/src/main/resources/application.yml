@@ -1,0 +1,105 @@
+spring:
+  application:
+    name: api-gateway
+  config:
+    # Chạy bằng IDE: đọc .env ở gốc repo (thư mục chạy là gốc repo hoặc thư mục module).
+    import: "optional:file:.env[.properties],optional:file:../.env[.properties]"
+  cloud:
+    gateway:
+      server:
+        webflux:
+          # ClientIpHeadersFilter tự đặt X-Forwarded-For bằng IP kết nối thật; tắt bộ lọc mặc định
+          # để không nối thêm giá trị client tự gửi.
+          x-forwarded:
+            enabled: false
+          forwarded:
+            enabled: false
+          httpclient:
+            connect-timeout: 2000
+            response-timeout: 10s
+          # Bảng route theo docs/api/README.md, mục "Route ở Gateway". Route cụ thể đặt trước route chung.
+          # Quyền ở SecurityConfig; path không khai báo ở đó bị từ chối trước khi tới đây.
+          routes:
+            - id: auth-service
+              uri: ${AUTH_SERVICE_URI:http://localhost:8081}
+              predicates:
+                - Path=/api/v1/auth/**,/api/v1/me,/api/v1/me/**,/api/v1/admin/users,/api/v1/admin/users/**
+
+            - id: team-service
+              uri: ${TEAM_SERVICE_URI:http://localhost:8082}
+              predicates:
+                - Path=/api/v1/teams/**,/api/v1/team-invitations/**,/api/v1/admin/teams/**
+
+            - id: meeting-service
+              uri: ${MEETING_SERVICE_URI:http://localhost:8083}
+              predicates:
+                - Path=/api/v1/meetings/**,/api/v1/admin/meetings/**
+
+            # Tải từng phần file ghi âm và câu hỏi gọi LLM: cần timeout dài hơn mặc định 10 giây.
+            - id: ai-service-long
+              uri: ${AI_SERVICE_URI:http://localhost:8087}
+              predicates:
+                - Path=/api/v1/recordings/uploads/**,/api/v1/transcripts/{meetingId}/questions,/api/v1/admin/ai/settings/test
+              metadata:
+                response-timeout: 120000
+
+            - id: ai-service
+              uri: ${AI_SERVICE_URI:http://localhost:8087}
+              predicates:
+                - Path=/api/v1/transcripts/**,/api/v1/recordings/**,/api/v1/ai/**,/api/v1/admin/ai/**
+
+            - id: task-service
+              uri: ${TASK_SERVICE_URI:http://localhost:8084}
+              predicates:
+                - Path=/api/v1/tasks/**,/api/v1/admin/tasks/**
+
+            - id: focus-service
+              uri: ${FOCUS_SERVICE_URI:http://localhost:8085}
+              predicates:
+                - Path=/api/v1/focus/**,/api/v1/admin/focus/**
+
+            - id: notification-service
+              uri: ${NOTIFICATION_SERVICE_URI:http://localhost:8086}
+              predicates:
+                - Path=/api/v1/notifications/**
+
+            # WebSocket: handshake permitAll, JWT kiểm ở frame đầu (audio) hoặc frame CONNECT (STOMP) tại service.
+            - id: ai-ws-audio
+              uri: ${AI_WS_URI:ws://localhost:8087}
+              predicates:
+                - Path=/ws/audio
+
+            - id: notification-ws-realtime
+              uri: ${NOTIFICATION_WS_URI:ws://localhost:8086}
+              predicates:
+                - Path=/ws/realtime
+
+server:
+  port: "${SERVER_PORT:8080}"
+
+management:
+  endpoints:
+    web:
+      exposure:
+        # Chỉ health; không mở env, config hay route.
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+logging:
+  level:
+    # Không log header (Authorization) của request đi qua.
+    org.springframework.cloud.gateway: INFO
+
+meetmate:
+  security:
+    issuer: ${KEYCLOAK_ISSUER:http://localhost:8180/realms/meetmate}
+    jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/meetmate/protocol/openid-connect/certs}
+    # Mapper meetmate-api-audience của realm thêm aud này vào mọi token; để trống thì không kiểm.
+    audience: ${MEETMATE_JWT_AUDIENCE:meetmate-api}
+    role-claim: ${MEETMATE_ROLE_CLAIM:realm_access.roles}
+  gateway:
+    # Origin được gọi API, phân tách bằng dấu phẩy, không dùng "*". Dev là Vite của desktop.
+    # Bản build desktop nạp giao diện từ file:// (docs/architecture/desktop.md); origin của bản build chốt khi đóng gói.
+    cors-allowed-origins: ${GATEWAY_CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
