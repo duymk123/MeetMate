@@ -18,7 +18,7 @@ Việc nền không có dòng riêng trên file chia việc. Người phụ trá
 
 | Mã | Giai đoạn | Việc | Ưu tiên | Trạng thái |
 |---|---|---|---|---|
-| NEN-DESK-01 | 1 | Khung desktop-app | M | Đang làm |
+| NEN-DESK-01 | 1 | Khung desktop-app | M | Chờ review |
 | NEN-DESK-02 | 1 | Phiên đăng nhập và API client | M | Chưa bắt đầu |
 | NEN-DESK-03 | 2 | Realtime, thông báo, deep link | M | Chưa bắt đầu |
 | NEN-DESK-04 | 2 | Thu âm và gửi audio | M | Chưa bắt đầu |
