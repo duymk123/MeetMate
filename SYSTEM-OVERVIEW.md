@@ -393,7 +393,7 @@ desktop-app/
 ├── AGENTS.md                    # quy tắc cho người và AI viết code desktop
 ├── electron.vite.config.ts
 ├── electron-builder.yml
-├── .env.example                 # VITE_API_BASE_URL=http://localhost:8080
+├── (biến VITE_*)                # đọc từ .env ở gốc repo, mẫu trong .env.sample
 └── src/
     ├── main/                    # Node.js, quyền hệ điều hành
     │   ├── index.ts             # tạo cửa sổ, cấu hình bảo mật

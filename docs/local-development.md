@@ -13,7 +13,7 @@ Tài liệu này hướng dẫn chạy MeetMate trên máy Windows của thành 
 | Windows | 10 hoặc 11, x64 | Desktop app chỉ hỗ trợ Windows (C09) |
 | Docker Desktop | Có Compose v2, backend WSL 2 | Chạy hạ tầng và service |
 | JDK | 21 | Build, chạy service Java |
-| Node.js | 20 trở lên | Desktop app |
+| Node.js | 22.22 trở lên | Desktop app (React Router 8 cần bản này) |
 | Python | 3.11 | Chạy ai-service ngoài Docker |
 | Git | Bản bất kỳ | Repo chưa có `.gitattributes`. Giai đoạn 1 thêm file này với `*.sh text eol=lf` để script chạy trong container không bị lỗi CRLF |
 | Tai nghe có mic | | Thử chế độ `PER_DEVICE` trên hai máy cạnh nhau mà không lọt tiếng |

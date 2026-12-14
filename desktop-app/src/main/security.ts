@@ -1,0 +1,67 @@
+// Các quyết định bảo mật của main process, viết thành hàm thuần để test (mục "Cấu hình bảo mật Electron" của desktop.md).
+// File này không import electron.
+
+/** Nguồn giao diện: dev server Vite khi dev, file index.html trong gói khi build. */
+export type RendererSource = { kind: 'dev-server'; origin: string } | { kind: 'file'; indexUrl: string }
+
+export function devServerSource(url: string): RendererSource {
+  return { kind: 'dev-server', origin: new URL(url).origin }
+}
+
+export function fileSource(indexFileUrl: string): RendererSource {
+  return { kind: 'file', indexUrl: indexFileUrl }
+}
+
+function parse(url: string): URL | null {
+  try {
+    return new URL(url)
+  } catch {
+    return null
+  }
+}
+
+// Windows không phân biệt hoa thường trong đường dẫn, và Chromium có thể mã hóa ký tự khác pathToFileURL.
+function normalizeFilePath(url: URL): string | null {
+  try {
+    return `${url.host}${decodeURIComponent(url.pathname)}`.toLowerCase()
+  } catch {
+    return null
+  }
+}
+
+/** Địa chỉ có thuộc nguồn giao diện không. Hash và query không tính, vì router dùng hash. */
+export function isAppUrl(url: string, source: RendererSource): boolean {
+  const target = parse(url)
+  if (!target) return false
+  if (source.kind === 'dev-server') return target.origin === source.origin
+  const index = parse(source.indexUrl)
+  if (target.protocol !== 'file:' || index === null) return false
+  const targetPath = normalizeFilePath(target)
+  return targetPath !== null && targetPath === normalizeFilePath(index)
+}
+
+/**
+ * Origin có thuộc nguồn giao diện không, cho `setPermissionCheckHandler` vốn chỉ nhận origin.
+ * Bản build mọi trang file:// đều chung origin; điều hướng đã bị chặn nên chỉ index.html của app mở được.
+ */
+export function isAppOrigin(origin: string, source: RendererSource): boolean {
+  const target = parse(origin)
+  if (!target) return false
+  if (source.kind === 'dev-server') return target.origin === source.origin
+  return target.protocol === 'file:'
+}
+
+/** Link ra ngoài chỉ mở bằng trình duyệt hệ thống khi là https. */
+export function isSafeExternalUrl(url: string): boolean {
+  return parse(url)?.protocol === 'https:'
+}
+
+/** Chỉ cho quyền media (mic, camera) khi trang yêu cầu thuộc nguồn giao diện. Mọi quyền khác bị từ chối. */
+export function shouldGrantPermission(permission: string, requestingUrl: string, source: RendererSource): boolean {
+  return permission === 'media' && isAppUrl(requestingUrl, source)
+}
+
+/** Như shouldGrantPermission, cho các lần Chromium hỏi lại quyền đã cấp (chỉ có origin). */
+export function shouldGrantPermissionCheck(permission: string, requestingOrigin: string, source: RendererSource): boolean {
+  return permission === 'media' && isAppOrigin(requestingOrigin, source)
+}

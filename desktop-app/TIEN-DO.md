@@ -6,7 +6,7 @@
 | Nhánh | `dev/truong` |
 | Tài liệu | [desktop.md](../docs/architecture/desktop.md), [focus-engine.md](../docs/architecture/focus-engine.md), mục 17 [COMMON-ARCHITECTURE.md](../COMMON-ARCHITECTURE.md) |
 
-Thư mục `desktop-app` mới có file này. Khi tạo khung bằng electron-vite, giữ file này ở gốc thư mục.
+Khung desktop đã có (NEN-DESK-01). Cách gắn màn hình mới vào khung ở [AGENTS.md](AGENTS.md).
 
 File này ghi phần code đã làm của khung desktop. Mỗi người tự làm màn hình cho use case của mình và ghi tiến độ màn hình ở file TIEN-DO.md của service mình. Link PR, kết quả review và ngày merge vẫn ghi ở file chia việc trên Google Sheet. Cách cập nhật file này ở mục "Cập nhật file tiến độ" của [WORKFLOW.md](../WORKFLOW.md).
 
@@ -18,7 +18,7 @@ Việc nền không có dòng riêng trên file chia việc. Người phụ trá
 
 | Mã | Giai đoạn | Việc | Ưu tiên | Trạng thái |
 |---|---|---|---|---|
-| NEN-DESK-01 | 1 | Khung desktop-app | M | Chưa bắt đầu |
+| NEN-DESK-01 | 1 | Khung desktop-app | M | Chờ review |
 | NEN-DESK-02 | 1 | Phiên đăng nhập và API client | M | Chưa bắt đầu |
 | NEN-DESK-03 | 2 | Realtime, thông báo, deep link | M | Chưa bắt đầu |
 | NEN-DESK-04 | 2 | Thu âm và gửi audio | M | Chưa bắt đầu |
@@ -28,12 +28,12 @@ Việc nền không có dòng riêng trên file chia việc. Người phụ trá
 
 Cả nhóm gắn màn hình vào khung này, nên đây là việc chặn nhiều người nhất ở giai đoạn 1.
 
-- [ ] Tạo dự án electron-vite với React, React Router, TanStack Query; cấu trúc thư mục theo mục "Cấu trúc thư mục" của desktop.md
-- [ ] `webPreferences` (`contextIsolation`, `sandbox`, không `nodeIntegration`), CSP, chặn điều hướng, quyền thiết bị, fuses theo mục "Cấu hình bảo mật Electron"
-- [ ] Layout chung, router, kho state
-- [ ] Biến `MEETMATE_PROFILE` để chạy hai tài khoản trên một máy
-- [ ] Script `npm run lint`, `npm run build`, `npm test` (Vitest)
-- [ ] Hướng dẫn cách thêm một màn hình mới vào khung, để Minh, Duy, Nam tự gắn màn hình
+- [x] Tạo dự án electron-vite với React, React Router, TanStack Query; cấu trúc thư mục theo mục "Cấu trúc thư mục" của desktop.md
+- [x] `webPreferences` (`contextIsolation`, `sandbox`, không `nodeIntegration`), CSP, chặn điều hướng, quyền thiết bị, fuses theo mục "Cấu hình bảo mật Electron"
+- [x] Layout chung, router, kho state
+- [x] Biến `MEETMATE_PROFILE` để chạy hai tài khoản trên một máy
+- [x] Script `npm run lint`, `npm run build`, `npm test` (Vitest)
+- [x] Hướng dẫn cách thêm một màn hình mới vào khung, để Minh, Duy, Nam tự gắn màn hình
 
 Xong khi `npm --prefix desktop-app run lint` và `run build` qua, app mở được cửa sổ SCR-01 (mốc M1).
 
@@ -96,3 +96,4 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | Ngày | Người | Mã | Đã làm |
 |---|---|---|---|
 | 2026-12-13 | Trường | | Tạo file tiến độ. Chưa có code desktop |
+| 2026-12-14 | Trường | NEN-DESK-01 | Khung electron-vite 6: Electron 45, React 19, React Router 8 (hash router), TanStack Query 5, Tailwind 4, shadcn/ui, Vitest 5, ESLint 10, TypeScript 6.0 (typescript-eslint chưa nhận TS 7). Main: `webPreferences` an toàn, sandbox, chặn `will-navigate`, `will-redirect`, webview, cửa sổ mới (chỉ mở `https:` bằng trình duyệt hệ thống), quyền chỉ `media` từ nguồn giao diện, một instance, `MEETMATE_PROFILE` chỉ ở bản chưa đóng gói. CSP tính lúc build trong `tooling/csp.ts`, bản dev nới `'unsafe-inline'` cho react-refresh. Fuses khai trong `electron-builder.yml`. Renderer: `AuthLayout`, `AppLayout`, guard theo phiên và vai trò, store `session`, SCR-01 và SCR-05 giữ chỗ, nút tài khoản dev chỉ ở bản dev. Biến `VITE_*` đọc từ `.env` gốc repo. `postinstall` tải Electron. Hướng dẫn gắn màn hình ở AGENTS.md. Đã chạy: `npm run lint`, `npm test` (29 test), `npm run build`, `npm run build:unpack` rồi đọc fuses của `MeetMate.exe`; chạy thử `run dev`, `run preview` với `MEETMATE_PROFILE=minh` và bản đóng gói, kiểm qua DevTools Protocol: mở SCR-01, `window.require` và `window.process` không tồn tại, script inline bị CSP chặn ở bản build, `window.open` và điều hướng ra ngoài bị chặn, khóa một instance, bản đóng gói bỏ qua `MEETMATE_PROFILE` và `ELECTRON_RENDERER_URL` |

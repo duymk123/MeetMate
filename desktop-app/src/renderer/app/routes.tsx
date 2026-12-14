@@ -1,0 +1,42 @@
+import { Navigate, type RouteObject } from 'react-router'
+import { LoginPage } from '@/app/auth/login-page'
+import { NotFoundPage } from '@/app/errors/not-found-page'
+import { RouteError } from '@/app/errors/route-error'
+import { GuestOnly, RequireAuth } from '@/app/guards'
+import { AppLayout } from '@/app/layouts/app-layout'
+import { AuthLayout } from '@/app/layouts/auth-layout'
+import { TeamsPage } from '@/app/teams/teams-page'
+
+// Bảng route của app. Thêm màn hình theo AGENTS.md: route khách vào nhánh GuestOnly,
+// route sau đăng nhập vào nhánh RequireAuth. Đường dẫn phải khớp bảng deep link của desktop.md.
+
+export const routes: RouteObject[] = [
+  {
+    path: '/',
+    errorElement: <RouteError />,
+    children: [
+      {
+        element: <GuestOnly />,
+        children: [
+          {
+            element: <AuthLayout />,
+            children: [{ path: 'login', element: <LoginPage /> }],
+          },
+        ],
+      },
+      {
+        element: <RequireAuth />,
+        children: [
+          {
+            element: <AppLayout />,
+            children: [
+              { index: true, element: <Navigate to="/teams" replace /> },
+              { path: 'teams', element: <TeamsPage /> },
+            ],
+          },
+        ],
+      },
+      { path: '*', element: <NotFoundPage /> },
+    ],
+  },
+]
