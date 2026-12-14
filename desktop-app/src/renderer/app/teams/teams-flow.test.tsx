@@ -25,6 +25,7 @@ it('giữ khóa tạo nhóm khi thử lại và mở chi tiết từ nhóm trả
   vi.stubEnv('VITE_API_BASE_URL', 'http://gateway.test')
   vi.stubGlobal('fetch', async (url: URL, options: RequestInit) => {
     requests.push(url)
+    if (url.pathname === '/api/v1/team-invitations/me') return Response.json([])
     if (options.method !== 'POST') return Response.json(keys.length >= 2 ? [detail] : [])
     keys.push(new Headers(options.headers).get('Idempotency-Key') ?? '')
     expect(JSON.parse(options.body as string)).toEqual({ name: detail.name, timezone: detail.timezone })
@@ -44,5 +45,5 @@ it('giữ khóa tạo nhóm khi thử lại và mở chi tiết từ nhóm trả
   expect(router.state.location.pathname).toBe('/teams/' + id)
   expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/)
   expect(keys[1]).toBe(keys[0])
-  expect(requests.every(url => url.pathname === '/api/v1/teams')).toBe(true)
+  expect(requests.every(url => ['/api/v1/teams', '/api/v1/team-invitations/me'].includes(url.pathname))).toBe(true)
 })

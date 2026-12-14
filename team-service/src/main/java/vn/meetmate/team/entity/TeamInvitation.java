@@ -22,6 +22,7 @@ public class TeamInvitation extends BaseEntity {
     private UUID invitedBy;
     private Instant expiresAt;
     private Instant respondedAt;
+    private UUID acceptedUserId;
     @Version private Long version;
 
     public TeamInvitation(UUID teamId, String email, UUID sender, Instant expiry) {
@@ -40,6 +41,17 @@ public class TeamInvitation extends BaseEntity {
 
     public void revoke(Instant now) {
         status = InvitationStatus.REVOKED;
+        respondedAt = now;
+    }
+
+    public void accept(UUID user, Instant now) {
+        status = InvitationStatus.ACCEPTED;
+        acceptedUserId = user;
+        respondedAt = now;
+    }
+
+    public void decline(Instant now) {
+        status = InvitationStatus.DECLINED;
         respondedAt = now;
     }
 }

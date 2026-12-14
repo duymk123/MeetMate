@@ -42,6 +42,7 @@ class TeamInvitationIntegrationTest {
     @Autowired JdbcTemplate db;
     @Autowired TeamService teams;
     @Autowired InvitationService service;
+    @Autowired JoinTeamService joins;
     @Autowired ObjectMapper json;
     @Autowired OutboxEventRepository events;
     @MockitoBean MemberDirectory directory;
@@ -70,8 +71,127 @@ class TeamInvitationIntegrationTest {
     }
 
     private RequestPostProcessor caller(UUID id) {
-        return authentication(new UsernamePasswordAuthenticationToken(new Actor(id, BusinessRole.USER, null),
+        return caller(new Actor(id, BusinessRole.USER, null));
+    }
+
+    private RequestPostProcessor caller(Actor actor) {
+        return authentication(new UsernamePasswordAuthenticationToken(actor,
                 null, List.of(new SimpleGrantedAuthority("ROLE_USER"))));
+    }
+
+    private Actor invitee() {
+        UUID id = UUID.randomUUID();
+        String email = id + "@example.com";
+        when(directory.profiles(Set.of(id))).thenReturn(Map.of(id, new MemberDirectory.Profile(id, email, "Hà")));
+        return new Actor(id, BusinessRole.USER, email.toUpperCase(Locale.ROOT));
+    }
+
+    private UUID invite(Actor guest) {
+        return service.invite(team, owner, List.of(guest.email())).results().getFirst().invitation().invitationId();
+    }
+
+    private List<JsonNode> joinedEvents() {
+        return events.findAll().stream().filter(e -> team.equals(e.getAggregateId()) && "team.member-joined".equals(e.getEventType()))
+                .map(e -> {
+                    try { return json.readTree(e.getPayload()); }
+                    catch (java.io.IOException ex) { throw new AssertionError(ex); }
+                }).toList();
+    }
+
+    @Test
+    void verifiedRecipientSeesAndAcceptsExactlyOnce() throws Exception {
+        Actor guest = invitee();
+        UUID id = invite(guest);
+        String url = "/api/v1/team-invitations/" + id;
+        mvc.perform(get("/api/v1/team-invitations/me")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/team-invitations/me").with(caller(guest.userId())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/v1/team-invitations/me").with(caller(guest))).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].invitationId").value(id.toString())).andExpect(jsonPath("$[0].invitedByName").value("Nam"));
+        mvc.perform(post(url + "/accept").with(caller(guest.userId()))).andExpect(status().isNotFound());
+        mvc.perform(post(url + "/decline").with(caller(invitee()))).andExpect(status().isNotFound());
+        mvc.perform(post(url + "/accept").with(caller(guest))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.memberCount").value(2)).andExpect(jsonPath("$.myRole").value("MEMBER"));
+        mvc.perform(post(url + "/accept").with(caller(guest))).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("ALREADY_TEAM_MEMBER"));
+        assertThat(joins.incoming(guest)).isEmpty();
+        assertThat(db.queryForMap("SELECT status, accepted_user_id FROM team_invitations WHERE id=?", id.toString()))
+                .containsEntry("STATUS", "ACCEPTED").containsEntry("ACCEPTED_USER_ID", guest.userId().toString());
+        assertThat(joinedEvents()).singleElement().satisfies(e -> {
+            assertThat(e.get("joinedVia").asText()).isEqualTo("INVITATION");
+            assertThat(e.get("invitationId").asText()).isEqualTo(id.toString());
+            assertThat(e.get("ownerId").asText()).isEqualTo(owner.toString());
+            assertThat(e.get("userId").asText()).isEqualTo(guest.userId().toString());
+            assertThat(e.get("displayName").asText()).isEqualTo("Hà");
+        });
+    }
+
+    @Test
+    void declineAndRevocationDoNotGrantMembership() throws Exception {
+        Actor guest = invitee();
+        UUID id = invite(guest);
+        mvc.perform(post("/api/v1/team-invitations/" + id + "/decline").with(caller(guest))).andExpect(status().isNoContent());
+        assertThat(service.list(team, owner, InvitationStatus.DECLINED)).hasSize(1);
+        UUID next = invite(guest);
+        service.revoke(team, owner, next);
+        mvc.perform(post("/api/v1/team-invitations/" + next + "/accept").with(caller(guest)))
+                .andExpect(status().isGone()).andExpect(jsonPath("$.code").value("INVITATION_EXPIRED"));
+        UUID expired = invite(guest);
+        db.update("UPDATE team_invitations SET expires_at = DATE '2020-01-01' WHERE id = ?", expired.toString());
+        assertThat(joins.incoming(guest)).isEmpty();
+        mvc.perform(post("/api/v1/team-invitations/" + expired + "/decline").with(caller(guest))).andExpect(status().isGone());
+        assertThat(teams.list(guest.userId())).isEmpty();
+        assertThat(joinedEvents()).isEmpty();
+    }
+
+    @Test
+    void joiningWithCodeFillsOneSeatAndClosesMatchingEmailInvite() throws Exception {
+        Actor guest = invitee();
+        invite(guest);
+        var old = service.generateCode(team, owner);
+        var code = service.generateCode(team, owner);
+        mvc.perform(post("/api/v1/teams/join").with(caller(guest)).contentType(APPLICATION_JSON)
+                .content(json.writeValueAsBytes(Map.of("code", old.code())))).andExpect(status().isGone());
+        mvc.perform(post("/api/v1/teams/join").with(caller(guest)).contentType(APPLICATION_JSON)
+                .content(json.writeValueAsBytes(Map.of("code", code.code())))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.teamId").value(team.toString())).andExpect(jsonPath("$.myRole").value("MEMBER"));
+        assertThat(joins.incoming(guest)).isEmpty();
+        assertThat(joinedEvents()).singleElement().satisfies(e -> {
+            assertThat(e.get("joinedVia").asText()).isEqualTo("INVITE_CODE");
+            assertThat(e.get("invitationId").isNull()).isTrue();
+        });
+
+        var start = new CyclicBarrier(2);
+        var contenders = new ArrayBlockingQueue<Actor>(2);
+        contenders.add(invitee());
+        contenders.add(invitee());
+        Callable<String> tryJoin = () -> {
+            Actor other = contenders.remove();
+            start.await(5, TimeUnit.SECONDS);
+            try { joins.joinByCode(other, code.code()); return "MEMBER"; }
+            catch (BusinessException ex) { return ex.getErrorCode().name(); }
+        };
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var a = pool.submit(tryJoin);
+            var b = pool.submit(tryJoin);
+            assertThat(List.of(a.get(10, TimeUnit.SECONDS), b.get(10, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder("MEMBER", "TEAM_MEMBER_LIMIT_REACHED");
+        }
+        assertThat(joinedEvents()).hasSize(2);
+    }
+
+    @Test
+    void tooManyUnknownCodesReturnsWaitTimeForOnlyThatAccount() throws Exception {
+        Actor guest = invitee();
+        for (int i = 0; i < 10; i++) {
+            assertThatThrownBy(() -> joins.joinByCode(guest, "00000000")).isInstanceOfSatisfying(BusinessException.class,
+                    ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.INVITATION_NOT_FOUND));
+        }
+        mvc.perform(post("/api/v1/teams/join").with(caller(guest)).contentType(APPLICATION_JSON)
+                .content("{\"code\":\"00000000\"}")).andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("RATE_LIMITED")).andExpect(jsonPath("$.retryAfterSeconds").isNumber());
+        mvc.perform(post("/api/v1/teams/join").with(caller(invitee())).contentType(APPLICATION_JSON)
+                .content("{\"code\":\"00000000\"}")).andExpect(status().isNotFound());
     }
 
     @Test

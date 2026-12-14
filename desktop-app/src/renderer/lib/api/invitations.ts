@@ -1,4 +1,4 @@
-import { teamRequest } from './teams'
+import { teamApiRequest, teamRequest, type TeamDetail } from './teams'
 
 export type Invitation = {
   invitationId: string
@@ -16,6 +16,19 @@ export type InviteResult = {
 }
 
 export type InviteCode = { code: string; expiresAt: string }
+
+export type IncomingInvitation = {
+  invitationId: string; teamId: string; teamName: string; invitedByName: string; expiresAt: string
+}
+
+export const myInvitations = {
+  list: () => teamApiRequest<IncomingInvitation[]>('/team-invitations/me'),
+  accept: (id: string) => teamApiRequest<TeamDetail>('/team-invitations/' + encodeURIComponent(id) + '/accept', { method: 'POST' }),
+  decline: (id: string) => teamApiRequest<void>('/team-invitations/' + encodeURIComponent(id) + '/decline', { method: 'POST' }),
+  joinByCode: (code: string) => teamRequest<TeamDetail>('/join', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }),
+  }),
+}
 
 export function teamInvitations(teamId: string) {
   const group = '/' + encodeURIComponent(teamId)

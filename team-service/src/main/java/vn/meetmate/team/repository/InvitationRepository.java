@@ -7,6 +7,26 @@ import java.util.*;
 
 public interface InvitationRepository extends JpaRepository<TeamInvitation, UUID> {
     Optional<TeamInvitation> findByIdAndTeamId(UUID id, UUID teamId);
+    Optional<TeamInvitation> findByTeamIdAndEmailAndStatusAndExpiresAtAfter(
+            UUID teamId, String email, InvitationStatus status, Instant now);
+
+    interface IncomingRow {
+        UUID getInvitationId();
+        UUID getTeamId();
+        String getTeamName();
+        String getEmail();
+        UUID getInvitedBy();
+        Instant getExpiresAt();
+    }
+
+    @Query("""
+            select i.id as invitationId, t.id as teamId, t.name as teamName, i.email as email,
+                   i.invitedBy as invitedBy, i.expiresAt as expiresAt
+            from TeamInvitation i join Team t on t.id = i.teamId
+            where i.email = :email and i.status = PENDING and i.expiresAt > :now
+            order by i.createdAt desc, i.id
+            """)
+    List<IncomingRow> incoming(String email, Instant now);
 
     @Query("""
             select i from TeamInvitation i where i.teamId = :teamId

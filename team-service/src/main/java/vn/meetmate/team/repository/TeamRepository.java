@@ -49,6 +49,16 @@ public interface TeamRepository extends JpaRepository<Team, UUID> {
 
     @Modifying
     @Query(value = """
+            INSERT INTO team_members (id, team_id, user_id, role, joined_via, invitation_id, joined_at)
+            VALUES (:id, :teamId, :userId, 'MEMBER', :via, :invitationId, :joinedAt)
+            """, nativeQuery = true)
+    void addMember(String id, String teamId, String userId, String via, String invitationId, java.time.Instant joinedAt);
+
+    @Query(value = "SELECT COUNT(*) FROM team_members WHERE team_id = :teamId", nativeQuery = true)
+    long memberCount(String teamId);
+
+    @Modifying
+    @Query(value = """
             INSERT INTO team_settings (team_id, llm_mode, updated_by, created_at, updated_at)
             VALUES (:teamId, 'EXTERNAL_API', :userId, CURRENT_TIMESTAMP(6), CURRENT_TIMESTAMP(6))
             """, nativeQuery = true)

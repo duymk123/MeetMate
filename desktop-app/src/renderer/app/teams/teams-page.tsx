@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { CreateTeamForm } from '@/components/features/teams/create-team-form'
+import { JoinTeamPanel } from '@/components/features/teams/join-team-panel'
 import { teamsApi, type TeamDetail } from '@/lib/api/teams'
 
 export function TeamsPage() {
@@ -11,7 +12,7 @@ export function TeamsPage() {
   const navigate = useNavigate()
   const client = useQueryClient()
   const groups = useQuery({ queryKey: ['teams', 'mine'], queryFn: teamsApi.list })
-  function openCreated(team: TeamDetail) {
+  function openTeam(team: TeamDetail) {
     client.setQueryData(['teams', team.teamId], team)
     void client.invalidateQueries({ queryKey: ['teams', 'mine'] })
     void navigate('/teams/' + team.teamId)
@@ -22,7 +23,7 @@ export function TeamsPage() {
         <h1 className="text-2xl font-semibold">Danh sách nhóm</h1>
         {!creating && <Button onClick={() => setCreating(true)}>Tạo nhóm</Button>}
       </header>
-      {creating && <CreateTeamForm onCreated={openCreated} onCancel={() => setCreating(false)} />}
+      {creating && <CreateTeamForm onCreated={openTeam} onCancel={() => setCreating(false)} />}
       {groups.isPending && <Skeleton className="h-20" aria-label="Đang tải danh sách nhóm" />}
       {groups.isError && <div role="alert">{groups.error.message} <Button onClick={() => groups.refetch()}>Thử lại</Button></div>}
       {groups.data?.length === 0 && <p>Bạn chưa tham gia nhóm nào.</p>}
@@ -36,6 +37,7 @@ export function TeamsPage() {
           </li>)}
         </ul>
       )}
+      <JoinTeamPanel onJoined={openTeam} />
     </section>
   )
 }

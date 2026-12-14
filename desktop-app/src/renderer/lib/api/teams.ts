@@ -22,7 +22,11 @@ export type CreateTeam = { name: string; description?: string; timezone: string 
 // NEN-DESK-02 cung cấp bridge này. Tài khoản dev dùng được với mock OpenAPI.
 type AuthBridge = { auth?: { accessToken(): Promise<{ accessToken: string } | null> } }
 
-export async function teamRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
+export function teamRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
+  return teamApiRequest<T>('/teams' + path, options)
+}
+
+export async function teamApiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
   const auth = (window.meetmate as AuthBridge | undefined)?.auth
   const token = await auth?.accessToken()
   const user = session.get().user
@@ -31,7 +35,7 @@ export async function teamRequest<T>(path: string, options: RequestInit = {}): P
   else if (!(import.meta.env.DEV && user && isDevUser(user))) {
     throw new Error('Vui lòng đăng nhập lại.')
   }
-  const url = new URL('/api/v1/teams' + path, import.meta.env.VITE_API_BASE_URL)
+  const url = new URL('/api/v1' + path, import.meta.env.VITE_API_BASE_URL)
   const response = await fetch(url, { ...options, headers })
   if (!response.ok) {
     const problem = await response.json().catch(() => null)
@@ -41,6 +45,12 @@ export async function teamRequest<T>(path: string, options: RequestInit = {}): P
       CONCURRENT_UPDATE: 'Nhóm vừa thay đổi. Vui lòng thử lại.',
       IDEMPOTENCY_KEY_REUSED: 'Khóa tạo nhóm đã được dùng cho nội dung khác.',
       FORBIDDEN: 'Chỉ trưởng nhóm được quản lý lời mời.',
+      INVITATION_NOT_FOUND: 'Không tìm thấy lời mời hoặc mã mời.',
+      INVITATION_EXPIRED: 'Lời mời hoặc mã mời đã hết hiệu lực.',
+      ALREADY_TEAM_MEMBER: 'Bạn đã là thành viên của nhóm.',
+      RATE_LIMITED: typeof problem?.retryAfterSeconds === 'number'
+        ? `Bạn đã thử quá nhiều mã. Thử lại sau ${problem.retryAfterSeconds} giây.`
+        : 'Bạn đã thử quá nhiều mã. Vui lòng thử lại sau.',
     }
     const messages: Record<number, string> = {
       400: 'Dữ liệu gửi lên không hợp lệ.',

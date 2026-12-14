@@ -43,7 +43,7 @@ Mã việc lấy theo file chia việc. Cột "Cần nền" là việc nền ph�
 |---|---|---|---|---|---|
 | MINH-06 | UC-TEAM-01 | Tạo nhóm | 1 | Đang làm | |
 | MINH-07 | UC-TEAM-02 | Mời thành viên qua email hoặc mã mời | 1 | Đang làm | NEN-NOTI-01 (notification-service) |
-| MINH-08 | UC-TEAM-03 | Tham gia nhóm bằng lời mời | 1 | Chưa bắt đầu | |
+| MINH-08 | UC-TEAM-03 | Tham gia nhóm bằng lời mời | 1 | Đang làm | |
 | MINH-09 | UC-TEAM-04 | Quản lý thành viên | 1 | Chưa bắt đầu | NEN-AUTH-01; NEN-MEET-01, NEN-TASK-01 để dữ liệu họp và việc khớp |
 | MINH-10 | UC-TEAM-05 | Rời nhóm | 1 | Chưa bắt đầu | NEN-MEET-01, NEN-TASK-01 |
 | MINH-11 | UC-TEAM-06 | Đặt chính sách giám sát mặc định và ngoại lệ ứng dụng của nhóm | 1 | Chưa bắt đầu | NEN-FOCUS-01 (focus-service) |
@@ -63,3 +63,4 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | 2026-12-13 | Minh | | Tạo file tiến độ. Repo mới có khung service, chưa có entity nghiệp vụ |
 | 2026-12-14 | Nam | MINH-06 | Trên `dev/nam`, thêm API tạo nhóm, danh sách nhóm của tôi và chi tiết nhóm. Tạo OWNER và hai cấu hình trong cùng giao dịch. Đã chạy `.\mvnw.cmd -pl team-service verify` (9 test, gồm gửi đồng thời cùng khóa trên H2). SCR-05/SCR-06 qua lint, test và build. Chờ ghép đăng nhập NEN-DESK-02 và kiểm tra với MySQL thật. |
 | 2026-12-14 | Nam | MINH-07 | Trên `dev/nam`, thêm danh sách và gửi lời mời email theo lô, gia hạn, thu hồi, xử lý hết hạn, tạo và tắt mã mời. Khóa nhóm để kiểm giới hạn V04, ghi `team.member-invited` vào outbox cùng giao dịch. Đã chạy `.\mvnw.cmd -pl team-service verify` (14 test, có test H2 song song và mock REST auth). SCR-06 đã kiểm bằng mock. Chưa ghép MySQL, Kafka và SMTP thật. |
+| 2026-12-14 | Nam | MINH-08 | Trên `dev/nam`, thêm bốn API xem lời mời của tôi, chấp nhận, từ chối và vào nhóm bằng mã. Kiểm email đã xác minh, hạn V05 và số thành viên V04 dưới khóa nhóm. Thêm thành viên và ghi outbox `team.member-joined` cùng giao dịch. Giới hạn nhập mã sai theo tài khoản trong bộ nhớ của mỗi tiến trình (10 lần/10 phút). Đã chạy `.\mvnw.cmd -pl team-service verify` (19 test, gồm H2, auth giả lập, tranh suất cuối và kiểm payload outbox). Docker Engine chưa chạy để ghép MySQL/Kafka thật. |

@@ -5,12 +5,21 @@ import org.springframework.stereotype.Repository;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.UUID;
+import java.util.Optional;
 
 @Repository
 public class InviteCodeRepository {
     private final JdbcClient db;
 
     public InviteCodeRepository(JdbcClient db) { this.db = db; }
+
+    public record CodeRow(UUID teamId, String status, Instant expiresAt) {}
+
+    public Optional<CodeRow> find(String code) {
+        return db.sql("SELECT team_id, status, expires_at FROM team_invite_codes WHERE code = ?")
+                .param(code).query((rs, n) -> new CodeRow(UUID.fromString(rs.getString("team_id")),
+                        rs.getString("status"), rs.getTimestamp("expires_at").toInstant())).optional();
+    }
 
     public void replaceActive(UUID teamId, Instant now) { retire(teamId, "REPLACED", now); }
     public void disableActive(UUID teamId, Instant now) { retire(teamId, "DISABLED", now); }
