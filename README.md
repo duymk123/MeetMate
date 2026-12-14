@@ -142,7 +142,7 @@ MeetMate/
 └── README.md
 ```
 
-Các service đã có khung chạy được nhưng chưa có nghiệp vụ. Khung gồm gì và thêm code vào đâu: [docs/architecture/service-skeleton.md](docs/architecture/service-skeleton.md). `desktop-app/` chưa được tạo.
+Các service đã có khung chạy được nhưng chưa có nghiệp vụ. Khung gồm gì và thêm code vào đâu: [docs/architecture/service-skeleton.md](docs/architecture/service-skeleton.md). `desktop-app/` đã có khung (cửa sổ, cấu hình bảo mật, router, layout); cách gắn màn hình mới ở [desktop-app/AGENTS.md](desktop-app/AGENTS.md).
 
 ## Chạy dự án
 
@@ -152,7 +152,7 @@ Các service đã có khung chạy được nhưng chưa có nghiệp vụ. Khun
 |---|---|
 | Docker Desktop (Compose v2) | Chạy hạ tầng và các service |
 | JDK 21 | Build và chạy service Java bằng IDE |
-| Node.js 20 trở lên | Chạy ứng dụng desktop |
+| Node.js 22.22 trở lên | Chạy ứng dụng desktop (React Router 8 cần bản này) |
 | Python 3.11 | Chạy ai-service ngoài Docker |
 | GPU NVIDIA | Laptop của nhóm có RTX 3050 4 GB (C16). Docker Desktop dùng GPU qua WSL 2. Không có GPU thì faster-whisper chạy CPU |
 

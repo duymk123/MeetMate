@@ -1,0 +1,20 @@
+import { Users, type LucideIcon } from 'lucide-react'
+import type { Role } from '@/types'
+
+// Menu thanh bên của AppLayout. Thêm mục khi màn hình chính của một miền đã có route (xem AGENTS.md).
+
+export interface NavItem {
+  to: string
+  label: string
+  icon: LucideIcon
+  /** Mã màn hình trong docs/use-cases/README.md. */
+  screen: string
+  /** Bỏ trống: mọi người đã đăng nhập đều thấy. Ẩn theo vai trò chỉ để UX. */
+  roles?: Role[]
+}
+
+export const navItems: NavItem[] = [{ to: '/teams', label: 'Nhóm', icon: Users, screen: 'SCR-05' }]
+
+export function visibleNavItems(items: NavItem[], roles: Role[]): NavItem[] {
+  return items.filter((item) => !item.roles || item.roles.some((role) => roles.includes(role)))
+}
