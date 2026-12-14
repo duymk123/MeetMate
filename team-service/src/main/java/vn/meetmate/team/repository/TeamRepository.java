@@ -2,6 +2,8 @@ package vn.meetmate.team.repository;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Lock;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.Query;
 import vn.meetmate.team.entity.Team;
 import java.util.List;
@@ -9,6 +11,13 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface TeamRepository extends JpaRepository<Team, UUID> {
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select t from Team t where t.id = :teamId")
+    Optional<Team> lockById(UUID teamId);
+
+    @Query(value = "SELECT user_id FROM team_members WHERE team_id = :teamId", nativeQuery = true)
+    List<String> memberIds(String teamId);
+
     Optional<Team> findByCreatedByAndIdempotencyKey(UUID creator, String key);
 
     interface Membership {

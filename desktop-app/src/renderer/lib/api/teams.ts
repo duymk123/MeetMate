@@ -22,7 +22,7 @@ export type CreateTeam = { name: string; description?: string; timezone: string 
 // NEN-DESK-02 cung cấp bridge này. Tài khoản dev dùng được với mock OpenAPI.
 type AuthBridge = { auth?: { accessToken(): Promise<{ accessToken: string } | null> } }
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+export async function teamRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
   const auth = (window.meetmate as AuthBridge | undefined)?.auth
   const token = await auth?.accessToken()
   const user = session.get().user
@@ -34,23 +34,30 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const url = new URL('/api/v1/teams' + path, import.meta.env.VITE_API_BASE_URL)
   const response = await fetch(url, { ...options, headers })
   if (!response.ok) {
-    const messages: Record<number, string> = {
-      400: 'Vui lòng kiểm tra tên nhóm, mô tả và múi giờ.',
-      401: 'Phiên đăng nhập đã hết hạn.',
-      404: 'Không tìm thấy nhóm.',
-      409: 'Khóa tạo nhóm đã được dùng cho nội dung khác.',
+    const problem = await response.json().catch(() => null)
+    const codes: Record<string, string> = {
+      TEAM_MEMBER_LIMIT_REACHED: 'Số thành viên và lời mời đang chờ đã đạt giới hạn nhóm.',
+      INVALID_STATE: 'Trạng thái lời mời đã thay đổi. Vui lòng kiểm tra danh sách.',
+      CONCURRENT_UPDATE: 'Nhóm vừa thay đổi. Vui lòng thử lại.',
+      IDEMPOTENCY_KEY_REUSED: 'Khóa tạo nhóm đã được dùng cho nội dung khác.',
+      FORBIDDEN: 'Chỉ trưởng nhóm được quản lý lời mời.',
     }
-    throw Object.assign(new Error(messages[response.status] ?? 'Không thể kết nối dịch vụ nhóm.'), {
+    const messages: Record<number, string> = {
+      400: 'Dữ liệu gửi lên không hợp lệ.',
+      401: 'Phiên đăng nhập đã hết hạn.',
+      404: 'Không tìm thấy nhóm hoặc lời mời.',
+    }
+    throw Object.assign(new Error(codes[problem?.code] ?? messages[response.status] ?? 'Không thể kết nối dịch vụ nhóm.'), {
       status: response.status,
     })
   }
-  return response.json() as Promise<T>
+  return response.status === 204 ? undefined as T : response.json() as Promise<T>
 }
 
 export const teamsApi = {
-  list: () => request<TeamSummary[]>(''),
-  detail: (id: string) => request<TeamDetail>('/' + encodeURIComponent(id)),
-  create: (body: CreateTeam, key: string) => request<TeamDetail>('', {
+  list: () => teamRequest<TeamSummary[]>(''),
+  detail: (id: string) => teamRequest<TeamDetail>('/' + encodeURIComponent(id)),
+  create: (body: CreateTeam, key: string) => teamRequest<TeamDetail>('', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
     body: JSON.stringify(body),

@@ -1,4 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
+import { InvitationPanel } from '@/components/features/teams/invitation-panel'
 import { Link, useParams } from 'react-router'
 import { teamsApi } from '@/lib/api/teams'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -6,6 +8,7 @@ import { Button } from '@/components/ui/button'
 
 export function TeamDetailPage() {
   const { teamId = '' } = useParams()
+  const [invitingTeam, setInvitingTeam] = useState<string | null>(null)
   const query = useQuery({ queryKey: ['teams', teamId], queryFn: () => teamsApi.detail(teamId) })
   return (
     <section className="max-w-2xl space-y-4">
@@ -18,6 +21,12 @@ export function TeamDetailPage() {
         <p>{query.data.memberCount}/{query.data.memberLimit} thành viên · {query.data.timezone}</p>
         <p>Vai trò của bạn: {query.data.myRole === 'OWNER' ? 'Trưởng nhóm' : 'Thành viên'}</p>
         {query.data.myRole === 'OWNER' && query.data.memberCount === 1 && <p>Mời thành viên để bắt đầu làm việc cùng nhóm.</p>}
+        {query.data.myRole === 'OWNER' && <>
+          <Button aria-expanded={invitingTeam === teamId} onClick={() => setInvitingTeam(invitingTeam === teamId ? null : teamId)}>
+            {invitingTeam === teamId ? 'Đóng lời mời' : 'Mời thành viên'}
+          </Button>
+          {invitingTeam === teamId && <InvitationPanel key={teamId} teamId={teamId} />}
+        </>}
       </>}
     </section>
   )
