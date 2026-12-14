@@ -22,12 +22,14 @@ class MemberDirectoryTest {
         var user = UUID.randomUUID();
         String requestBody = "{\"userIds\":[\"" + user + "\"]}";
         String body = """
-                [{"userId":"%s","email":"nam@example.com","displayName":"Nam","status":"ACTIVE"}]
+                [{"userId":"%s","email":"nam@example.com","displayName":"Nam","fullName":"Trần Nam",
+                  "avatarUrl":"https://example.com/nam.png","status":"ACTIVE"}]
                 """.formatted(user);
         server.expect(requestTo("http://auth.test/internal/users/batch")).andExpect(method(HttpMethod.POST))
                 .andExpect(content().json(requestBody)).andRespond(withSuccess(body, MediaType.APPLICATION_JSON));
         server.expect(requestTo("http://auth.test/internal/users/batch")).andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
-        assertThat(directory.profiles(Set.of(user)).get(user).displayName()).isEqualTo("Nam");
+        assertThat(directory.profiles(Set.of(user)).get(user)).isEqualTo(new MemberDirectory.Profile(
+                user, "nam@example.com", "Nam", "Trần Nam", "https://example.com/nam.png"));
         assertThatThrownBy(() -> directory.profiles(Set.of(user))).isInstanceOfSatisfying(BusinessException.class,
                 ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.SERVICE_UNAVAILABLE));
         server.verify();

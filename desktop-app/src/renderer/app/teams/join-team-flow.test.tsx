@@ -36,6 +36,7 @@ function renderTeams() {
         return Response.json(detail)
       case '/api/v1/team-invitations/inv/accept': return Response.json(detail)
       case '/api/v1/teams': return Response.json([])
+      case '/api/v1/teams/group/members': return Response.json([])
       default: throw new Error('Đường dẫn ngoài hợp đồng ' + path)
     }
   })

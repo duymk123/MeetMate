@@ -18,6 +18,33 @@ public interface TeamRepository extends JpaRepository<Team, UUID> {
     @Query(value = "SELECT user_id FROM team_members WHERE team_id = :teamId", nativeQuery = true)
     List<String> memberIds(String teamId);
 
+    interface MemberRow {
+        String getUserId();
+        String getRole();
+        java.sql.Timestamp getJoinedAt();
+    }
+
+    @Query(value = """
+            SELECT m.user_id AS userId, m.role AS role, m.joined_at AS joinedAt
+            FROM team_members m WHERE m.team_id = :teamId
+              AND EXISTS (SELECT 1 FROM team_members viewer
+                          WHERE viewer.team_id = m.team_id AND viewer.user_id = :viewerId)
+            ORDER BY CASE WHEN m.role = 'OWNER' THEN 0 ELSE 1 END, m.joined_at, m.user_id
+            """, nativeQuery = true)
+    List<MemberRow> visibleMembers(String teamId, String viewerId);
+
+    @Modifying
+    @Query(value = "DELETE FROM team_members WHERE team_id = :teamId AND user_id = :userId AND role = 'MEMBER'",
+            nativeQuery = true)
+    int removeMember(String teamId, String userId);
+
+    @Modifying
+    @Query(value = """
+            UPDATE team_members SET role = :newRole
+            WHERE team_id = :teamId AND user_id = :userId AND role = :previousRole
+            """, nativeQuery = true)
+    int changeMemberRole(String teamId, String userId, String previousRole, String newRole);
+
     Optional<Team> findByCreatedByAndIdempotencyKey(UUID creator, String key);
 
     interface Membership {

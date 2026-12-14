@@ -44,7 +44,9 @@ export async function teamApiRequest<T>(path: string, options: RequestInit = {})
       INVALID_STATE: 'Trạng thái lời mời đã thay đổi. Vui lòng kiểm tra danh sách.',
       CONCURRENT_UPDATE: 'Nhóm vừa thay đổi. Vui lòng thử lại.',
       IDEMPOTENCY_KEY_REUSED: 'Khóa tạo nhóm đã được dùng cho nội dung khác.',
-      FORBIDDEN: 'Chỉ trưởng nhóm được quản lý lời mời.',
+      FORBIDDEN: 'Bạn không có quyền thực hiện thao tác này.',
+      CANNOT_REMOVE_SELF: 'Bạn cần chuyển quyền trưởng nhóm trước khi rời nhóm.',
+      NOT_A_TEAM_MEMBER: 'Người được chọn không còn là thành viên của nhóm.',
       INVITATION_NOT_FOUND: 'Không tìm thấy lời mời hoặc mã mời.',
       INVITATION_EXPIRED: 'Lời mời hoặc mã mời đã hết hiệu lực.',
       ALREADY_TEAM_MEMBER: 'Bạn đã là thành viên của nhóm.',
@@ -55,7 +57,7 @@ export async function teamApiRequest<T>(path: string, options: RequestInit = {})
     const messages: Record<number, string> = {
       400: 'Dữ liệu gửi lên không hợp lệ.',
       401: 'Phiên đăng nhập đã hết hạn.',
-      404: 'Không tìm thấy nhóm hoặc lời mời.',
+      404: 'Không tìm thấy dữ liệu được yêu cầu.',
     }
     throw Object.assign(new Error(codes[problem?.code] ?? messages[response.status] ?? 'Không thể kết nối dịch vụ nhóm.'), {
       status: response.status,

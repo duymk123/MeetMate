@@ -6,7 +6,6 @@ import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -20,7 +19,6 @@ import vn.meetmate.team.entity.InvitationStatus;
 import vn.meetmate.team.exception.BusinessException;
 import vn.meetmate.team.messaging.OutboxPublisher;
 import vn.meetmate.team.repository.OutboxEventRepository;
-import java.nio.charset.StandardCharsets;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.*;
@@ -53,12 +51,7 @@ class TeamInvitationIntegrationTest {
 
     @BeforeAll
     void schema() throws Exception {
-        // Giữ các khóa UNIQUE và CHECK của migration; H2 dùng cú pháp cột tính toán riêng.
-        String ddl = new ClassPathResource("db/migration/V1__init.sql").getContentAsString(StandardCharsets.UTF_8);
-        for (String sql : ddl.replaceAll("(?m)--[^\\r\\n]*", "").split(";")) {
-            if (sql.isBlank()) continue;
-            db.execute(sql.replace(" STORED", "").replace(" COLLATE utf8mb4_bin", "").replaceAll("ENGINE=InnoDB.*", ""));
-        }
+        TeamTestSchema.create(db);
     }
 
     @BeforeEach

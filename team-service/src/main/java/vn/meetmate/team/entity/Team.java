@@ -27,6 +27,10 @@ public class Team extends BaseEntity {
     @Version
     private Long version;
 
+    public void transferOwnership(UUID newOwnerId) {
+        this.ownerId = newOwnerId;
+    }
+
     public Team(String name, String description, String timezone, UUID creator, String key, String hash) {
         this.id = UUID.randomUUID();
         this.name = name;

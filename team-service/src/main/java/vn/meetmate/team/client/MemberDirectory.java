@@ -10,7 +10,11 @@ import java.util.*;
 
 @Component
 public class MemberDirectory {
-    public record Profile(UUID userId, String email, String displayName) {}
+    public record Profile(UUID userId, String email, String displayName, String fullName, String avatarUrl) {
+        public Profile(UUID userId, String email, String displayName) {
+            this(userId, email, displayName, null, null);
+        }
+    }
 
     private final RestClient auth;
     public MemberDirectory(@Qualifier("authServiceClient") RestClient auth) { this.auth = auth; }
