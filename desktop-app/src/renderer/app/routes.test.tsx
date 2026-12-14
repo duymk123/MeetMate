@@ -2,12 +2,13 @@ import { render, screen } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { routes } from '@/app/routes'
+import { Providers } from '@/app/providers'
 import { DEV_USERS } from '@/lib/auth/dev-users'
 import { session } from '@/lib/auth/session'
 
 function renderAt(path: string, state?: unknown) {
   const router = createMemoryRouter(routes, { initialEntries: [{ pathname: path, state }] })
-  render(<RouterProvider router={router} />)
+  render(<Providers><RouterProvider router={router} /></Providers>)
   return router
 }
 

@@ -1,0 +1,54 @@
+package vn.meetmate.team.repository;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import vn.meetmate.team.entity.Team;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+public interface TeamRepository extends JpaRepository<Team, UUID> {
+    Optional<Team> findByCreatedByAndIdempotencyKey(UUID creator, String key);
+
+    interface Membership {
+        String getTeamId();
+        String getName();
+        String getMyRole();
+        int getMemberCount();
+    }
+
+    String MEMBERSHIP = """
+            SELECT t.id AS teamId, t.name AS name, m.role AS myRole,
+                   (SELECT COUNT(*) FROM team_members tm WHERE tm.team_id = t.id) AS memberCount
+            FROM teams t JOIN team_members m ON m.team_id = t.id
+            WHERE m.user_id = :userId
+            """;
+
+    @Query(value = MEMBERSHIP + " ORDER BY t.name, t.id", nativeQuery = true)
+    List<Membership> listForUser(String userId);
+
+    @Query(value = MEMBERSHIP + " AND t.id = :teamId", nativeQuery = true)
+    Optional<Membership> membership(String userId, String teamId);
+
+    @Modifying
+    @Query(value = """
+            INSERT INTO team_members (id, team_id, user_id, role, joined_via, joined_at)
+            VALUES (:id, :teamId, :userId, 'OWNER', 'CREATOR', CURRENT_TIMESTAMP(6))
+            """, nativeQuery = true)
+    void addCreator(String id, String teamId, String userId);
+
+    @Modifying
+    @Query(value = """
+            INSERT INTO team_settings (team_id, llm_mode, updated_by, created_at, updated_at)
+            VALUES (:teamId, 'EXTERNAL_API', :userId, CURRENT_TIMESTAMP(6), CURRENT_TIMESTAMP(6))
+            """, nativeQuery = true)
+    void createSettings(String teamId, String userId);
+
+    @Modifying
+    @Query(value = """
+            INSERT INTO team_focus_policies (team_id, updated_by, created_at, updated_at)
+            VALUES (:teamId, :userId, CURRENT_TIMESTAMP(6), CURRENT_TIMESTAMP(6))
+            """, nativeQuery = true)
+    void createFocusPolicy(String teamId, String userId);
+}

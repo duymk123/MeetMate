@@ -6,6 +6,7 @@ import { GuestOnly, RequireAuth } from '@/app/guards'
 import { AppLayout } from '@/app/layouts/app-layout'
 import { AuthLayout } from '@/app/layouts/auth-layout'
 import { TeamsPage } from '@/app/teams/teams-page'
+import { TeamDetailPage } from '@/app/teams/team-detail-page'
 
 // Bảng route của app. Thêm màn hình theo AGENTS.md: route khách vào nhánh GuestOnly,
 // route sau đăng nhập vào nhánh RequireAuth. Đường dẫn phải khớp bảng deep link của desktop.md.
@@ -32,6 +33,7 @@ export const routes: RouteObject[] = [
             children: [
               { index: true, element: <Navigate to="/teams" replace /> },
               { path: 'teams', element: <TeamsPage /> },
+              { path: 'teams/:teamId', element: <TeamDetailPage /> },
             ],
           },
         ],
