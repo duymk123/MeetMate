@@ -12,6 +12,13 @@ public enum ErrorCode {
     METHOD_NOT_ALLOWED(405),
     /** Cùng Idempotency-Key, nội dung khác. */
     IDEMPOTENCY_KEY_REUSED(409),
+    TEAM_MEMBER_LIMIT_REACHED(409),
+    CANNOT_REMOVE_SELF(409),
+    NOT_A_TEAM_MEMBER(400),
+    ALREADY_TEAM_MEMBER(409),
+    INVITATION_NOT_FOUND(404),
+    INVITATION_EXPIRED(410),
+    INVALID_STATE(409),
     /** Sai version (khóa lạc quan), lock timeout hoặc deadlock; thử lại an toàn. */
     CONCURRENT_UPDATE(409),
     RATE_LIMITED(429),
