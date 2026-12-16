@@ -55,7 +55,7 @@ Mã việc lấy theo file chia việc. Cột "Cần nền" là việc nền ph�
 |---|---|---|---|---|---|
 | DUY-01 | UC-MEET-01 | Lên lịch cuộc họp | 1 | Đã merge | NEN-TEAM-01 (team-service) |
 | DUY-02 | UC-MEET-02 | Sửa, hủy cuộc họp | 1 | Chờ review | NEN-TEAM-01 (team-service) |
-| DUY-03 | UC-MEET-03 | Xem lịch và danh sách cuộc họp | 1 | Đang làm | |
+| DUY-03 | UC-MEET-03 | Xem lịch và danh sách cuộc họp | 1 | Chờ review | |
 | DUY-06 | UC-MEET-04 | Đọc và đồng ý điều khoản ghi âm, giám sát | 2 | Chưa bắt đầu | |
 | DUY-07 | UC-MEET-05 | Tham gia cuộc họp | 2 | Chưa bắt đầu | |
 | DUY-08 | UC-MEET-06 | Bắt đầu cuộc họp | 2 | Chưa bắt đầu | |
