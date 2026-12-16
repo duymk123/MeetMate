@@ -11,7 +11,7 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
-public interface MeetingRepository extends JpaRepository<Meeting, UUID> {
+public interface MeetingRepository extends JpaRepository<Meeting, UUID>, MeetingQueries {
 
     /** Gửi lặp cùng Idempotency-Key (UC-MEET-01 E5); key theo người tạo. */
     Optional<Meeting> findByHostIdAndIdempotencyKey(UUID hostId, String idempotencyKey);
@@ -32,4 +32,8 @@ public interface MeetingRepository extends JpaRepository<Meeting, UUID> {
             + " WHERE c.meeting_id = :meetingId AND c.user_id = :userId AND c.terms_version = m.terms_version",
             nativeQuery = true)
     long countCurrentConsents(@Param("meetingId") String meetingId, @Param("userId") String userId);
+
+    /** minutes.status của cuộc họp; rỗng khi chưa có biên bản (bảng minutes chưa có entity, thêm ở UC-SUM-01). */
+    @Query(value = "SELECT status FROM minutes WHERE meeting_id = :meetingId", nativeQuery = true)
+    Optional<String> findMinutesStatus(@Param("meetingId") String meetingId);
 }
