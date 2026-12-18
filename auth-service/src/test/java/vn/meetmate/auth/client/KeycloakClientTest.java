@@ -229,6 +229,18 @@ class KeycloakClientTest {
     }
 
     @Test
+    void logoutOtherSessionsKeepsTheCurrentOne() {
+        UUID user = UUID.fromString("22222222-2222-4222-8222-222222222222");
+        admin.expect(requestTo(ADMIN + "/users/" + user + "/sessions")).andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess("[{\"id\":\"s-current\",\"ipAddress\":\"10.0.0.1\"},{\"id\":\"s-other\"}]",
+                        MediaType.APPLICATION_JSON));
+        admin.expect(requestTo(ADMIN + "/sessions/s-other")).andExpect(method(HttpMethod.DELETE)).andRespond(withNoContent());
+
+        keycloak.logoutOtherSessions(user, "s-current");
+        admin.verify();
+    }
+
+    @Test
     void personNameFitsTheKeycloakUserProfile() {
         assertThat(KeycloakClient.personName("Nguyễn Thị Lan"))
                 .isEqualTo(new KeycloakClient.PersonName("Lan", "Nguyễn Thị"));

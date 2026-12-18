@@ -18,6 +18,9 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.time.Instant;
@@ -51,7 +54,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class,
             MissingServletRequestParameterException.class, HandlerMethodValidationException.class,
-            MissingRequestHeaderException.class})
+            MissingRequestHeaderException.class, MissingServletRequestPartException.class, MultipartException.class})
     public ResponseEntity<ErrorResponse> handleValidation(Exception error, HttpServletRequest request) {
         String message = "Invalid request";
         if (error instanceof MethodArgumentTypeMismatchException mismatch) {
@@ -60,8 +63,16 @@ public class GlobalExceptionHandler {
             message = missing.getParameterName() + ": is required";
         } else if (error instanceof MissingRequestHeaderException missingHeader) {
             message = missingHeader.getHeaderName() + " header is required";
+        } else if (error instanceof MissingServletRequestPartException missingPart) {
+            message = missingPart.getRequestPartName() + ": is required";
         }
         return respond(ErrorCode.VALIDATION_ERROR, message, request);
+    }
+
+    /** Ảnh đại diện quá 2 MB (spring.servlet.multipart), UC-AUTH-05 E1. */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErrorResponse> handleTooLarge(MaxUploadSizeExceededException error, HttpServletRequest request) {
+        return respond(ErrorCode.INVALID_AVATAR, "Avatar must be a PNG or JPEG image up to 2 MB", request);
     }
 
     /** Sai version, lock wait timeout hoặc deadlock: transaction đã rollback, client thử lại an toàn. */

@@ -220,6 +220,24 @@ public class KeycloakClient {
         admin("logout-user", () -> admin.post().uri("/users/{userId}/logout", userId).retrieve().toBodilessEntity());
     }
 
+    /**
+     * Thu hồi mọi phiên của user trừ keepSessionId (UC-AUTH-05 A1: giữ phiên hiện tại). keepSessionId null thì thu
+     * hồi tất cả.
+     */
+    public void logoutOtherSessions(UUID userId, String keepSessionId) {
+        UserSession[] sessions = admin("user-sessions", () -> admin.get().uri("/users/{userId}/sessions", userId)
+                .retrieve().body(UserSession[].class));
+        if (sessions == null) {
+            return;
+        }
+        for (UserSession session : sessions) {
+            if (session.id() != null && !session.id().equals(keepSessionId)) {
+                admin("delete-session", () -> admin.delete().uri("/sessions/{sessionId}", session.id())
+                        .retrieve().toBodilessEntity());
+            }
+        }
+    }
+
     /** Gỡ khóa tạm do đăng nhập sai nhiều lần (V03). */
     public void clearLoginFailures(UUID userId) {
         admin("clear-brute-force", () -> admin.delete().uri("/attack-detection/brute-force/users/{userId}", userId)
@@ -323,6 +341,10 @@ public class KeycloakClient {
     }
 
     record PersonName(String firstName, String lastName) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record UserSession(@JsonProperty("id") String id) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

@@ -1,7 +1,7 @@
 import { codeFromStatus } from '@shared/errors'
 
 // Lỗi hiển thị theo `code` của ErrorResponse (mục 17.4 COMMON-ARCHITECTURE, mã lỗi dùng chung ở
-// docs/use-cases/README.md, mã lỗi auth ở UC-AUTH-01 đến UC-AUTH-04). Mã lỗi auth nằm ở bảng chung vì có mã đi qua
+// docs/use-cases/README.md, mã lỗi auth ở UC-AUTH-01 đến UC-AUTH-05). Mã lỗi auth nằm ở bảng chung vì có mã đi qua
 // IPC của main. Mã lỗi riêng của miền khác khai ở lib/api/<miền>.ts và truyền qua `errorMessages` của api client.
 
 export interface ErrorDetails {
@@ -62,6 +62,8 @@ export const errorMessages: ErrorMessages = {
   OTP_EXPIRED: 'Mã đã hết hạn hoặc không còn dùng được. Hãy gửi mã mới.',
   VERIFICATION_EXPIRED: 'Phiên xác minh email đã hết hạn. Vui lòng nhập lại email để nhận mã mới.',
   WEAK_PASSWORD: 'Mật khẩu cần từ 8 ký tự, có cả chữ và số, và không trùng email.',
+  // UC-AUTH-05.
+  INVALID_AVATAR: 'Ảnh đại diện cần là file png hoặc jpg, tối đa 2 MB.',
 }
 
 function messageFor(details: ErrorDetails, overrides?: ErrorMessages): string {

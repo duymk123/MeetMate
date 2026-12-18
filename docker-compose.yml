@@ -330,6 +330,7 @@ services:
       DB_NAME: meetmate_auth
       KEYCLOAK_SERVER_URL: http://keycloak:8080
       MINIO_ENDPOINT: http://minio:9000
+      MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:-http://localhost:9000}
       MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-meetmate}
       MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-meetmate_dev_password}
     depends_on:

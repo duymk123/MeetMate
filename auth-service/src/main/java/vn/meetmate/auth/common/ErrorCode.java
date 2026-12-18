@@ -45,7 +45,9 @@ public enum ErrorCode {
     /** Mật khẩu không theo V02. */
     WEAK_PASSWORD(400),
     /** SMTP không gửi được email OTP (UC-AUTH-01 E8). */
-    EMAIL_DELIVERY_FAILED(503);
+    EMAIL_DELIVERY_FAILED(503),
+    /** Ảnh đại diện không phải png, jpg hoặc quá 2 MB (UC-AUTH-05 E1). */
+    INVALID_AVATAR(400);
 
     private final int httpStatus;
 

@@ -6,6 +6,7 @@ describe('resolveBackendOrigins', () => {
     expect(resolveBackendOrigins({})).toEqual({
       apiOrigin: 'http://localhost:8080',
       wsOrigin: 'ws://localhost:8080',
+      avatarOrigin: 'http://localhost:9000',
     })
   })
 
@@ -14,19 +15,29 @@ describe('resolveBackendOrigins', () => {
       resolveBackendOrigins({
         VITE_API_BASE_URL: 'https://api.meetmate.vn/api/v1/',
         VITE_WS_BASE_URL: 'wss://api.meetmate.vn/ws/',
+        VITE_MINIO_PUBLIC_URL: 'https://files.meetmate.vn/',
       }),
-    ).toEqual({ apiOrigin: 'https://api.meetmate.vn', wsOrigin: 'wss://api.meetmate.vn' })
+    ).toEqual({
+      apiOrigin: 'https://api.meetmate.vn',
+      wsOrigin: 'wss://api.meetmate.vn',
+      avatarOrigin: 'https://files.meetmate.vn',
+    })
   })
 
   it('từ chối URL sai scheme hoặc không parse được', () => {
     expect(() => resolveBackendOrigins({ VITE_API_BASE_URL: 'ws://localhost:8080' })).toThrow('VITE_API_BASE_URL')
     expect(() => resolveBackendOrigins({ VITE_WS_BASE_URL: 'http://localhost:8080' })).toThrow('VITE_WS_BASE_URL')
     expect(() => resolveBackendOrigins({ VITE_API_BASE_URL: 'localhost' })).toThrow('không phải URL hợp lệ')
+    expect(() => resolveBackendOrigins({ VITE_MINIO_PUBLIC_URL: 'ws://localhost:9000' })).toThrow('VITE_MINIO_PUBLIC_URL')
   })
 })
 
 describe('buildCsp', () => {
-  const origins = { apiOrigin: 'http://localhost:8080', wsOrigin: 'ws://localhost:8080' }
+  const origins = {
+    apiOrigin: 'http://localhost:8080',
+    wsOrigin: 'ws://localhost:8080',
+    avatarOrigin: 'http://localhost:9000',
+  }
 
   it('bản build giữ đúng chính sách của desktop.md', () => {
     expect(buildCsp(origins)).toBe(
@@ -34,7 +45,7 @@ describe('buildCsp', () => {
         "script-src 'self' 'wasm-unsafe-eval'; " +
         "worker-src 'self' blob:; " +
         "connect-src 'self' http://localhost:8080 ws://localhost:8080; " +
-        "img-src 'self' data: blob:; " +
+        "img-src 'self' data: blob: http://localhost:9000; " +
         "media-src 'self' blob:; " +
         "style-src 'self' 'unsafe-inline'; " +
         "object-src 'none'; base-uri 'none'; frame-ancestors 'none'",

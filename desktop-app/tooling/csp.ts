@@ -3,10 +3,14 @@
 
 export const DEFAULT_API_BASE_URL = 'http://localhost:8080'
 export const DEFAULT_WS_BASE_URL = 'ws://localhost:8080'
+/** MinIO trên máy; auth-service ký URL ảnh đại diện cho địa chỉ này (MINIO_PUBLIC_ENDPOINT). */
+export const DEFAULT_MINIO_PUBLIC_URL = 'http://localhost:9000'
 
 export interface BackendOrigins {
   apiOrigin: string
   wsOrigin: string
+  /** Nơi tải ảnh đại diện bằng URL ký tạm (UC-AUTH-05), chỉ mở cho img-src. */
+  avatarOrigin: string
 }
 
 function toOrigin(name: string, value: string, schemes: string[]): string {
@@ -22,11 +26,15 @@ function toOrigin(name: string, value: string, schemes: string[]): string {
   return url.origin
 }
 
-/** Đọc VITE_API_BASE_URL, VITE_WS_BASE_URL; thiếu thì dùng Gateway chạy trên máy. */
+/** Đọc VITE_API_BASE_URL, VITE_WS_BASE_URL, VITE_MINIO_PUBLIC_URL; thiếu thì dùng địa chỉ trên máy. */
 export function resolveBackendOrigins(env: Record<string, string | undefined>): BackendOrigins {
   return {
     apiOrigin: toOrigin('VITE_API_BASE_URL', env.VITE_API_BASE_URL || DEFAULT_API_BASE_URL, ['http:', 'https:']),
     wsOrigin: toOrigin('VITE_WS_BASE_URL', env.VITE_WS_BASE_URL || DEFAULT_WS_BASE_URL, ['ws:', 'wss:']),
+    avatarOrigin: toOrigin('VITE_MINIO_PUBLIC_URL', env.VITE_MINIO_PUBLIC_URL || DEFAULT_MINIO_PUBLIC_URL, [
+      'http:',
+      'https:',
+    ]),
   }
 }
 
@@ -42,7 +50,7 @@ export interface CspOptions extends BackendOrigins {
  * react-refresh chèn script inline, và kết nối tới dev server cho HMR.
  * `frame-ancestors` không có tác dụng khi khai qua thẻ meta; giữ lại để khớp tài liệu.
  */
-export function buildCsp({ apiOrigin, wsOrigin, devServerOrigin }: CspOptions): string {
+export function buildCsp({ apiOrigin, wsOrigin, avatarOrigin, devServerOrigin }: CspOptions): string {
   const scriptSrc = ["'self'", "'wasm-unsafe-eval'"]
   const connectSrc = ["'self'", apiOrigin, wsOrigin]
   if (devServerOrigin) {
@@ -55,7 +63,7 @@ export function buildCsp({ apiOrigin, wsOrigin, devServerOrigin }: CspOptions): 
     `script-src ${scriptSrc.join(' ')}`,
     "worker-src 'self' blob:",
     `connect-src ${connectSrc.join(' ')}`,
-    "img-src 'self' data: blob:",
+    `img-src 'self' data: blob: ${avatarOrigin}`,
     "media-src 'self' blob:",
     "style-src 'self' 'unsafe-inline'",
     "object-src 'none'",

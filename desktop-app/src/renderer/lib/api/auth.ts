@@ -36,6 +36,18 @@ export interface VerificationTokenDto {
 
 export const authApi = {
   me: () => api<UserProfileDto>('/me'),
+  /** UC-AUTH-05 bước 3. Lỗi: VALIDATION_ERROR, CONCURRENT_UPDATE (tải lại hồ sơ). */
+  updateMe: (patch: { fullName?: string; displayName?: string; version: number }) =>
+    api<UserProfileDto>('/me', { method: 'PATCH', body: patch }),
+  /** UC-AUTH-05: png hoặc jpg, tối đa 2 MB. Lỗi: INVALID_AVATAR. */
+  uploadAvatar: (file: File) => {
+    const body = new FormData()
+    body.append('file', file)
+    return api<UserProfileDto>('/me/avatar', { method: 'PUT', body })
+  },
+  /** UC-AUTH-05 A1: thu hồi các phiên khác, giữ phiên này. Lỗi: INVALID_CREDENTIALS, WEAK_PASSWORD. */
+  changeMyPassword: (currentPassword: string, newPassword: string) =>
+    api<void>('/me/password', { method: 'POST', body: { currentPassword, newPassword } }),
   /** UC-AUTH-01 bước 2. Lỗi: EMAIL_ALREADY_REGISTERED, OTP_RATE_LIMITED, EMAIL_DELIVERY_FAILED. */
   requestRegisterOtp: (email: string) =>
     api<OtpSentDto>('/auth/register/otp', { method: 'POST', body: { email }, auth: false }),
