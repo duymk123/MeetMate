@@ -10,6 +10,13 @@ import { ApiError, toApiError, type ErrorMessages } from './errors'
 
 const PREFIX = '/api/v1'
 
+/** Header và mốc giờ máy (epoch ms) của một phản hồi, cho việc cần đọc header như ước lệch giờ (audio/clock.ts). */
+export interface ResponseInfo {
+  headers: Headers
+  sentAt: number
+  receivedAt: number
+}
+
 export interface RequestOptions {
   /** Mặc định GET. */
   method?: string
@@ -22,6 +29,8 @@ export interface RequestOptions {
   signal?: AbortSignal
   /** Câu báo lỗi cho mã lỗi riêng của miền, đè lên bảng chung trong errors.ts. */
   errorMessages?: ErrorMessages
+  /** Gọi với mỗi phản hồi nhận được, kể cả lượt gửi lại sau 401. Chỉ thấy header CORS của Gateway cho lộ ra. */
+  onResponse?: (info: ResponseInfo) => void
 }
 
 function buildUrl(path: string, query: RequestOptions['query']): URL {
@@ -66,13 +75,17 @@ function endSession(): void {
 async function send(url: URL, init: RequestInit, token: string | null, options: RequestOptions): Promise<Response> {
   const headers = new Headers(init.headers)
   if (token) headers.set('Authorization', `Bearer ${token}`)
+  const sentAt = Date.now()
+  let response: Response
   try {
-    return await fetch(url, { ...init, headers })
+    response = await fetch(url, { ...init, headers })
   } catch (error) {
     // Hủy do TanStack Query hay người dùng: giữ nguyên lỗi hủy.
     if (options.signal?.aborted) throw error
     throw new ApiError({ code: 'NETWORK_ERROR', status: 0 }, options.errorMessages)
   }
+  options.onResponse?.({ headers: response.headers, sentAt, receivedAt: Date.now() })
+  return response
 }
 
 /** Trả JSON hoặc undefined (204, body rỗng). Lỗi luôn là ApiError mang `code`. */

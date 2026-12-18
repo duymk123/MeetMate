@@ -31,6 +31,9 @@ const api: MeetmateApi = {
   link: {
     onOpen: (listener) => listen<LinkOpen>(IPC.linkOpen, listener),
   },
+  capture: {
+    allowLoopback: (params) => ipcRenderer.invoke(IPC.captureLoopbackAllow, params),
+  },
 }
 
 contextBridge.exposeInMainWorld('meetmate', api)

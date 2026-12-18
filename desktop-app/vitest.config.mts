@@ -26,6 +26,9 @@ export default defineConfig({
           environment: 'jsdom',
           include: ['src/renderer/**/*.test.{ts,tsx}'],
           setupFiles: ['src/renderer/test/setup.ts'],
+          // Test luồng màn hình (user-event qua nhiều bước) chạy riêng khoảng 1 giây, chạy song song cả bộ thì có lúc
+          // quá 5 giây mặc định. Mức chờ của findBy*, waitFor đặt trong test/setup.ts.
+          testTimeout: 15_000,
         },
       },
     ],

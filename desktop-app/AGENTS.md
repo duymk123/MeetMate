@@ -35,15 +35,17 @@ desktop-app/
     └── renderer/
         ├── app/                 # routes.tsx, guards.tsx, nav.ts, layouts/, <miền>/<tên>-page.tsx
         ├── components/ui/       # shadcn/ui, sinh bằng CLI
-        ├── components/features/ # component nghiệp vụ theo miền
+        ├── components/features/ # component nghiệp vụ theo miền; meeting/mic-level-meter.tsx
+        ├── audio/               # thu âm: session.ts (phiên gửi audio), devices.ts (chọn mic, mức mic), clock.ts
         ├── hooks/use-api.ts     # useSession, useHasRole, useAction
         ├── hooks/use-unread-count.ts
         ├── lib/api/             # client.ts, errors.ts, một file mỗi miền (auth.ts, teams.ts...)
         ├── lib/auth/            # session.ts, session-actions.ts (đăng nhập, đăng xuất), access-token.ts
-        ├── lib/realtime/        # realtime.ts (STOMP, nối lại), connection.ts (kết nối dùng chung theo phiên)
+        ├── lib/realtime/        # realtime.ts (STOMP, nối lại), connection.ts (kết nối dùng chung theo phiên),
+        │                        # audio-stream.ts (/ws/audio, bộ đệm V09, nối lại)
         ├── lib/notifications/   # khi nào hiện thông báo Windows, cuộc họp đang mở (A3)
         ├── lib/deep-links.ts    # link:open từ main, RootLayout mở
-        ├── lib/desktop.ts       # window.meetmate.notify, tray, link
+        ├── lib/desktop.ts       # window.meetmate.notify, tray, link, capture
         ├── lib/store.ts
         ├── schemas/forms.ts     # schema Zod của form
         └── types/
@@ -127,6 +129,26 @@ Kết nối STOMP `/ws/realtime` tự mở khi đăng nhập, đóng khi đăng 
 | Mở `Notification.link` ở SCR-18 | `parseDeepLink(link)` từ `@shared/deep-link` trả đường dẫn trong app, hoặc `null` khi link sai (không mở). Rồi `navigate(path)` |
 | Test | Hub STOMP giả ở `test/fake-stomp.ts` (`FakeStompBroker`), mẫu dùng ở `components/features/shell/live-notifications.test.tsx` |
 
+## Thu âm
+
+Phòng họp gửi audio qua `/ws/audio` khi cuộc họp `LIVE` và `JoinResult.sendsAudio` đúng (mục "Thu âm" của desktop.md, UC-MEET-05 bước 5, UC-TRANS-01). Mỗi lúc chỉ có một phiên audio: mở phiên mới thì phiên cũ tự đóng. Phiên tự gửi token mới khi main làm mới token, tự đóng khi đăng xuất. Màn hình không mở mic hay WebSocket riêng.
+
+| Việc | Gọi |
+|---|---|
+| Chọn mic ở SCR-10 | `useAudioInputs()` từ `@/audio/devices` trả `{ inputs, refresh }`, tự cập nhật khi cắm, rút thiết bị. Tên mic chỉ có sau khi người dùng cho phép mic: gọi `refresh()` khi `useMicLevel` báo `open`. Lưu lựa chọn bằng `setPreferredMic(deviceId)`, `null` là mic mặc định của Windows; đọc lại bằng `getPreferredMic()` |
+| Thanh mức mic ở SCR-10 | `const mic = useMicLevel(deviceId, enabled)` rồi `<MicLevelMeter level={mic.level} />` từ `components/features/meeting/mic-level-meter.tsx`. `mic.error` là mã `CaptureError` (dòng "Lỗi mic"). Hook chỉ đo, không gửi audio; đặt `enabled` sai trước khi mở phiên audio, vì phiên tự mở mic |
+| Độ lệch đồng hồ | Gọi `POST /meetings/{id}/join` với `onResponse: (info) => (clockOffsetMs = clockOffsetFrom(info))` (`clockOffsetFrom` ở `@/audio/clock`). Gateway chưa cho đọc header `Date` thì được 0, tức tin đồng hồ Windows |
+| Vào phòng | `startAudioSession({ meetingId, startedAt: meeting.startedAt, captureMode: meeting.captureMode, deviceId: getPreferredMic(), clockOffsetMs, paused: meeting.status === 'PAUSED', muted, onEvent })` từ `@/audio/session`, sau khi `join` trả về |
+| Lỗi mic | `startAudioSession` ném `CaptureError` có `code`: `MIC_PERMISSION_DENIED` (hướng dẫn mở cài đặt quyền mic của Windows), `MIC_NOT_FOUND` (mic đã chọn không còn: gọi lại với `deviceId: null`), `MIC_UNAVAILABLE`, `LOOPBACK_UNAVAILABLE`, `AUDIO_UNAVAILABLE`. Người dùng vẫn ở trong phòng, không gửi audio (UC-MEET-05 E5) |
+| Tạm dừng, tiếp tục (UC-MEET-07) | Topic trạng thái báo `PAUSED`: `session.pause(offsetMs)` với `offsetMs` của `MeetingStateMessage`; `LIVE` lại: `session.resume()` |
+| Nút "Tắt mic MeetMate" (UC-MEET-05 A5) | `session.setMuted(true)` hoặc `false`. Kết nối và mic vẫn mở |
+| Rời phòng | `await session.stop()`. `activeAudioSession()` trả phiên đang chạy, ví dụ để hỏi lại khi đăng xuất giữa họp |
+| Trạng thái kết nối, chỉ báo đang nói | `useStore(session.status)` (`connecting`, `streaming`, `reconnecting`, `stopped`) và `useStore(session.level)` (RMS 0 đến 1, mỗi 50 ms), `useStore` từ `@/lib/store` |
+| Sự kiện `onEvent` | `partial` (bản tạm của chính người nói: `text`, `startMs`; không ghi ra log); `lagging` (UC-TRANS-01 A7); `dropped` (đầy bộ đệm 60 giây: hiện "Mất một phần âm thanh"); `mic-ended` (mic bị rút giữa họp: mở lại phiên với mic khác); `stopped` (phiên đã tự đóng, kèm `reason` ở dòng dưới) |
+| Lý do `stopped` | `MEETING_ENDED` (4410, UC-TRANS-01 E3), `FORBIDDEN` (4403, rời phòng, E4), `RELOAD_STATE` (4409, `detail` là `CONSENT_REQUIRED`, `INVALID_STATE` hoặc `AUDIO_SOURCE_NOT_ALLOWED`: tải lại trạng thái cuộc họp), `DUPLICATE_STREAM` (4429, đã có luồng khác của người này), `PROTOCOL_MISMATCH` (ai-service đổi định dạng audio), `NO_SESSION` (hết phiên đăng nhập) |
+| `HOST_LOOPBACK` | Phiên tự lấy thêm âm thanh hệ thống qua `capture:loopback-allow`. Màn hình không gọi `getDisplayMedia` |
+| Test | Server `/ws/audio` giả ở `test/fake-audio-server.ts` (`FakeAudioServer`), mẫu dùng ở `audio/session.test.ts`: truyền `deps` thứ hai cho `startAudioSession` với `openCapture` giả |
+
 ## Quy tắc
 
 - Gọi REST qua `lib/api` (mục "Gọi API" ở trên). Component không gọi `fetch`, ESLint báo lỗi nếu gọi (DA-3).
@@ -147,7 +169,7 @@ Kết nối STOMP `/ws/realtime` tự mở khi đăng nhập, đóng khi đăng 
 |---|---|
 | Sửa `src/main`, `src/preload`, `src/shared/ipc.ts`, `electron.vite.config.ts`, `electron-builder.yml`, `tooling/` | Cấu hình bảo mật và hợp đồng IPC dùng chung cho cả app |
 | Thêm kênh IPC (chọn file, thông báo Windows, ...) | Kênh phải có trong bảng IPC của desktop.md. Chưa có thì sửa desktop.md trước, trong cùng PR |
-| Dùng quyền trình duyệt khác mic, camera và ghi clipboard, ví dụ đọc clipboard, thông báo trình duyệt | Main từ chối mọi quyền khác `media` và `clipboard-sanitized-write`. Sửa bảng "Cấu hình bảo mật Electron" của desktop.md trước |
+| Dùng quyền trình duyệt khác mic, camera và ghi clipboard, ví dụ đọc clipboard, thông báo trình duyệt | Main từ chối mọi quyền khác `media` và `clipboard-sanitized-write`; `display-capture` chỉ cấp trong lượt `capture:loopback-allow` của phiên audio. Sửa bảng "Cấu hình bảo mật Electron" của desktop.md trước |
 | Gọi tới địa chỉ ngoài Gateway, nạp script hay ảnh từ mạng | CSP chặn. Sửa CSP trong desktop.md trước |
 
 ## Bản dev, preview và bản cài

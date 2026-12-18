@@ -3,9 +3,9 @@
 // để preload chỉ gói tên kênh, không gói Zod.
 // Muốn thêm kênh khác bảng IPC trong desktop.md thì sửa desktop.md trước, trong cùng PR.
 
-import type { LoginParams, NotifyParams, RegisterParams, TrayUnreadParams } from './ipc-schemas'
+import type { LoginParams, LoopbackAllowParams, NotifyParams, RegisterParams, TrayUnreadParams } from './ipc-schemas'
 
-export type { LoginParams, NotifyParams, RegisterParams, TrayUnreadParams }
+export type { LoginParams, LoopbackAllowParams, NotifyParams, RegisterParams, TrayUnreadParams }
 
 export const IPC = {
   authLogin: 'auth:login',
@@ -17,6 +17,7 @@ export const IPC = {
   notifyShow: 'notify:show',
   trayUnread: 'tray:unread',
   linkOpen: 'link:open',
+  captureLoopbackAllow: 'capture:loopback-allow',
 } as const
 
 /**
@@ -91,10 +92,19 @@ export interface MeetmateLinkApi {
   onOpen(listener: (event: LinkOpen) => void): () => void
 }
 
+/**
+ * Nhóm `capture`: thu âm hệ thống ở HOST_LOOPBACK. Gọi ngay trước `getDisplayMedia`; ngoài lượt cho phép này main
+ * từ chối mọi yêu cầu chụp màn hình. Tham số sai thì main bỏ qua và `getDisplayMedia` bị từ chối.
+ */
+export interface MeetmateCaptureApi {
+  allowLoopback(params: LoopbackAllowParams): Promise<void>
+}
+
 /** Các hàm preload công bố ở `window.meetmate`. Renderer không có cách nào khác để nói chuyện với main. */
 export interface MeetmateApi {
   auth: MeetmateAuthApi
   notify: MeetmateNotifyApi
   tray: MeetmateTrayApi
   link: MeetmateLinkApi
+  capture: MeetmateCaptureApi
 }

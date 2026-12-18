@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url'
 import {
   app,
   BrowserWindow,
+  desktopCapturer,
   ipcMain,
   Menu,
   nativeImage,
@@ -25,15 +26,19 @@ import { IPC, type LinkOpen } from '../shared/ipc'
 import { createAuthClient } from './auth/auth-client'
 import { createAuthManager, type AuthManager } from './auth/auth-manager'
 import { createTokenStore } from './auth/token-store'
+import { createLoopbackGate } from './capture/loopback-gate'
 import { deepLinkFromArgv } from './deep-link'
 import { registerAuthIpc } from './ipc/auth'
+import { registerCaptureIpc } from './ipc/capture'
 import { registerNotifyIpc } from './ipc/notify'
 import { createLinkRelay } from './link-relay'
 import { createNotifier } from './notifications'
+import { createLoopbackHandler } from './platform/win32/loopback'
 import { profileUserDataDir, resolveProfile } from './profile'
 import {
   devServerSource,
   fileSource,
+  isAppOrigin,
   isAppUrl,
   isSafeExternalUrl,
   shouldGrantPermission,
@@ -67,6 +72,8 @@ let mainWindow: BrowserWindow | null = null
 let quitting = false
 /** `link:open` tới trang của cửa sổ chính; link đến trước khi trang tải xong thì chờ. */
 const links = createLinkRelay((link) => mainWindow?.webContents.send(IPC.linkOpen, link))
+/** Lượt cho phép thu âm hệ thống ở HOST_LOOPBACK (capture:loopback-allow). */
+const loopbackGate = createLoopbackGate()
 /** Giữ tham chiếu để icon khay không bị dọn rác. */
 let tray: Tray | null = null
 let unread = 0
@@ -88,6 +95,9 @@ function createMainWindow(): BrowserWindow {
       webSecurity: true,
       webviewTag: false,
       devTools: !app.isPackaged,
+      // Phòng họp (SCR-11) ở trong cửa sổ này và vẫn chạy khi cửa sổ thu nhỏ hay ẩn xuống khay: không làm chậm timer
+      // của gửi audio, nối lại, heartbeat (mục "Realtime" của desktop.md).
+      backgroundThrottling: false,
     },
   })
   win.once('ready-to-show', () => win.show())
@@ -128,13 +138,37 @@ function hardenWebContents(contents: WebContents): void {
   })
 }
 
-/** Chỉ cho mic, camera, ghi clipboard từ nguồn giao diện; mọi quyền khác bị từ chối. */
+/**
+ * Chỉ cho mic, camera, ghi clipboard từ nguồn giao diện; chụp màn hình chỉ trong lượt cho phép thu âm hệ thống.
+ * Mọi quyền khác bị từ chối.
+ */
 function restrictPermissions(ses: Session): void {
   ses.setPermissionRequestHandler((_contents, permission, callback, details) => {
-    callback(shouldGrantPermission(permission, details.requestingUrl, rendererSource))
+    callback(shouldGrantPermission(permission, details.requestingUrl, rendererSource, loopbackGate.isOpen()))
   })
   ses.setPermissionCheckHandler((_contents, permission, requestingOrigin) =>
-    shouldGrantPermissionCheck(permission, requestingOrigin, rendererSource),
+    shouldGrantPermissionCheck(permission, requestingOrigin, rendererSource, loopbackGate.isOpen()),
+  )
+}
+
+/** Thu âm hệ thống ở HOST_LOOPBACK (mục "Thu âm" của desktop.md). Ngoài Windows, getDisplayMedia bị từ chối. */
+function startCapture(ses: Session): void {
+  registerCaptureIpc(
+    ipcMain,
+    {
+      allowLoopback: () => loopbackGate.allow(),
+      warn: (message) => console.warn(`[capture] ${message}`),
+    },
+    isTrustedSender,
+  )
+  if (process.platform !== 'win32') return
+  ses.setDisplayMediaRequestHandler(
+    createLoopbackHandler({
+      gate: loopbackGate,
+      getScreens: () => desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } }),
+      isAppOrigin: (origin) => isAppOrigin(origin, rendererSource),
+      warn: (message) => console.warn(`[capture] ${message}`),
+    }),
   )
 }
 
@@ -295,6 +329,7 @@ if (!app.requestSingleInstanceLock()) {
   void app.whenReady().then(() => {
     if (app.isPackaged) Menu.setApplicationMenu(null)
     restrictPermissions(session.defaultSession)
+    startCapture(session.defaultSession)
     const auth = startAuth()
     startNotifications()
     startTray(auth)

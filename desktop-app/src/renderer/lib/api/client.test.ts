@@ -3,7 +3,7 @@ import { clearAccessToken, setAccessToken } from '@/lib/auth/access-token'
 import { session } from '@/lib/auth/session'
 import { installFakeAuthBridge, removeFakeAuthBridge } from '@/test/fake-auth-bridge'
 import type { SessionUser } from '@/types'
-import { api } from './client'
+import { api, type ResponseInfo } from './client'
 
 const user: SessionUser = {
   userId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
@@ -151,5 +151,23 @@ describe('api', () => {
     setAccessToken({ accessToken: 'access-1', expiresIn: 300 })
     stubFetch(() => new Response(null, { status: 204 }))
     expect(await api('/teams/1/invite-code', { method: 'DELETE' })).toBeUndefined()
+  })
+
+  it('onResponse nhận header và mốc giờ gửi, nhận của cả phản hồi lỗi', async () => {
+    setAccessToken({ accessToken: 'access-1', expiresIn: 300 })
+    stubFetch(
+      () => Response.json({}, { headers: { Date: 'Sat, 19 Dec 2026 02:00:00 GMT' } }),
+      () => new Response(null, { status: 503 }),
+    )
+    const infos: { date: string | null; sentAt: number; receivedAt: number }[] = []
+    const onResponse = ({ headers, sentAt, receivedAt }: ResponseInfo) =>
+      infos.push({ date: headers.get('Date'), sentAt, receivedAt })
+    const before = Date.now()
+    await api('/meetings/1/join', { method: 'POST', onResponse })
+    await expect(api('/teams', { onResponse })).rejects.toMatchObject({ code: 'SERVICE_UNAVAILABLE' })
+    expect(infos).toHaveLength(2)
+    expect(infos[0]?.date).toBe('Sat, 19 Dec 2026 02:00:00 GMT')
+    expect(infos[0]?.sentAt).toBeGreaterThanOrEqual(before)
+    expect(infos[0]?.receivedAt).toBeGreaterThanOrEqual(infos[0]?.sentAt ?? Infinity)
   })
 })
