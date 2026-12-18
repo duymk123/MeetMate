@@ -6,7 +6,7 @@
 | Nhánh | `dev/truong` |
 | Tài liệu | [desktop.md](../docs/architecture/desktop.md), [focus-engine.md](../docs/architecture/focus-engine.md), mục 17 [COMMON-ARCHITECTURE.md](../COMMON-ARCHITECTURE.md) |
 
-Khung desktop đã có (NEN-DESK-01). Phiên đăng nhập và API client đã có (NEN-DESK-02). Realtime, thông báo Windows, khay, deep link đang làm (NEN-DESK-03). Cách gắn màn hình mới, gọi API, gọi đăng nhập, nghe realtime ở [AGENTS.md](AGENTS.md).
+Khung desktop đã có (NEN-DESK-01). Phiên đăng nhập và API client đã có (NEN-DESK-02). Realtime, thông báo Windows, khay, deep link đang chờ review (NEN-DESK-03). Cách gắn màn hình mới, gọi API, gọi đăng nhập, nghe realtime ở [AGENTS.md](AGENTS.md).
 
 File này ghi phần code đã làm của khung desktop. Mỗi người tự làm màn hình cho use case của mình và ghi tiến độ màn hình ở file TIEN-DO.md của service mình. Link PR, kết quả review và ngày merge vẫn ghi ở file chia việc trên Google Sheet. Cách cập nhật file này ở mục "Cập nhật file tiến độ" của [WORKFLOW.md](../WORKFLOW.md).
 
@@ -20,7 +20,7 @@ Việc nền không có dòng riêng trên file chia việc. Người phụ trá
 |---|---|---|---|---|
 | NEN-DESK-01 | 1 | Khung desktop-app | M | Đã merge |
 | NEN-DESK-02 | 1 | Phiên đăng nhập và API client | M | Đã merge |
-| NEN-DESK-03 | 2 | Realtime, thông báo, deep link | M | Đang làm |
+| NEN-DESK-03 | 2 | Realtime, thông báo, deep link | M | Chờ review |
 | NEN-DESK-04 | 2 | Thu âm và gửi audio | M | Chưa bắt đầu |
 | NEN-DESK-05 | 5 | Đóng gói bộ cài Windows | M | Chưa bắt đầu |
 
