@@ -22,6 +22,7 @@ export function TeamDetailPage() {
         {query.data.description && <p>{query.data.description}</p>}
         <p>{query.data.memberCount}/{query.data.memberLimit} thành viên · {query.data.timezone}</p>
         <p>Vai trò của bạn: {query.data.myRole === 'OWNER' ? 'Trưởng nhóm' : 'Thành viên'}</p>
+        <Link to={'/teams/' + encodeURIComponent(teamId) + '/settings'} className="text-sm underline">Cài đặt nhóm</Link>
         <TeamMembersPanel key={teamId} team={query.data} />
         {query.data.myRole === 'OWNER' && query.data.memberCount === 1 && <p>Mời thành viên để bắt đầu làm việc cùng nhóm.</p>}
         {query.data.myRole === 'OWNER' && <>

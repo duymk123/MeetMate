@@ -21,6 +21,10 @@ public enum ErrorCode {
     INVITATION_NOT_FOUND(404),
     INVITATION_EXPIRED(410),
     INVALID_STATE(409),
+    /** UC-TEAM-06 E2: mục ngoại lệ không có trong danh mục của focus-service. */
+    UNKNOWN_APP_CATEGORY(400),
+    /** focus-service không trả lời khi kiểm danh mục. */
+    FOCUS_SERVICE_UNAVAILABLE(503),
     /** Sai version (khóa lạc quan), lock timeout hoặc deadlock; thử lại an toàn. */
     CONCURRENT_UPDATE(409),
     RATE_LIMITED(429),
