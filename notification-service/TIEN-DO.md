@@ -37,7 +37,7 @@ Mã việc lấy theo file chia việc. Cột "Cần nền" là việc nền ph�
 
 | Mã việc | Use case | Tên | Giai đoạn | Trạng thái | Cần nền |
 |---|---|---|---|---|---|
-| MINH-13 | UC-TEAM-02 | Mời thành viên qua email hoặc mã mời | 1 | Đang làm | NEN-NOTI-01 |
+| MINH-13 | UC-TEAM-02 | Mời thành viên qua email hoặc mã mời | 1 | Chờ review | NEN-NOTI-01 |
 | MINH-16 | UC-NOTI-01 | Nhận thông báo trong ứng dụng và thông báo hệ điều hành | 2 | Chưa bắt đầu | NEN-MEET-02 (kiểm quyền SUBSCRIBE), NEN-DESK-03 (desktop-app) |
 | MINH-17 | UC-MEET-01 | Lên lịch cuộc họp | 2 | Chưa bắt đầu | NEN-TEAM-01 (team-service) |
 | MINH-18 | UC-MEET-06 | Bắt đầu cuộc họp | 2 | Chưa bắt đầu | |
