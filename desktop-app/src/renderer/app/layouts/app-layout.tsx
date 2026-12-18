@@ -1,16 +1,14 @@
 import { cn } from 'cn'
 import { NavLink, Outlet } from 'react-router'
 import { navItems, visibleNavItems } from '@/app/nav'
-import { Button } from '@/components/ui/button'
-import { useAction, useSession } from '@/hooks/use-api'
-import { logout } from '@/lib/auth/session-actions'
+import { AccountMenu } from '@/components/features/shell/account-menu'
+import { useSession } from '@/hooks/use-api'
 
 /** Khung của màn hình sau đăng nhập: thanh bên, đầu trang, vùng nội dung. */
 export function AppLayout() {
   const state = useSession()
   const user = state.status === 'authenticated' ? state.user : null
   const items = visibleNavItems(navItems, user?.roles ?? [])
-  const { busy, run } = useAction()
 
   return (
     <div className="flex h-screen">
@@ -37,12 +35,9 @@ export function AppLayout() {
         </nav>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Nút đăng xuất tạm của NEN-DESK-02. Minh thay bằng menu tài khoản, kèm hỏi lại khi đang họp (UC-AUTH-03 A1). */}
+        {/* Hỏi lại khi đang trong cuộc họp LIVE (UC-AUTH-03 A1) thêm khi có phòng họp trực tiếp. */}
         <header className="flex h-14 shrink-0 items-center justify-end gap-3 border-b px-6">
-          {user && <span className="text-sm font-medium">{user.displayName}</span>}
-          <Button variant="ghost" size="sm" disabled={busy} onClick={() => void run(logout)}>
-            Đăng xuất
-          </Button>
+          {user && <AccountMenu user={user} />}
         </header>
         <main className="flex-1 overflow-y-auto p-6">
           <Outlet />

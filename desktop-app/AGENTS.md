@@ -96,7 +96,7 @@ Main giữ refresh token và tự làm mới (C08). Renderer chỉ có access to
 | Việc | Gọi |
 |---|---|
 | SCR-01 đăng nhập (UC-AUTH-02) | `login({ email, password, remember })` trong `lib/auth/session-actions.ts`. Lỗi ném `ApiError`: `INVALID_CREDENTIALS`, `ACCOUNT_TEMPORARILY_LOCKED` (kèm `retryAfterSeconds`), `ACCOUNT_DISABLED`, `IDENTITY_PROVIDER_UNAVAILABLE`, `VALIDATION_ERROR`, `NETWORK_ERROR`. Thành công trả `{ warning }`; `warning` khác null thì báo cho người dùng (E4). Guard tự mở trang định vào |
-| Đăng xuất (UC-AUTH-03) | `logout()` trong cùng file. Nút tạm ở đầu trang `AppLayout`; menu tài khoản và hỏi lại khi đang họp thuộc MINH-03 |
+| Đăng xuất (UC-AUTH-03) | `logout()` trong cùng file, gọi từ menu tài khoản (`components/features/shell/account-menu.tsx`). Hỏi lại khi đang trong cuộc họp `LIVE` (UC-AUTH-03 A1) thêm khi có phòng họp trực tiếp |
 | Đọc người dùng hiện tại | `useSession()`, `useHasRole('ADMIN')` |
 | Mở app | `main.tsx` gọi `bootstrapSession()`. Mất mạng thì màn hình chờ có nút "Thử lại" |
 

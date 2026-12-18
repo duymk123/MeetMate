@@ -34,6 +34,13 @@ public class DesktopSessionController {
         return tokens(sessions.refresh(request.refreshToken()));
     }
 
+    /** POST /api/v1/auth/desktop/logout. Mục đích: kết thúc phiên Keycloak (UC-AUTH-03). Trả 204 cả khi token đã hết hạn. */
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout(@Valid @RequestBody RefreshTokenRequest request) {
+        sessions.logout(request.refreshToken());
+        return ResponseEntity.noContent().build();
+    }
+
     /** Response có token không được lưu ở cache nào. */
     private static ResponseEntity<DesktopTokenResponse> tokens(DesktopTokenResponse body) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);

@@ -9,4 +9,6 @@ public interface SessionService {
     DesktopTokenResponse login(LoginRequest request);
 
     DesktopTokenResponse refresh(String refreshToken);
+
+    void logout(String refreshToken);
 }

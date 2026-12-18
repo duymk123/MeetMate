@@ -92,6 +92,15 @@ public class SessionServiceImpl implements SessionService {
         }
     }
 
+    /**
+     * UC-AUTH-03 bước 3. Token đã hết hạn hoặc phiên đã kết thúc vẫn coi là đăng xuất xong; chỉ Keycloak không phản
+     * hồi mới lỗi. Desktop đã xóa phiên trên máy trước khi gọi (E1).
+     */
+    @Override
+    public void logout(String refreshToken) {
+        keycloak.logout(refreshToken);
+    }
+
     private static BusinessException invalidCredentials() {
         return new BusinessException(ErrorCode.INVALID_CREDENTIALS, "Invalid email or password");
     }
