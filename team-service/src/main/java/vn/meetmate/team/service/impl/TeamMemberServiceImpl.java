@@ -67,6 +67,25 @@ public class TeamMemberServiceImpl implements TeamMemberService {
                 "reason", "REMOVED_BY_OWNER", "removedBy", actor, "ownerId", team.getOwnerId()));
     }
 
+    /**
+     * UC-TEAM-05: khóa dòng teams như khi xóa hay chuyển quyền, nên vai trò không đổi giữa lúc kiểm và lúc xóa.
+     * Người ngoài nhóm nhận 404 như mọi tài nguyên của nhóm.
+     */
+    @Override
+    @Transactional
+    public void leave(UUID teamId, UUID actor) {
+        Team team = teams.lockById(teamId).orElseThrow(TeamMemberServiceImpl::groupNotFound);
+        var membership = teams.membership(actor.toString(), teamId.toString())
+                .orElseThrow(TeamMemberServiceImpl::groupNotFound);
+        if ("OWNER".equals(membership.getMyRole())) {
+            throw new BusinessException(ErrorCode.OWNER_CANNOT_LEAVE, "Hãy chuyển quyền trưởng nhóm trước khi rời nhóm");
+        }
+        if (teams.removeMember(teamId.toString(), actor.toString()) != 1) throw groupNotFound();
+        outbox.append(KafkaTopics.TEAM_MEMBER_REMOVED, teamId, clock.instant(), Map.of(
+                "teamId", teamId, "teamName", team.getName(), "userId", actor,
+                "reason", "LEFT", "removedBy", actor, "ownerId", team.getOwnerId()));
+    }
+
     @Override
     @Transactional
     public TeamDetail transfer(UUID teamId, UUID actor, UUID target) {

@@ -14,6 +14,8 @@ public enum ErrorCode {
     IDEMPOTENCY_KEY_REUSED(409),
     TEAM_MEMBER_LIMIT_REACHED(409),
     CANNOT_REMOVE_SELF(409),
+    /** UC-TEAM-05: trưởng nhóm phải chuyển quyền trước khi rời. */
+    OWNER_CANNOT_LEAVE(409),
     NOT_A_TEAM_MEMBER(400),
     ALREADY_TEAM_MEMBER(409),
     INVITATION_NOT_FOUND(404),

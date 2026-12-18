@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { InvitationPanel } from '@/components/features/teams/invitation-panel'
+import { LeaveTeamButton } from '@/components/features/teams/leave-team-button'
 import { TeamMembersPanel } from '@/components/features/teams/team-members-panel'
 import { Link, useParams } from 'react-router'
 import { teamsApi } from '@/lib/api/teams'
@@ -29,6 +30,7 @@ export function TeamDetailPage() {
           </Button>
           {invitingTeam === teamId && <InvitationPanel key={teamId} teamId={teamId} />}
         </>}
+        <LeaveTeamButton key={'leave-' + teamId} team={query.data} />
       </>}
     </section>
   )

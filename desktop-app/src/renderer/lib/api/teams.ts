@@ -19,6 +19,9 @@ export type TeamDetail = TeamSummary & {
 
 export type CreateTeam = { name: string; description?: string; timezone: string }
 
+/** UC-TEAM-05 E1: trưởng nhóm muốn rời thì chuyển quyền trước. */
+export const OWNER_LEAVE_HINT = 'Bạn là trưởng nhóm. Hãy chuyển quyền trưởng nhóm cho một thành viên trước khi rời nhóm.'
+
 // Câu báo lỗi riêng của team-service, đè lên bảng chung trong errors.ts.
 const teamErrors: ErrorMessages = {
   TEAM_MEMBER_LIMIT_REACHED: 'Số thành viên và lời mời đang chờ đã đạt giới hạn nhóm.',
@@ -26,6 +29,7 @@ const teamErrors: ErrorMessages = {
   CONCURRENT_UPDATE: 'Nhóm vừa thay đổi. Vui lòng thử lại.',
   IDEMPOTENCY_KEY_REUSED: 'Khóa tạo nhóm đã được dùng cho nội dung khác.',
   CANNOT_REMOVE_SELF: 'Bạn cần chuyển quyền trưởng nhóm trước khi rời nhóm.',
+  OWNER_CANNOT_LEAVE: OWNER_LEAVE_HINT,
   NOT_A_TEAM_MEMBER: 'Người được chọn không còn là thành viên của nhóm.',
   INVITATION_NOT_FOUND: 'Không tìm thấy lời mời hoặc mã mời.',
   INVITATION_EXPIRED: 'Lời mời hoặc mã mời đã hết hiệu lực.',
