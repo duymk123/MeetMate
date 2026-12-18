@@ -22,6 +22,12 @@ export interface OtpSentDto {
   resendAfterSeconds: number
 }
 
+/** ResetTokenResponse. */
+export interface ResetTokenDto {
+  resetToken: string
+  expiresInSeconds: number
+}
+
 /** VerificationTokenResponse. */
 export interface VerificationTokenDto {
   verificationToken: string
@@ -36,6 +42,15 @@ export const authApi = {
   /** UC-AUTH-01 bước 5. Lỗi: OTP_INVALID (kèm remainingAttempts), OTP_EXPIRED, OTP_ATTEMPTS_EXCEEDED. */
   verifyRegisterOtp: (email: string, otp: string) =>
     api<VerificationTokenDto>('/auth/register/verify', { method: 'POST', body: { email, otp }, auth: false }),
+  /** UC-AUTH-04 bước 2. Luôn 202 dù email có tài khoản hay không (BR-AUTH-05). Lỗi: OTP_RATE_LIMITED. */
+  requestPasswordResetOtp: (email: string) =>
+    api<OtpSentDto>('/auth/password/forgot', { method: 'POST', body: { email }, auth: false }),
+  /** UC-AUTH-04 bước 4. Lỗi như verifyRegisterOtp. */
+  verifyPasswordResetOtp: (email: string, otp: string) =>
+    api<ResetTokenDto>('/auth/password/verify', { method: 'POST', body: { email, otp }, auth: false }),
+  /** UC-AUTH-04 bước 6. Lỗi: WEAK_PASSWORD, VERIFICATION_EXPIRED, IDENTITY_PROVIDER_UNAVAILABLE. */
+  resetPassword: (resetToken: string, newPassword: string) =>
+    api<void>('/auth/password/reset', { method: 'POST', body: { resetToken, newPassword }, auth: false }),
 }
 
 const ROLES: readonly string[] = ['USER', 'ADMIN'] satisfies Role[]

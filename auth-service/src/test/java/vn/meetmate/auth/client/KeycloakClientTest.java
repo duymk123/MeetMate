@@ -196,6 +196,39 @@ class KeycloakClientTest {
     }
 
     @Test
+    void resetPasswordSetsAPermanentCredentialAndMapsThePolicy() {
+        UUID user = UUID.fromString("22222222-2222-4222-8222-222222222222");
+        admin.expect(requestTo(ADMIN + "/users/" + user + "/reset-password")).andExpect(method(HttpMethod.PUT))
+                .andExpect(content().json("{\"type\":\"password\",\"value\":\"Matkhaumoi1\",\"temporary\":false}"))
+                .andRespond(withNoContent());
+        admin.expect(requestTo(ADMIN + "/users/" + user + "/reset-password")).andRespond(withStatus(HttpStatus.BAD_REQUEST)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{\"error\":\"invalidPasswordHistoryMessage\",\"error_description\":\"Invalid password\"}"));
+
+        keycloak.resetPassword(user, "Matkhaumoi1");
+        assertThatThrownBy(() -> keycloak.resetPassword(user, "Matkhaucu1"))
+                .isInstanceOfSatisfying(BusinessException.class, error ->
+                        assertThat(error.getErrorCode()).isEqualTo(ErrorCode.WEAK_PASSWORD));
+        admin.verify();
+    }
+
+    @Test
+    void logsOutEverySessionAndClearsLoginFailures() {
+        UUID user = UUID.fromString("22222222-2222-4222-8222-222222222222");
+        admin.expect(requestTo(ADMIN + "/users/" + user + "/logout")).andExpect(method(HttpMethod.POST))
+                .andRespond(withNoContent());
+        admin.expect(requestTo(ADMIN + "/attack-detection/brute-force/users/" + user))
+                .andExpect(method(HttpMethod.DELETE)).andRespond(withNoContent());
+        admin.expect(requestTo(ADMIN + "/users/" + user + "/logout")).andRespond(withServerError());
+
+        keycloak.logoutAllSessions(user);
+        keycloak.clearLoginFailures(user);
+        assertThatThrownBy(() -> keycloak.logoutAllSessions(user)).isInstanceOfSatisfying(BusinessException.class, error ->
+                assertThat(error.getErrorCode()).isEqualTo(ErrorCode.IDENTITY_PROVIDER_UNAVAILABLE));
+        admin.verify();
+    }
+
+    @Test
     void personNameFitsTheKeycloakUserProfile() {
         assertThat(KeycloakClient.personName("Nguyễn Thị Lan"))
                 .isEqualTo(new KeycloakClient.PersonName("Lan", "Nguyễn Thị"));

@@ -194,6 +194,39 @@ public class KeycloakClient {
     }
 
     /**
+     * Đặt mật khẩu mới (UC-AUTH-04 bước 6, UC-AUTH-05 A1). Keycloak từ chối theo chính sách mật khẩu của realm thì
+     * WEAK_PASSWORD.
+     */
+    public void resetPassword(UUID userId, String password) {
+        Map<String, Object> credential = Map.of("type", "password", "value", password, "temporary", false);
+        try {
+            admin.put().uri("/users/{userId}/reset-password", userId).contentType(MediaType.APPLICATION_JSON)
+                    .body(credential).retrieve().toBodilessEntity();
+        } catch (RestClientResponseException error) {
+            if (error.getStatusCode().value() == HttpStatus.BAD_REQUEST.value()
+                    && error.getResponseBodyAsString().toLowerCase(Locale.ROOT).contains("password")) {
+                throw new BusinessException(ErrorCode.WEAK_PASSWORD, "Password does not meet the policy");
+            }
+            log.warn("Keycloak admin reset-password returned {}", error.getStatusCode().value());
+            throw unavailable();
+        } catch (RestClientException | IllegalStateException error) {
+            log.warn("Keycloak admin reset-password unavailable: {}", error.getClass().getSimpleName());
+            throw unavailable();
+        }
+    }
+
+    /** Thu hồi mọi phiên của user (UC-AUTH-04 hậu điều kiện). */
+    public void logoutAllSessions(UUID userId) {
+        admin("logout-user", () -> admin.post().uri("/users/{userId}/logout", userId).retrieve().toBodilessEntity());
+    }
+
+    /** Gỡ khóa tạm do đăng nhập sai nhiều lần (V03). */
+    public void clearLoginFailures(UUID userId) {
+        admin("clear-brute-force", () -> admin.delete().uri("/attack-detection/brute-force/users/{userId}", userId)
+                .retrieve().toBodilessEntity());
+    }
+
+    /**
      * Họ tên tiếng Việt viết họ trước: từ cuối là firstName, phần còn lại là lastName. Bỏ ký tự Keycloak không nhận;
      * họ tên chỉ một từ thì dùng cho cả hai trường.
      */

@@ -60,7 +60,10 @@ export function RegisterPage() {
             errorAction={(code) =>
               // E1: gợi ý đăng nhập khi email đã có tài khoản.
               code === 'EMAIL_ALREADY_REGISTERED' && (
-                <Link to="/login" className="text-sm underline">Đăng nhập bằng email này</Link>
+                <div className="flex gap-4 text-sm">
+                  <Link to="/login" className="underline">Đăng nhập bằng email này</Link>
+                  <Link to="/forgot-password" className="underline">Quên mật khẩu</Link>
+                </div>
               )
             }
           />

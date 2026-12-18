@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import { z } from 'zod'
@@ -21,6 +21,8 @@ const NEEDS_NEW_CODE = new Set(['OTP_ATTEMPTS_EXCEEDED', 'OTP_EXPIRED'])
 
 interface OtpStepProps {
   email: string
+  /** Câu báo đã gửi mã; mặc định nói đã gửi tới email. */
+  notice?: ReactNode
   resendAfterSeconds: number
   /** Kiểm mã; ném ApiError thì hiện câu báo theo `code`. */
   onVerify(otp: string): Promise<void>
@@ -46,7 +48,7 @@ function useCountdown(initialSeconds: number): [number, (seconds: number) => voi
   return [secondsLeft, restart]
 }
 
-export function OtpStep({ email, resendAfterSeconds, onVerify, onResend, onChangeEmail }: OtpStepProps) {
+export function OtpStep({ email, notice, resendAfterSeconds, onVerify, onResend, onChangeEmail }: OtpStepProps) {
   const [secondsLeft, restartCountdown] = useCountdown(resendAfterSeconds)
   const [resending, setResending] = useState(false)
   const {
@@ -89,7 +91,11 @@ export function OtpStep({ email, resendAfterSeconds, onVerify, onResend, onChang
   return (
     <form noValidate onSubmit={(event) => void handleSubmit(submit)(event)} className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        Đã gửi mã 6 chữ số tới <span className="font-medium text-foreground">{email}</span>. Mã có hiệu lực 5 phút.
+        {notice ?? (
+          <>
+            Đã gửi mã 6 chữ số tới <span className="font-medium text-foreground">{email}</span>. Mã có hiệu lực 5 phút.
+          </>
+        )}
       </p>
       <div className="space-y-2">
         <Label htmlFor="otp-code">Mã xác minh</Label>

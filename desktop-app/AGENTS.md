@@ -97,6 +97,7 @@ Main giữ refresh token và tự làm mới (C08). Renderer chỉ có access to
 |---|---|
 | SCR-01 đăng nhập (UC-AUTH-02) | `login({ email, password, remember })` trong `lib/auth/session-actions.ts`. Lỗi ném `ApiError`: `INVALID_CREDENTIALS`, `ACCOUNT_TEMPORARILY_LOCKED` (kèm `retryAfterSeconds`), `ACCOUNT_DISABLED`, `IDENTITY_PROVIDER_UNAVAILABLE`, `VALIDATION_ERROR`, `NETWORK_ERROR`. Thành công trả `{ warning }`; `warning` khác null thì báo cho người dùng (E4). Guard tự mở trang định vào |
 | SCR-02 đăng ký (UC-AUTH-01) | `authApi.requestRegisterOtp`, `authApi.verifyRegisterOtp` trong `lib/api/auth.ts` gọi thẳng REST; bước cuối gọi `register({ verificationToken, fullName, displayName, password })` trong `lib/auth/session-actions.ts` (IPC `auth:register`). Bước email và OTP dùng lại được: `components/features/auth/email-step.tsx`, `otp-step.tsx` |
+| SCR-03 quên mật khẩu (UC-AUTH-04) | `authApi.requestPasswordResetOtp`, `verifyPasswordResetOtp`, `resetPassword` trong `lib/api/auth.ts`, gọi thẳng REST. Bước gửi mã luôn thành công (BR-AUTH-05): màn hình không nói email có tài khoản hay không |
 | Đăng xuất (UC-AUTH-03) | `logout()` trong cùng file, gọi từ menu tài khoản (`components/features/shell/account-menu.tsx`). Hỏi lại khi đang trong cuộc họp `LIVE` (UC-AUTH-03 A1) thêm khi có phòng họp trực tiếp |
 | Đọc người dùng hiện tại | `useSession()`, `useHasRole('ADMIN')` |
 | Mở app | `main.tsx` gọi `bootstrapSession()`. Mất mạng thì màn hình chờ có nút "Thử lại" |

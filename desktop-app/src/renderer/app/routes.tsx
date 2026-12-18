@@ -1,4 +1,5 @@
 import { Navigate, type RouteObject } from 'react-router'
+import { ForgotPasswordPage } from '@/app/auth/forgot-password-page'
 import { LoginPage } from '@/app/auth/login-page'
 import { RegisterPage } from '@/app/auth/register-page'
 import { NotFoundPage } from '@/app/errors/not-found-page'
@@ -26,6 +27,7 @@ export const routes: RouteObject[] = [
             children: [
               { path: 'login', element: <LoginPage /> },
               { path: 'register', element: <RegisterPage /> },
+              { path: 'forgot-password', element: <ForgotPasswordPage /> },
             ],
           },
         ],
