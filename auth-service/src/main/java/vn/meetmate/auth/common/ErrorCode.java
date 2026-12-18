@@ -17,7 +17,18 @@ public enum ErrorCode {
     RATE_LIMITED(429),
     INTERNAL_ERROR(500),
     /** Service phụ thuộc tạm thời không phản hồi. */
-    SERVICE_UNAVAILABLE(503);
+    SERVICE_UNAVAILABLE(503),
+
+    /** UC-AUTH-02 E1: sai email hoặc mật khẩu, không nói rõ sai trường nào. */
+    INVALID_CREDENTIALS(401),
+    /** Refresh token hết hạn, đã dùng hoặc phiên đã bị thu hồi (BR-AUTH-06). */
+    INVALID_REFRESH_TOKEN(401),
+    /** Tài khoản bị admin khóa (UC-AUTH-02 E3). */
+    ACCOUNT_DISABLED(403),
+    /** Khóa tạm sau 5 lần đăng nhập sai (C15 V03), kèm retryAfterSeconds. */
+    ACCOUNT_TEMPORARILY_LOCKED(423),
+    /** Keycloak không phản hồi hoặc trả lỗi không mong đợi. */
+    IDENTITY_PROVIDER_UNAVAILABLE(503);
 
     private final int httpStatus;
 

@@ -101,6 +101,10 @@ meetmate:
   keycloak:
     server-url: ${KEYCLOAK_SERVER_URL:http://localhost:8180}
     realm: meetmate
+  auth:
+    # C15 V03: realm khóa tạm 15 phút sau 5 lần đăng nhập sai liên tiếp (failureFactor, waitIncrementSeconds trong
+    # infrastructure/keycloak/meetmate-realm.json). Dùng để tính retryAfterSeconds của ACCOUNT_TEMPORARILY_LOCKED.
+    login-lock-seconds: 900
   minio:
     # Avatar người dùng (UC-AUTH-05), bucket do minio-init tạo.
     endpoint: ${MINIO_ENDPOINT:http://localhost:9000}

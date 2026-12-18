@@ -36,7 +36,7 @@ Mã việc lấy theo file chia việc. Cột "Cần nền" là việc nền ph�
 | Mã việc | Use case | Tên | Giai đoạn | Trạng thái | Cần nền |
 |---|---|---|---|---|---|
 | MINH-01 | UC-AUTH-01 | Đăng ký tài khoản bằng email và OTP | 1 | Chưa bắt đầu | NEN-INFRA-01 (hạ tầng) |
-| MINH-02 | UC-AUTH-02 | Đăng nhập | 1 | Chưa bắt đầu | NEN-DESK-02 (desktop-app) |
+| MINH-02 | UC-AUTH-02 | Đăng nhập | 1 | Đang làm | NEN-DESK-02 (desktop-app) |
 | MINH-03 | UC-AUTH-03 | Đăng xuất | 1 | Chưa bắt đầu | NEN-DESK-02 (desktop-app) |
 | MINH-04 | UC-AUTH-04 | Quên và đặt lại mật khẩu | 1 | Chưa bắt đầu | |
 | MINH-05 | UC-AUTH-05 | Xem và cập nhật hồ sơ | 1 | Chưa bắt đầu | |
@@ -52,3 +52,4 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | Ngày | Người | Mã | Đã làm |
 |---|---|---|---|
 | 2026-12-13 | Minh | | Tạo file tiến độ. Repo mới có khung service, chưa có entity nghiệp vụ |
+| 2026-12-18 | Trường | MINH-02 | Trên `dev/truong`. `POST /auth/desktop/login`: email đổi chữ thường, password grant tới Keycloak bằng client `meetmate-auth-service`, thành công thì ghi `last_login_at`. Keycloak từ chối thì tra hồ sơ để chọn mã: không có hồ sơ hoặc sai mật khẩu 401 `INVALID_CREDENTIALS`, hồ sơ `DISABLED` 403 `ACCOUNT_DISABLED`, Keycloak báo đang khóa theo brute force thì 423 `ACCOUNT_TEMPORARILY_LOCKED` kèm `retryAfterSeconds` tính từ lần sai cuối (V03, `meetmate.auth.login-lock-seconds`). `POST /auth/desktop/refresh`: refresh grant; Keycloak từ chối thì gọi logout với chính token đó để kết thúc phiên (BR-AUTH-06) rồi trả 401 `INVALID_REFRESH_TOKEN`, hoặc 403 `ACCOUNT_DISABLED` khi Keycloak báo user bị tắt. Keycloak lỗi hoặc trả sai dạng thì 503 `IDENTITY_PROVIDER_UNAVAILABLE`. Response có token kèm `Cache-Control: no-store`. `GET /me` trả hồ sơ, `roles` theo JWT. Đã chạy `.\mvnw.cmd -pl auth-service clean verify` (21 test, 16 test mới; Keycloak giả bằng MockRestServiceServer và Mockito, H2 chế độ MySQL). Chưa chạy với Keycloak và MySQL thật (máy chưa chạy Docker) |

@@ -66,7 +66,7 @@ Import trong renderer dùng alias `@/` cho `src/renderer/` và `@shared/` cho `s
 3. Đường dẫn của các màn hình mở được từ thông báo phải khớp bảng "Liên kết meetmate://" trong desktop.md: `teams`, `teams/:teamId`, `meetings/:meetingId`, `meetings/:meetingId/minutes`, `meetings/:meetingId/task-suggestions`, `meetings/:meetingId/focus-report`, `tasks/:taskId`, `focus/me`, `notifications`. Đường dẫn khác tự đặt trong miền của mình.
 4. Màn hình chính của một miền thì thêm mục menu vào `src/renderer/app/nav.ts`. Mục chỉ cho ADMIN đặt `roles: ['ADMIN']`.
 5. Component nghiệp vụ đặt trong `components/features/<miền>/`. File trang chỉ ghép component và đọc tham số route.
-6. SCR-01 và SCR-05 đang là trang giữ chỗ (`ScreenPlaceholder`). Người làm màn hình thật thay nội dung trang. Riêng nút tài khoản dev trên SCR-01 giữ lại trong nhánh `import.meta.env.DEV` cho tới khi đăng nhập thật chạy được.
+6. Trang chưa có màn hình thật dùng `ScreenPlaceholder` để giữ chỗ. Nút tài khoản dev trên SCR-01 giữ lại trong nhánh `import.meta.env.DEV` cho tới khi đăng nhập thật chạy được qua Gateway.
 7. Test đặt cạnh file, tên `<tên>.test.tsx`, dùng Testing Library. Mẫu dựng router trong test ở `app/routes.test.tsx`.
 
 App dùng hash router vì bản build chạy từ `file://`. Viết link bằng `<Link to="/teams">` hoặc `navigate('/teams')`, router tự thêm `#`.
