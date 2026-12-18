@@ -10,6 +10,10 @@ export function installFakeAuthBridge() {
       ok: true,
       value: { accessToken: 'access-1', expiresIn: 300, persisted: true },
     })),
+    register: vi.fn<MeetmateAuthApi['register']>(async () => ({
+      ok: true,
+      value: { accessToken: 'access-1', expiresIn: 300, persisted: true },
+    })),
     accessToken: vi.fn<MeetmateAuthApi['accessToken']>(async () => ({ ok: true, value: null })),
     logout: vi.fn<MeetmateAuthApi['logout']>(async () => undefined),
     onTokenRefreshed: (listener: (token: AccessToken) => void) => {

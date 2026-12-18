@@ -1,7 +1,8 @@
 import type { Role, SessionUser } from '@/types'
 import { api } from './client'
 
-// Endpoint auth-service renderer gọi (OpenAPI auth-service). Đăng nhập, làm mới, đăng xuất đi qua main (C08).
+// Endpoint auth-service renderer gọi (OpenAPI auth-service). Đăng nhập, đăng ký (bước cuối), làm mới, đăng xuất
+// đi qua main vì có refresh token (C08). Gửi và kiểm OTP không cần token, renderer gọi thẳng (desktop.md).
 
 /** UserProfile trong OpenAPI auth-service. */
 export interface UserProfileDto {
@@ -15,8 +16,26 @@ export interface UserProfileDto {
   version: number
 }
 
+/** OtpSentResponse. */
+export interface OtpSentDto {
+  expiresInSeconds: number
+  resendAfterSeconds: number
+}
+
+/** VerificationTokenResponse. */
+export interface VerificationTokenDto {
+  verificationToken: string
+  expiresInSeconds: number
+}
+
 export const authApi = {
   me: () => api<UserProfileDto>('/me'),
+  /** UC-AUTH-01 bước 2. Lỗi: EMAIL_ALREADY_REGISTERED, OTP_RATE_LIMITED, EMAIL_DELIVERY_FAILED. */
+  requestRegisterOtp: (email: string) =>
+    api<OtpSentDto>('/auth/register/otp', { method: 'POST', body: { email }, auth: false }),
+  /** UC-AUTH-01 bước 5. Lỗi: OTP_INVALID (kèm remainingAttempts), OTP_EXPIRED, OTP_ATTEMPTS_EXCEEDED. */
+  verifyRegisterOtp: (email: string, otp: string) =>
+    api<VerificationTokenDto>('/auth/register/verify', { method: 'POST', body: { email, otp }, auth: false }),
 }
 
 const ROLES: readonly string[] = ['USER', 'ADMIN'] satisfies Role[]

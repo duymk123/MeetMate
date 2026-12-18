@@ -32,6 +32,21 @@ describe('createAuthClient', () => {
     expect(JSON.parse(init.body as string)).toEqual({ email: 'ha@example.com', password: 'matkhau123' })
   })
 
+  it('đăng ký gọi /api/v1/auth/register và nhận cặp token như đăng nhập (UC-AUTH-01 bước 8)', async () => {
+    const fetch = vi.fn(async () => Response.json(tokens, { status: 201 }))
+    const params = { verificationToken: 'v-1', fullName: 'Lê Thu Hà', password: 'matkhau123' }
+    expect(await clientWith(fetch).register(params)).toEqual(tokens)
+    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
+    expect(url).toBe('http://gateway.test/api/v1/auth/register')
+    expect(JSON.parse(init.body as string)).toEqual(params)
+  })
+
+  it('đăng ký lỗi mang code của auth-service', async () => {
+    const fetch = async () => Response.json({ code: 'VERIFICATION_EXPIRED', message: 'x' }, { status: 400 })
+    const error = await errorOf(clientWith(fetch).register({ verificationToken: 'v', fullName: 'Hà', password: 'x' }))
+    expect(error.details).toEqual({ code: 'VERIFICATION_EXPIRED', status: 400 })
+  })
+
   it('đọc code và trường phụ của ErrorResponse', async () => {
     const fetch = async () =>
       Response.json(

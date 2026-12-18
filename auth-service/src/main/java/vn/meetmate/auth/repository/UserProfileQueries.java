@@ -41,6 +41,15 @@ public class UserProfileQueries {
                 Map.of("email", email), PROFILE).stream().findFirst();
     }
 
+    /** Hồ sơ mới khi đăng ký (UC-AUTH-01 bước 7). Trùng email thì DuplicateKeyException (uk_user_profiles_email). */
+    public void insert(UUID id, String email, String fullName, String displayName, Instant at) {
+        jdbc.update("""
+                INSERT INTO user_profiles (id, email, full_name, display_name, status, created_at, updated_at, version)
+                VALUES (:id, :email, :fullName, :displayName, 'ACTIVE', :at, :at, 0)
+                """, new MapSqlParameterSource().addValue("id", id.toString()).addValue("email", email)
+                .addValue("fullName", fullName).addValue("displayName", displayName).addValue("at", DbTime.utc(at)));
+    }
+
     /** Đăng nhập thành công (UC-AUTH-02). Không tăng version: đây không phải sửa hồ sơ. */
     public void touchLastLogin(String email, Instant at) {
         jdbc.update("UPDATE user_profiles SET last_login_at = :at WHERE email = :email",

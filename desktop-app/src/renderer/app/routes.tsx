@@ -1,5 +1,6 @@
 import { Navigate, type RouteObject } from 'react-router'
 import { LoginPage } from '@/app/auth/login-page'
+import { RegisterPage } from '@/app/auth/register-page'
 import { NotFoundPage } from '@/app/errors/not-found-page'
 import { RouteError } from '@/app/errors/route-error'
 import { GuestOnly, RequireAuth } from '@/app/guards'
@@ -22,7 +23,10 @@ export const routes: RouteObject[] = [
         children: [
           {
             element: <AuthLayout />,
-            children: [{ path: 'login', element: <LoginPage /> }],
+            children: [
+              { path: 'login', element: <LoginPage /> },
+              { path: 'register', element: <RegisterPage /> },
+            ],
           },
         ],
       },

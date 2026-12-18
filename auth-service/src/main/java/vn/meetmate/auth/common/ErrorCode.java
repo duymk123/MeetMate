@@ -28,7 +28,24 @@ public enum ErrorCode {
     /** Khóa tạm sau 5 lần đăng nhập sai (C15 V03), kèm retryAfterSeconds. */
     ACCOUNT_TEMPORARILY_LOCKED(423),
     /** Keycloak không phản hồi hoặc trả lỗi không mong đợi. */
-    IDENTITY_PROVIDER_UNAVAILABLE(503);
+    IDENTITY_PROVIDER_UNAVAILABLE(503),
+
+    /** UC-AUTH-01 E1: email đã có tài khoản. */
+    EMAIL_ALREADY_REGISTERED(409),
+    /** Gửi OTP trước 60 giây hoặc quá 5 lần mỗi giờ (C15 V01), kèm retryAfterSeconds. */
+    OTP_RATE_LIMITED(429),
+    /** OTP sai, kèm remainingAttempts. */
+    OTP_INVALID(400),
+    /** Sai OTP lần thứ 5, OTP bị hủy (V01). */
+    OTP_ATTEMPTS_EXCEEDED(400),
+    /** OTP hết hạn, đã dùng hoặc đã bị thay bằng mã mới. */
+    OTP_EXPIRED(400),
+    /** verificationToken hoặc resetToken hết hạn, đã dùng hoặc không khớp. */
+    VERIFICATION_EXPIRED(400),
+    /** Mật khẩu không theo V02. */
+    WEAK_PASSWORD(400),
+    /** SMTP không gửi được email OTP (UC-AUTH-01 E8). */
+    EMAIL_DELIVERY_FAILED(503);
 
     private final int httpStatus;
 

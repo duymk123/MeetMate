@@ -53,7 +53,7 @@ flowchart LR
 
 | Process | Chạy gì | Không được làm |
 |---|---|---|
-| Main | Tạo cửa sổ, tray, thông báo Windows. Giữ refresh token. Đọc cửa sổ foreground và idle. Mở hộp thoại lưu và chọn file. Nhận `meetmate://`. Kiểm cập nhật | Gọi REST nghiệp vụ thay renderer. Chỉ gọi nhóm `/auth/desktop/*` |
+| Main | Tạo cửa sổ, tray, thông báo Windows. Giữ refresh token. Đọc cửa sổ foreground và idle. Mở hộp thoại lưu và chọn file. Nhận `meetmate://`. Kiểm cập nhật | Gọi REST nghiệp vụ thay renderer. Chỉ gọi nhóm `/auth/desktop/*` và `POST /auth/register` (response có refresh token) |
 | Preload | Công bố `window.meetmate` qua `contextBridge` | Lộ `ipcRenderer` hay module Node.js |
 | Renderer | Giao diện, api client, STOMP, gửi audio, focus engine | Đọc file, giữ refresh token, đọc tên cửa sổ |
 | Web Worker | MediaPipe Face Landmarker | Gửi khung hình ra ngoài worker |
@@ -94,6 +94,7 @@ Mọi kênh có dạng `<miền>:<việc>`. Kiểu tham số và kết quả kha
 | Kênh | Kiểu | Chiều | Tham số, kết quả | Dùng ở |
 |---|---|---|---|---|
 | `auth:login` | invoke | R → M | `{ email, password, remember }` → `{ accessToken, expiresIn, persisted }` | SCR-01 |
+| `auth:register` | invoke | R → M | `{ verificationToken, fullName, displayName?, password }` → `{ accessToken, expiresIn, persisted }` | SCR-02 |
 | `auth:access-token` | invoke | R → M | Không tham số → `{ accessToken, expiresIn }` hoặc `null` | Khởi động, sau 401 |
 | `auth:logout` | invoke | R → M | Không tham số | Menu tài khoản, tray |
 | `auth:token-refreshed` | event | M → R | `{ accessToken, expiresIn }` | api client, `lib/realtime` |
@@ -115,6 +116,8 @@ Mọi kênh có dạng `<miền>:<việc>`. Kiểu tham số và kết quả kha
 Kênh invoke trả `{ ok: true, value }` hoặc `{ ok: false, error: { code, status, ... } }` (kiểu `IpcResult` trong `src/shared/ipc.ts`), vì Electron làm mất các trường riêng của Error khi ném qua IPC. `code` theo OpenAPI, `NETWORK_ERROR` khi main không gọi được server. Bảng trên ghi phần `value`.
 
 `auth:login` nhận `remember` là ô "Giữ đăng nhập trên máy này" (UC-AUTH-02 A2). `persisted` sai khi không giữ đăng nhập hoặc máy không mã hóa được (E4). Kết quả không có hồ sơ người dùng: response đăng nhập của auth-service không có, và main không gọi REST nghiệp vụ. Renderer gọi `GET /me` sau khi có token (UC-AUTH-02 bước 6).
+
+`auth:register` gửi `RegisterRequest` của OpenAPI auth-service tới `POST /auth/register` (UC-AUTH-01 bước 7, 8). Main giữ phiên như `auth:login` với `remember` đúng, vì SCR-02 không có ô "Giữ đăng nhập trên máy này". `persisted` sai khi máy không mã hóa được.
 
 `file:pick-recording` trả `fileId` thay vì đường dẫn. Main giữ bảng `fileId` sang đường dẫn, nên renderer không đọc được file nào ngoài file người dùng vừa chọn. Bảng bị xóa khi tải xong hoặc app đóng.
 
@@ -154,7 +157,7 @@ sequenceDiagram
 | Đăng xuất | Main xóa `session.bin` và refresh token trong bộ nhớ, phát `auth:session-ended { LOGGED_OUT }`, rồi gọi `POST /auth/desktop/logout` (chờ tối đa 5 giây). Lỗi mạng vẫn xóa (UC-AUTH-03 E1). Renderer xóa cache TanStack Query |
 | Log | Không ghi token ra log ở main lẫn renderer (C08) |
 
-Đăng ký, OTP và quên mật khẩu (SCR-02, SCR-03) không cần token, renderer gọi thẳng REST.
+Gửi, kiểm OTP (SCR-02, SCR-03) và đặt lại mật khẩu không cần token, renderer gọi thẳng REST. Bước tạo tài khoản của SCR-02 đi qua `auth:register`, vì response có refresh token.
 
 ## Gọi REST
 

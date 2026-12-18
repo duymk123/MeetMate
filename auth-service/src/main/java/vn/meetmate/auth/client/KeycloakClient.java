@@ -7,7 +7,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
@@ -17,8 +19,14 @@ import org.springframework.web.client.RestClientResponseException;
 import vn.meetmate.auth.common.ErrorCode;
 import vn.meetmate.auth.exception.BusinessException;
 
+import java.net.URI;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 
 /**
  * auth-service là facade của Keycloak (mục 12.2 COMMON-ARCHITECTURE, C08). Token endpoint gọi bằng client confidential
@@ -29,6 +37,8 @@ import java.util.function.Supplier;
 @Component
 public class KeycloakClient {
     private static final Logger log = LoggerFactory.getLogger(KeycloakClient.class);
+    /** Ký tự validator person-name-prohibited-characters của user profile Keycloak không nhận ở firstName, lastName. */
+    private static final Pattern PROHIBITED_NAME_CHARS = Pattern.compile("[<>&\"$%!#?§;*~/\\\\|^=\\[\\]{}()\\p{Cntrl}]");
 
     private final RestClient openId;
     private final RestClient admin;
@@ -109,6 +119,96 @@ public class KeycloakClient {
         return status;
     }
 
+    /**
+     * Tạo user đã xác minh email, kèm mật khẩu (UC-AUTH-01 bước 7). Trả sub của user. Email đã có thì
+     * EMAIL_ALREADY_REGISTERED; Keycloak từ chối mật khẩu theo chính sách của realm thì WEAK_PASSWORD.
+     * firstName, lastName chỉ để user profile của Keycloak đủ trường bắt buộc (không có thì direct grant bị chặn bởi
+     * VERIFY_PROFILE); tên hiển thị thật nằm ở user_profiles.
+     */
+    public UUID createUser(String email, String fullName, String password) {
+        PersonName name = personName(fullName);
+        Map<String, Object> user = new LinkedHashMap<>();
+        user.put("username", email);
+        user.put("email", email);
+        user.put("emailVerified", true);
+        user.put("enabled", true);
+        user.put("firstName", name.firstName());
+        user.put("lastName", name.lastName());
+        user.put("credentials", List.of(Map.of("type", "password", "value", password, "temporary", false)));
+        ResponseEntity<Void> created;
+        try {
+            created = admin.post().uri("/users").contentType(MediaType.APPLICATION_JSON).body(user)
+                    .retrieve().toBodilessEntity();
+        } catch (RestClientResponseException error) {
+            if (error.getStatusCode().value() == HttpStatus.CONFLICT.value()) {
+                throw new BusinessException(ErrorCode.EMAIL_ALREADY_REGISTERED, "Email already registered");
+            }
+            if (error.getStatusCode().value() == HttpStatus.BAD_REQUEST.value()
+                    && error.getResponseBodyAsString().toLowerCase(Locale.ROOT).contains("password")) {
+                throw new BusinessException(ErrorCode.WEAK_PASSWORD, "Password does not meet the policy");
+            }
+            log.warn("Keycloak admin create-user returned {}", error.getStatusCode().value());
+            throw unavailable();
+        } catch (RestClientException | IllegalStateException error) {
+            log.warn("Keycloak admin create-user unavailable: {}", error.getClass().getSimpleName());
+            throw unavailable();
+        }
+        URI location = created.getHeaders().getLocation();
+        try {
+            String path = location.getPath();
+            return UUID.fromString(path.substring(path.lastIndexOf('/') + 1));
+        } catch (RuntimeException unreadable) {
+            log.error("Keycloak admin create-user returned no usable Location header");
+            throw unavailable();
+        }
+    }
+
+    /** Gán realm role (USER khi đăng ký). Role mặc định của realm không gồm USER. */
+    public void assignRealmRole(UUID userId, String roleName) {
+        RealmRole role = admin("realm-role", () -> admin.get().uri("/roles/{name}", roleName)
+                .retrieve().body(RealmRole.class));
+        if (role == null || blank(role.id())) {
+            log.warn("Keycloak admin realm-role returned an empty body");
+            throw unavailable();
+        }
+        admin("role-mapping", () -> admin.post().uri("/users/{userId}/role-mappings/realm", userId)
+                .contentType(MediaType.APPLICATION_JSON).body(List.of(role)).retrieve().toBodilessEntity());
+    }
+
+    /**
+     * Xóa user vừa tạo khi các bước sau đó lỗi (UC-AUTH-01 E7: không để tài khoản Keycloak thiếu hồ sơ). Không ném lỗi;
+     * xóa không được thì ghi log userId để dọn tay.
+     */
+    public void deleteUserQuietly(UUID userId) {
+        try {
+            admin.delete().uri("/users/{userId}", userId).retrieve().toBodilessEntity();
+        } catch (RestClientResponseException error) {
+            if (error.getStatusCode().value() != HttpStatus.NOT_FOUND.value()) {
+                log.error("Keycloak user {} could not be deleted after a failed registration: {}", userId,
+                        error.getStatusCode().value());
+            }
+        } catch (RestClientException | IllegalStateException error) {
+            log.error("Keycloak user {} could not be deleted after a failed registration: {}", userId,
+                    error.getClass().getSimpleName());
+        }
+    }
+
+    /**
+     * Họ tên tiếng Việt viết họ trước: từ cuối là firstName, phần còn lại là lastName. Bỏ ký tự Keycloak không nhận;
+     * họ tên chỉ một từ thì dùng cho cả hai trường.
+     */
+    static PersonName personName(String fullName) {
+        String cleaned = PROHIBITED_NAME_CHARS.matcher(fullName).replaceAll(" ").strip().replaceAll("\\s+", " ");
+        if (cleaned.isEmpty()) {
+            return new PersonName("MeetMate", "MeetMate");
+        }
+        int lastSpace = cleaned.lastIndexOf(' ');
+        if (lastSpace < 0) {
+            return new PersonName(cleaned, cleaned);
+        }
+        return new PersonName(cleaned.substring(lastSpace + 1), cleaned.substring(0, lastSpace));
+    }
+
     private MultiValueMap<String, String> clientForm(String grantType) {
         MultiValueMap<String, String> form = credentials();
         form.add("grant_type", grantType);
@@ -187,6 +287,13 @@ public class KeycloakClient {
         public String toString() {
             return "TokenSet[expiresIn=" + expiresIn + ", refreshExpiresIn=" + refreshExpiresIn + "]";
         }
+    }
+
+    record PersonName(String firstName, String lastName) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record RealmRole(@JsonProperty("id") String id, @JsonProperty("name") String name) {
     }
 
     /** disabled là đang bị khóa tạm; lastFailure tính bằng mili giây epoch. */

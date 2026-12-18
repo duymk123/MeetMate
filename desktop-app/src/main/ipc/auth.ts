@@ -3,7 +3,7 @@
 
 import type { z } from 'zod'
 import { IPC, type AccessToken, type IpcError, type IpcResult, type LoginResult } from '../../shared/ipc'
-import { loginParamsSchema } from '../../shared/ipc-schemas'
+import { loginParamsSchema, registerParamsSchema } from '../../shared/ipc-schemas'
 import { AuthRequestError } from '../auth/auth-client'
 import type { AuthManager } from '../auth/auth-manager'
 
@@ -41,6 +41,17 @@ export function registerAuthIpc<E>(
     if (!parsed.success) return { ok: false, error: validationError(parsed.error) }
     try {
       return { ok: true, value: await manager.login(parsed.data) }
+    } catch (error) {
+      return { ok: false, error: toIpcError(error) }
+    }
+  })
+
+  ipcMain.handle(IPC.authRegister, async (event, raw): Promise<IpcResult<LoginResult>> => {
+    guard(event)
+    const parsed = registerParamsSchema.safeParse(raw)
+    if (!parsed.success) return { ok: false, error: validationError(parsed.error) }
+    try {
+      return { ok: true, value: await manager.register(parsed.data) }
     } catch (error) {
       return { ok: false, error: toIpcError(error) }
     }

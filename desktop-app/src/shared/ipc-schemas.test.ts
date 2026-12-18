@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { loginParamsSchema } from './ipc-schemas'
+import { loginParamsSchema, registerParamsSchema } from './ipc-schemas'
 
 describe('loginParamsSchema (auth:login)', () => {
   const valid = { email: 'ha@example.com', password: 'matkhau123', remember: true }
@@ -22,5 +22,22 @@ describe('loginParamsSchema (auth:login)', () => {
     expect(loginParamsSchema.safeParse({ ...valid, remember: 'true' }).success).toBe(false)
     expect(loginParamsSchema.safeParse({ ...valid, role: 'ADMIN' }).success).toBe(false)
     expect(loginParamsSchema.safeParse(null).success).toBe(false)
+  })
+})
+
+describe('registerParamsSchema (auth:register)', () => {
+  const valid = { verificationToken: 'v-1', fullName: 'Lê Thu Hà', displayName: 'Hà', password: 'matkhau123' }
+
+  it('nhận RegisterRequest, bỏ khoảng trắng hai đầu của tên, tên hiển thị không bắt buộc', () => {
+    expect(registerParamsSchema.parse({ ...valid, fullName: '  Lê Thu Hà ' })).toEqual(valid)
+    expect(registerParamsSchema.parse({ ...valid, displayName: undefined })).toEqual({ ...valid, displayName: undefined })
+  })
+
+  it('từ chối tên sai độ dài, thiếu token, hoặc thêm trường ngoài hợp đồng', () => {
+    expect(registerParamsSchema.safeParse({ ...valid, fullName: ' A ' }).success).toBe(false)
+    expect(registerParamsSchema.safeParse({ ...valid, fullName: 'x'.repeat(101) }).success).toBe(false)
+    expect(registerParamsSchema.safeParse({ ...valid, displayName: 'x'.repeat(51) }).success).toBe(false)
+    expect(registerParamsSchema.safeParse({ ...valid, verificationToken: '' }).success).toBe(false)
+    expect(registerParamsSchema.safeParse({ ...valid, email: 'ha@example.com' }).success).toBe(false)
   })
 })

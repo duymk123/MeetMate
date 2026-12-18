@@ -11,6 +11,7 @@ import org.springframework.web.client.RestClient;
 import vn.meetmate.auth.common.ErrorCode;
 import vn.meetmate.auth.exception.BusinessException;
 
+import java.net.URI;
 import java.util.Map;
 import java.util.UUID;
 
@@ -18,8 +19,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withCreatedEntity;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withNoContent;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
@@ -125,5 +128,79 @@ class KeycloakClientTest {
         assertThat(keycloak.bruteForceStatus(user)).isEqualTo(new KeycloakClient.BruteForceStatus(true, 1765584000000L));
         assertThatThrownBy(() -> keycloak.bruteForceStatus(user)).isInstanceOf(BusinessException.class);
         admin.verify();
+    }
+
+    @Test
+    void createUserSendsAVerifiedUserWithItsPasswordAndReadsTheId() {
+        UUID user = UUID.fromString("22222222-2222-4222-8222-222222222222");
+        admin.expect(requestTo(ADMIN + "/users")).andExpect(method(HttpMethod.POST))
+                .andExpect(jsonPath("$.username").value("lan@meetmate.local"))
+                .andExpect(jsonPath("$.email").value("lan@meetmate.local"))
+                .andExpect(jsonPath("$.emailVerified").value(true))
+                .andExpect(jsonPath("$.enabled").value(true))
+                .andExpect(jsonPath("$.firstName").value("Lan"))
+                .andExpect(jsonPath("$.lastName").value("Nguyễn Thị"))
+                .andExpect(jsonPath("$.credentials[0].type").value("password"))
+                .andExpect(jsonPath("$.credentials[0].value").value("Matkhau123"))
+                .andExpect(jsonPath("$.credentials[0].temporary").value(false))
+                .andRespond(withCreatedEntity(URI.create(ADMIN + "/users/" + user)));
+
+        assertThat(keycloak.createUser("lan@meetmate.local", "Nguyễn Thị Lan", "Matkhau123")).isEqualTo(user);
+        admin.verify();
+    }
+
+    @Test
+    void createUserMapsConflictAndPasswordPolicy() {
+        admin.expect(requestTo(ADMIN + "/users")).andRespond(withStatus(HttpStatus.CONFLICT)
+                .contentType(MediaType.APPLICATION_JSON).body("{\"errorMessage\":\"User exists with same email\"}"));
+        admin.expect(requestTo(ADMIN + "/users")).andRespond(withStatus(HttpStatus.BAD_REQUEST)
+                .contentType(MediaType.APPLICATION_JSON).body("{\"errorMessage\":\"invalidPasswordNotEmailMessage\"}"));
+        admin.expect(requestTo(ADMIN + "/users")).andRespond(withStatus(HttpStatus.BAD_REQUEST)
+                .contentType(MediaType.APPLICATION_JSON).body("{\"errorMessage\":\"error-invalid-length\"}"));
+
+        assertThatThrownBy(() -> keycloak.createUser("lan@meetmate.local", "Lan", "Matkhau123"))
+                .isInstanceOfSatisfying(BusinessException.class, error ->
+                        assertThat(error.getErrorCode()).isEqualTo(ErrorCode.EMAIL_ALREADY_REGISTERED));
+        assertThatThrownBy(() -> keycloak.createUser("lan@meetmate.local", "Lan", "Matkhau123"))
+                .isInstanceOfSatisfying(BusinessException.class, error ->
+                        assertThat(error.getErrorCode()).isEqualTo(ErrorCode.WEAK_PASSWORD));
+        assertThatThrownBy(() -> keycloak.createUser("lan@meetmate.local", "Lan", "Matkhau123"))
+                .isInstanceOfSatisfying(BusinessException.class, error ->
+                        assertThat(error.getErrorCode()).isEqualTo(ErrorCode.IDENTITY_PROVIDER_UNAVAILABLE));
+        admin.verify();
+    }
+
+    @Test
+    void assignRealmRoleLooksUpTheRoleThenMapsIt() {
+        UUID user = UUID.fromString("22222222-2222-4222-8222-222222222222");
+        admin.expect(requestTo(ADMIN + "/roles/USER")).andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess("{\"id\":\"role-1\",\"name\":\"USER\",\"composite\":false}",
+                        MediaType.APPLICATION_JSON));
+        admin.expect(requestTo(ADMIN + "/users/" + user + "/role-mappings/realm")).andExpect(method(HttpMethod.POST))
+                .andExpect(content().json("[{\"id\":\"role-1\",\"name\":\"USER\"}]"))
+                .andRespond(withNoContent());
+
+        keycloak.assignRealmRole(user, "USER");
+        admin.verify();
+    }
+
+    @Test
+    void deleteUserQuietlyNeverThrows() {
+        UUID user = UUID.fromString("22222222-2222-4222-8222-222222222222");
+        admin.expect(requestTo(ADMIN + "/users/" + user)).andExpect(method(HttpMethod.DELETE)).andRespond(withNoContent());
+        admin.expect(requestTo(ADMIN + "/users/" + user)).andRespond(withServerError());
+
+        assertThatCode(() -> keycloak.deleteUserQuietly(user)).doesNotThrowAnyException();
+        assertThatCode(() -> keycloak.deleteUserQuietly(user)).doesNotThrowAnyException();
+        admin.verify();
+    }
+
+    @Test
+    void personNameFitsTheKeycloakUserProfile() {
+        assertThat(KeycloakClient.personName("Nguyễn Thị Lan"))
+                .isEqualTo(new KeycloakClient.PersonName("Lan", "Nguyễn Thị"));
+        assertThat(KeycloakClient.personName("Minh")).isEqualTo(new KeycloakClient.PersonName("Minh", "Minh"));
+        assertThat(KeycloakClient.personName("Lê  <Thu> Hà")).isEqualTo(new KeycloakClient.PersonName("Hà", "Lê Thu"));
+        assertThat(KeycloakClient.personName("!!")).isEqualTo(new KeycloakClient.PersonName("MeetMate", "MeetMate"));
     }
 }

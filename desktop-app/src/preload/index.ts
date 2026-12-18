@@ -16,6 +16,7 @@ function listen<T>(channel: string, listener: (payload: T) => void): () => void 
 const api: MeetmateApi = {
   auth: {
     login: (params) => ipcRenderer.invoke(IPC.authLogin, params),
+    register: (params) => ipcRenderer.invoke(IPC.authRegister, params),
     accessToken: () => ipcRenderer.invoke(IPC.authAccessToken),
     logout: () => ipcRenderer.invoke(IPC.authLogout),
     onTokenRefreshed: (listener) => listen<AccessToken>(IPC.authTokenRefreshed, listener),

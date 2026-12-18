@@ -3,12 +3,13 @@
 // để preload chỉ gói tên kênh, không gói Zod.
 // Muốn thêm kênh khác bảng IPC trong desktop.md thì sửa desktop.md trước, trong cùng PR.
 
-import type { LoginParams } from './ipc-schemas'
+import type { LoginParams, RegisterParams } from './ipc-schemas'
 
-export type { LoginParams }
+export type { LoginParams, RegisterParams }
 
 export const IPC = {
   authLogin: 'auth:login',
+  authRegister: 'auth:register',
   authAccessToken: 'auth:access-token',
   authLogout: 'auth:logout',
   authTokenRefreshed: 'auth:token-refreshed',
@@ -52,6 +53,8 @@ export interface SessionEnded {
 /** Nhóm `auth` của `window.meetmate`. */
 export interface MeetmateAuthApi {
   login(params: LoginParams): Promise<IpcResult<LoginResult>>
+  /** Tạo tài khoản rồi giữ phiên như đăng nhập có "Giữ đăng nhập" (UC-AUTH-01 bước 8, 9). */
+  register(params: RegisterParams): Promise<IpcResult<LoginResult>>
   /** Access token còn hạn; main tự làm mới khi cần. `null` khi không có phiên. */
   accessToken(): Promise<IpcResult<AccessToken | null>>
   /** Không lỗi: mất mạng vẫn xóa phiên trên máy (UC-AUTH-03 E1). */
