@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><title th:text="${subject}">Bạn đã bị xóa khỏi nhóm</title></head>
+<body style="font-family: Arial, sans-serif; color: #1f2937; line-height: 1.5;">
+<p>Trưởng nhóm đã xóa bạn khỏi nhóm <strong th:text="${teamName}">Nhóm</strong>. Bạn không còn xem được dữ liệu của nhóm.</p>
+<p>Xem các nhóm của bạn: <a th:href="${link}" th:text="${link}">meetmate://teams</a></p>
+<p style="color: #6b7280; font-size: 13px;">Chưa cài MeetMate? Hãy cài ứng dụng MeetMate cho Windows rồi bấm lại liên kết trên.
+  Bạn có thể tắt email loại này trong phần cài đặt thông báo của MeetMate.</p>
+</body>
+</html>

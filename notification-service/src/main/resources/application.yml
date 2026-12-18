@@ -114,6 +114,11 @@ meetmate:
       base-url: ${MEETING_SERVICE_URL:http://localhost:8083}
   mail:
     from: ${MAIL_FROM:noreply@meetmate.local}
+    # Chu kỳ quét email_deliveries đến hạn để gửi (BR-NOTI-04).
+    dispatch-delay-ms: ${MAIL_DISPATCH_DELAY_MS:15000}
+  kafka:
+    # Test tắt để không cần broker; chạy thật luôn bật.
+    listener-auto-startup: ${MEETMATE_KAFKA_LISTENER_AUTO_STARTUP:true}
 
 ---
 # Dữ liệu demo cho dev (docs/local-development.md, mục "Tài khoản demo"). Không bật ở môi trường thật.
