@@ -41,6 +41,8 @@ export interface AuthManager {
   getAccessToken(): Promise<AccessToken | null>
   /** Không ném lỗi: mất mạng vẫn xóa phiên trên máy (UC-AUTH-03 E1). */
   logout(): Promise<void>
+  /** Đang có phiên trong bộ nhớ của main. Dùng cho menu khay; sai khi chưa đọc xong session.bin. */
+  isSignedIn(): boolean
   dispose(): void
 }
 
@@ -267,6 +269,8 @@ export function createAuthManager(options: AuthManagerOptions): AuthManager {
         }
       }
     },
+
+    isSignedIn: () => session !== null,
 
     dispose: cancelTimer,
   }

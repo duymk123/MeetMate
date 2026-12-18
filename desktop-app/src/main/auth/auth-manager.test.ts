@@ -210,8 +210,11 @@ describe('làm mới', () => {
 describe('đăng xuất', () => {
   it('gửi refresh token lên auth-service, xóa phiên trên máy, báo LOGGED_OUT', async () => {
     const { manager, server, store, ended } = setup()
+    expect(manager.isSignedIn()).toBe(false)
     await manager.login(login)
+    expect(manager.isSignedIn()).toBe(true)
     await manager.logout()
+    expect(manager.isSignedIn()).toBe(false)
     expect(server.calls.logout).toEqual(['refresh-1'])
     expect(store.value).toBeNull()
     expect(ended).toEqual(['LOGGED_OUT'])

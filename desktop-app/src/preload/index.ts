@@ -2,7 +2,7 @@
 // Không lộ ipcRenderer hay module Node.js ra renderer (desktop.md, bảng "Process").
 
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import { IPC, type AccessToken, type MeetmateApi, type SessionEnded } from '../shared/ipc'
+import { IPC, type AccessToken, type LinkOpen, type MeetmateApi, type SessionEnded } from '../shared/ipc'
 
 /** Đăng ký nghe một sự kiện từ main, bỏ tham số event của Electron, trả hàm hủy. */
 function listen<T>(channel: string, listener: (payload: T) => void): () => void {
@@ -21,6 +21,15 @@ const api: MeetmateApi = {
     logout: () => ipcRenderer.invoke(IPC.authLogout),
     onTokenRefreshed: (listener) => listen<AccessToken>(IPC.authTokenRefreshed, listener),
     onSessionEnded: (listener) => listen<SessionEnded>(IPC.authSessionEnded, listener),
+  },
+  notify: {
+    show: (params) => ipcRenderer.invoke(IPC.notifyShow, params),
+  },
+  tray: {
+    setUnread: (params) => ipcRenderer.invoke(IPC.trayUnread, params),
+  },
+  link: {
+    onOpen: (listener) => listen<LinkOpen>(IPC.linkOpen, listener),
   },
 }
 

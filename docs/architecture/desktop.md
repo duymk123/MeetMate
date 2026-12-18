@@ -108,9 +108,9 @@ Mọi kênh có dạng `<miền>:<việc>`. Kiểu tham số và kết quả kha
 | `file:save` | invoke | R → M | `{ suggestedName, mimeType, bytes }` → `{ saved: boolean }` | Xuất biên bản (UC-SUM-06) |
 | `file:pick-recording` | invoke | R → M | Không tham số → `{ fileId, name, sizeBytes }` hoặc `null` | SCR-20 |
 | `file:read-part` | invoke | R → M | `{ fileId, offset, length }` → `ArrayBuffer` | Tải từng phần file nhập |
-| `notify:show` | invoke | R → M | `{ title, body, deepLink }` | Thông báo Windows (UC-NOTI-01) |
-| `tray:unread` | invoke | R → M | `{ count }` | Số chưa đọc ở tray |
-| `link:open` | event | M → R | `{ path }` đã kiểm | Deep link |
+| `notify:show` | invoke | R → M | `{ notificationId?, title, body, deepLink }` | Thông báo Windows (UC-NOTI-01 bước 4) |
+| `tray:unread` | invoke | R → M | `{ count }` | Số chưa đọc ở tray và nút taskbar |
+| `link:open` | event | M → R | `{ path, notificationId? }`, `path` đã kiểm | Deep link, bấm thông báo Windows, menu tray |
 | `app:quit-guard` | invoke | R → M | `{ inMeeting: boolean }` | Hỏi lại khi đóng app giữa họp |
 
 Kênh invoke trả `{ ok: true, value }` hoặc `{ ok: false, error: { code, status, ... } }` (kiểu `IpcResult` trong `src/shared/ipc.ts`), vì Electron làm mất các trường riêng của Error khi ném qua IPC. `code` theo OpenAPI, `NETWORK_ERROR` khi main không gọi được server. Bảng trên ghi phần `value`.
@@ -122,6 +122,8 @@ Kênh invoke trả `{ ok: true, value }` hoặc `{ ok: false, error: { code, sta
 `file:pick-recording` trả `fileId` thay vì đường dẫn. Main giữ bảng `fileId` sang đường dẫn, nên renderer không đọc được file nào ngoài file người dùng vừa chọn. Bảng bị xóa khi tải xong hoặc app đóng.
 
 `file:pick-recording` chỉ cho đuôi mp3, wav, m4a, webm và từ chối file trên 500 MB (V08). Kiểm này để báo lỗi sớm; ai-service vẫn kiểm lại.
+
+`notify:show` chỉ hiện thông báo, renderer quyết định có gọi hay không (mục "Cửa sổ, tray, thông báo"). Main kiểm `deepLink` theo bảng ở mục "Liên kết meetmate://", link sai thì bấm vào mở SCR-18. Bấm thông báo thì main gửi `link:open` kèm `notificationId` để renderer đánh dấu đã đọc (UC-NOTI-01 bước 5). Link từ Windows và mục "Thông báo" của tray không có `notificationId`.
 
 ## Phiên đăng nhập
 
@@ -185,6 +187,9 @@ Renderer mở hai kết nối, cả hai qua Gateway.
 |---|---|
 | Đăng ký topic | Sau `POST /meetings/{id}/join`, `SUBSCRIBE` các topic trong `JoinResult.topics`. Chủ trì thêm `/topic/meetings/{id}/focus` |
 | Nối lại STOMP | Backoff 1, 2, 4, 8, 16, tối đa 30 giây. Nối được thì gọi lại REST lấy trạng thái cuộc họp, phiên âm từ đoạn cuối đã có, số chưa đọc |
+| Token sai | Frame `ERROR` `UNAUTHORIZED`: lần nối lại sau lấy token mới qua `auth:access-token`. Không còn token (phiên đã kết thúc) thì dừng, không nối lại |
+| Mất quyền topic | Frame `ERROR` `FORBIDDEN` không ghi subscription nào bị từ chối, nên desktop bỏ mọi subscription `/topic/meetings/**` và báo màn hình đang dùng chúng; `/user/queue/notifications` giữ nguyên. Màn hình gọi REST để biết trạng thái mới. Khi notification-service ghi destination vào frame `ERROR` thì chỉ bỏ subscription đó |
+| Payload | Message chỉ là gợi ý làm mới. Renderer kiểm payload bằng Zod, sai thì bỏ qua, không ghi nội dung ra log |
 | Heartbeat họp | `POST /meetings/{id}/heartbeat` mỗi `heartbeatIntervalSeconds` khi `JOINED`. Heartbeat chạy trong renderer, cửa sổ thu nhỏ vẫn chạy vì `backgroundThrottling: false` cho cửa sổ phòng họp |
 | Mã đóng `/ws/audio` | Xử lý theo bảng mã 4401 đến 4503 trong OpenAPI ai-service |
 
@@ -237,11 +242,12 @@ Email và thông báo có link dạng `meetmate://meetings/{meetingId}/minutes` 
 
 | Việc | Quy tắc |
 |---|---|
-| Đăng ký | `app.setAsDefaultProtocolClient('meetmate')` lúc cài, khai báo `protocols` trong `electron-builder.yml` |
+| Đăng ký | Bộ cài NSIS ghi `meetmate://` vào registry theo `protocols` trong `electron-builder.yml`. Bản cài gọi lại `app.setAsDefaultProtocolClient('meetmate')` lúc chạy. Bản dev không ghi registry: thử deep link bằng cách chạy instance thứ hai với link làm tham số, ví dụ `npx electron . meetmate://teams` |
 | Một instance | `app.requestSingleInstanceLock()`. Instance thứ hai chuyển URL cho instance đang chạy qua `second-instance`, rồi thoát |
-| Kiểm | Main parse URL, chỉ nhận các đường dẫn trong danh sách cho phép, mỗi id phải là UUID. Không khớp thì bỏ qua |
+| Kiểm | Main parse URL bằng `src/shared/deep-link.ts`, chỉ nhận các đường dẫn trong danh sách cho phép, mỗi id phải là UUID (đổi về chữ thường). Tên đường dẫn phân biệt hoa thường, bỏ một `/` ở cuối, tối đa 512 ký tự. Không khớp thì bỏ qua, log không ghi link |
 | Đường dẫn cho phép | Các đường dẫn trong bảng dưới. Mỗi `{id}` là UUID |
 | Chưa đăng nhập | Giữ đường dẫn, mở sau khi đăng nhập |
+| Trang chưa tải xong | Main giữ link mới nhất, gửi `link:open` khi trang tải xong (`did-finish-load`). Đổi hash không làm trang mất sẵn sàng, chỉ tải trang mới (`did-navigate`) mới làm |
 
 notification-service ghi `notifications.link` theo bảng này. Thêm loại thông báo mới thì thêm dòng vào đây trước.
 
@@ -265,8 +271,9 @@ Renderer vẫn gọi REST kiểm quyền khi mở màn hình. Link chỉ là đi
 |---|---|
 | Đóng cửa sổ chính | Ẩn xuống tray, app tiếp tục nhận thông báo. Thoát hẳn qua menu tray "Thoát" |
 | Đóng khi đang họp | Hỏi lại qua `app:quit-guard`. Thoát thì gọi rời phòng và đóng phiên giám sát trước, tối đa 3 giây |
-| Thông báo Windows | Theo `notification_preferences` của người dùng. Bấm vào thông báo mở deep link của nó |
-| Số chưa đọc | Badge trên tray icon, lấy từ `GET /notifications/unread-count` và `/user/queue/notifications` |
+| Tray | Bấm trái mở cửa sổ. Bấm phải mở menu "Mở MeetMate", "Thông báo (N)" (SCR-18), "Đăng xuất", "Thoát". Chưa đăng nhập thì không có "Đăng xuất" và "Thông báo" bị mờ. Icon tạm vẽ bằng code (`src/main/tray-icon.ts`), thay khi có icon thiết kế |
+| Thông báo Windows | Renderer gọi `notify:show` khi cửa sổ thu nhỏ hoặc không được chọn (UC-NOTI-01 bước 4), `osNotification` của loại đó bật trong `notification_preferences` (chưa tải được thì vẫn hiện), và khi đang họp chỉ cho thông báo của cuộc họp đó (A3). Bấm vào thông báo mở deep link của nó và đánh dấu đã đọc. AppUserModelID là `appId` ở bản cài, đường dẫn `electron.exe` ở bản dev |
+| Số chưa đọc | Tray Windows không có badge số: icon tray thêm chấm đỏ, tooltip ghi số (trên 99 ghi "99+"), nút taskbar có overlay chấm đỏ. Windows chỉ hiện overlay khi bật "Show badges on taskbar apps". Số lấy từ `GET /notifications/unread-count`, cộng theo `/user/queue/notifications`, tải lại khi nối lại STOMP |
 | Khởi động cùng Windows | Tắt mặc định, người dùng bật ở SCR-04 |
 | Ngủ máy | `powerMonitor` `suspend`: ngừng gửi audio, đánh dấu nối lại khi `resume` |
 
@@ -297,11 +304,13 @@ src/
 │   ├── auth/auth-manager.ts     # login, refresh có khóa, logout
 │   ├── monitor/                 # window-watcher, app-classifier, idle-watcher, warning-outbox
 │   ├── platform/win32/          # đọc cửa sổ foreground, loopback (C09)
-│   ├── deep-link.ts
-│   ├── tray.ts, notifications.ts, updater.ts
+│   ├── deep-link.ts             # lấy link meetmate:// từ argv
+│   ├── link-relay.ts            # giữ link:open tới khi trang tải xong
+│   ├── tray.ts, tray-icon.ts, notifications.ts, updater.ts
 ├── preload/index.ts             # window.meetmate
 ├── shared/ipc.ts                # tên kênh, kiểu (preload chỉ gói file này)
 ├── shared/ipc-schemas.ts        # schema Zod của tham số, main kiểm
+├── shared/deep-link.ts          # bảng đường dẫn meetmate://, main và renderer dùng chung
 └── renderer/                    # như mục 5.5
 ```
 

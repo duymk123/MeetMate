@@ -3,9 +3,9 @@
 // để preload chỉ gói tên kênh, không gói Zod.
 // Muốn thêm kênh khác bảng IPC trong desktop.md thì sửa desktop.md trước, trong cùng PR.
 
-import type { LoginParams, RegisterParams } from './ipc-schemas'
+import type { LoginParams, NotifyParams, RegisterParams, TrayUnreadParams } from './ipc-schemas'
 
-export type { LoginParams, RegisterParams }
+export type { LoginParams, NotifyParams, RegisterParams, TrayUnreadParams }
 
 export const IPC = {
   authLogin: 'auth:login',
@@ -14,6 +14,9 @@ export const IPC = {
   authLogout: 'auth:logout',
   authTokenRefreshed: 'auth:token-refreshed',
   authSessionEnded: 'auth:session-ended',
+  notifyShow: 'notify:show',
+  trayUnread: 'tray:unread',
+  linkOpen: 'link:open',
 } as const
 
 /**
@@ -64,7 +67,34 @@ export interface MeetmateAuthApi {
   onSessionEnded(listener: (event: SessionEnded) => void): () => void
 }
 
+/**
+ * `link:open`: đường dẫn trong app đã qua parseDeepLink (deep-link.ts). `notificationId` có khi người dùng bấm
+ * thông báo Windows, để renderer đánh dấu đã đọc (UC-NOTI-01 bước 5).
+ */
+export interface LinkOpen {
+  path: string
+  notificationId?: string
+}
+
+/** Nhóm `notify`: thông báo Windows (UC-NOTI-01 bước 4). Tham số sai thì main bỏ qua. */
+export interface MeetmateNotifyApi {
+  show(params: NotifyParams): Promise<void>
+}
+
+/** Nhóm `tray`: số chưa đọc ở khay hệ thống và nút trên taskbar. */
+export interface MeetmateTrayApi {
+  setUnread(params: TrayUnreadParams): Promise<void>
+}
+
+/** Nhóm `link`: deep link meetmate:// và bấm thông báo. Trả hàm hủy đăng ký. */
+export interface MeetmateLinkApi {
+  onOpen(listener: (event: LinkOpen) => void): () => void
+}
+
 /** Các hàm preload công bố ở `window.meetmate`. Renderer không có cách nào khác để nói chuyện với main. */
 export interface MeetmateApi {
   auth: MeetmateAuthApi
+  notify: MeetmateNotifyApi
+  tray: MeetmateTrayApi
+  link: MeetmateLinkApi
 }

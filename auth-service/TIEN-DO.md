@@ -35,11 +35,11 @@ Mã việc lấy theo file chia việc. Cột "Cần nền" là việc nền ph�
 
 | Mã việc | Use case | Tên | Giai đoạn | Trạng thái | Cần nền |
 |---|---|---|---|---|---|
-| MINH-01 | UC-AUTH-01 | Đăng ký tài khoản bằng email và OTP | 1 | Chờ review | NEN-INFRA-01 (hạ tầng) |
-| MINH-02 | UC-AUTH-02 | Đăng nhập | 1 | Chờ review | NEN-DESK-02 (desktop-app) |
-| MINH-03 | UC-AUTH-03 | Đăng xuất | 1 | Chờ review | NEN-DESK-02 (desktop-app) |
-| MINH-04 | UC-AUTH-04 | Quên và đặt lại mật khẩu | 1 | Chờ review | |
-| MINH-05 | UC-AUTH-05 | Xem và cập nhật hồ sơ | 1 | Chờ review | NEN-INFRA-01 (MinIO) |
+| MINH-01 | UC-AUTH-01 | Đăng ký tài khoản bằng email và OTP | 1 | Đã merge | NEN-INFRA-01 (hạ tầng) |
+| MINH-02 | UC-AUTH-02 | Đăng nhập | 1 | Đã merge | NEN-DESK-02 (desktop-app) |
+| MINH-03 | UC-AUTH-03 | Đăng xuất | 1 | Đã merge | NEN-DESK-02 (desktop-app) |
+| MINH-04 | UC-AUTH-04 | Quên và đặt lại mật khẩu | 1 | Đã merge | |
+| MINH-05 | UC-AUTH-05 | Xem và cập nhật hồ sơ | 1 | Đã merge | NEN-INFRA-01 (MinIO) |
 | MINH-29 | UC-ADM-01 | Quản lý người dùng | 5 | Chưa bắt đầu | |
 | MINH-30 | UC-ADM-05 | Xem thống kê sử dụng hệ thống | 5 | Chưa bắt đầu | |
 

@@ -6,7 +6,7 @@
 | Nhánh | `dev/truong` |
 | Tài liệu | [desktop.md](../docs/architecture/desktop.md), [focus-engine.md](../docs/architecture/focus-engine.md), mục 17 [COMMON-ARCHITECTURE.md](../COMMON-ARCHITECTURE.md) |
 
-Khung desktop đã có (NEN-DESK-01). Phiên đăng nhập và API client đã có (NEN-DESK-02). Cách gắn màn hình mới, gọi API, gọi đăng nhập ở [AGENTS.md](AGENTS.md).
+Khung desktop đã có (NEN-DESK-01). Phiên đăng nhập và API client đã có (NEN-DESK-02). Realtime, thông báo Windows, khay, deep link đang chờ review (NEN-DESK-03). Cách gắn màn hình mới, gọi API, gọi đăng nhập, nghe realtime ở [AGENTS.md](AGENTS.md).
 
 File này ghi phần code đã làm của khung desktop. Mỗi người tự làm màn hình cho use case của mình và ghi tiến độ màn hình ở file TIEN-DO.md của service mình. Link PR, kết quả review và ngày merge vẫn ghi ở file chia việc trên Google Sheet. Cách cập nhật file này ở mục "Cập nhật file tiến độ" của [WORKFLOW.md](../WORKFLOW.md).
 
@@ -20,7 +20,7 @@ Việc nền không có dòng riêng trên file chia việc. Người phụ trá
 |---|---|---|---|---|
 | NEN-DESK-01 | 1 | Khung desktop-app | M | Đã merge |
 | NEN-DESK-02 | 1 | Phiên đăng nhập và API client | M | Đã merge |
-| NEN-DESK-03 | 2 | Realtime, thông báo, deep link | M | Chưa bắt đầu |
+| NEN-DESK-03 | 2 | Realtime, thông báo, deep link | M | Chờ review |
 | NEN-DESK-04 | 2 | Thu âm và gửi audio | M | Chưa bắt đầu |
 | NEN-DESK-05 | 5 | Đóng gói bộ cài Windows | M | Chưa bắt đầu |
 
@@ -54,10 +54,11 @@ Xong khi đăng nhập trên desktop qua Gateway được và access token hết
 
 Cần hub STOMP của Minh (UC-NOTI-01).
 
-- [ ] Client STOMP `/ws/realtime` dùng chung, nối lại theo backoff 1, 2, 4, 8, 16, tối đa 30 giây
-- [ ] Nối lại được thì gọi REST lấy lại trạng thái cuộc họp, phiên âm, số chưa đọc
-- [ ] Thông báo hệ điều hành, khay hệ thống
-- [ ] Deep link `meetmate://`, bỏ qua id không phải UUID
+- [x] Client STOMP `/ws/realtime` dùng chung, nối lại theo backoff 1, 2, 4, 8, 16, tối đa 30 giây
+- [x] Nối lại được thì báo màn hình (`onResync`) để gọi REST lấy lại trạng thái cuộc họp, phiên âm; khung tự lấy lại số chưa đọc
+- [x] Thông báo hệ điều hành, khay hệ thống
+- [x] Deep link `meetmate://`, bỏ qua id không phải UUID
+- [ ] Kiểm với hub STOMP thật qua Gateway, chờ MINH-16
 
 ### NEN-DESK-04 Thu âm và gửi audio
 
@@ -111,3 +112,4 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | 2026-12-18 | Trường | MINH-01 | SCR-02 `/register`, vào từ link "Tạo tài khoản" ở SCR-01. Ba bước: email (gửi `POST /auth/register/otp`; email đã có tài khoản thì gợi ý đăng nhập), mã OTP (đếm ngược gửi lại theo `resendAfterSeconds`, "Gửi lại", "Đổi email", báo số lần còn lại), thông tin tài khoản (họ tên, tên hiển thị không bắt buộc, mật khẩu theo V02, nhập lại). Bước cuối đi qua kênh IPC mới `auth:register` (desktop.md cập nhật bảng IPC): main gọi `POST /auth/register`, giữ phiên như đăng nhập có "Giữ đăng nhập", renderer lấy `GET /me` rồi vào SCR-05. `VERIFICATION_EXPIRED` thì quay về bước email. Đã chạy `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`. Kiểm bằng cầu IPC giả và fetch giả; chưa chạy qua Gateway thật |
 | 2026-12-18 | Trường | MINH-04 | SCR-03 `/forgot-password`, vào từ link "Quên mật khẩu?" ở SCR-01 và từ gợi ý khi email đã có tài khoản ở SCR-02. Ba bước dùng lại bước email và OTP của SCR-02; câu báo đã gửi mã viết "nếu email có tài khoản" (BR-AUTH-05). Bước cuối nhập mật khẩu mới hai lần theo V02, gọi `POST /auth/password/reset`, xong thì báo và về SCR-01. `WEAK_PASSWORD` hiện ở ô mật khẩu; `VERIFICATION_EXPIRED` quay về bước email. Đã chạy `npm run typecheck`, `npm run lint`, `npm test` (24 file, 140 test), `npm run build`. Kiểm bằng fetch giả |
 | 2026-12-18 | Trường | MINH-05 | SCR-04 `/settings/profile`, mở từ mục "Hồ sơ" của menu tài khoản. Email chỉ xem; sửa họ tên, tên hiển thị kèm `version`, có dòng nhắc AI dùng tên hiển thị để nhận ra người nói (BR-AUTH-07); `CONCURRENT_UPDATE` thì tải lại hồ sơ. Đổi ảnh đại diện: kiểm png, jpg, tối đa 2 MB trước khi gửi multipart `PUT /me/avatar`. Đổi mật khẩu: mật khẩu hiện tại, mật khẩu mới theo V02, nhập lại; `INVALID_CREDENTIALS` báo ở ô mật khẩu hiện tại, `WEAK_PASSWORD` ở ô mật khẩu mới. Lưu xong đầu trang đổi tên và ảnh. API client không lấy token mới, không kết thúc phiên khi 401 mang `INVALID_CREDENTIALS` (desktop.md, "Renderer gặp 401"). CSP `img-src` thêm địa chỉ MinIO từ `VITE_MINIO_PUBLIC_URL` (mặc định `http://localhost:9000`). Đã chạy `npm run typecheck`, `npm run lint`, `npm test` (25 file, 150 test), `npm run build`, kiểm `img-src` trong `out/renderer/index.html`. Kiểm bằng fetch giả |
+| 2026-12-19 | Trường | NEN-DESK-03 | Renderer: `lib/realtime` bọc `@stomp/stompjs` 7.5, một kết nối `/ws/realtime` theo phiên (mở khi đăng nhập, đóng khi đăng xuất, ngắt rồi CONNECT lại khi có token mới), nối lại sau 1, 2, 4, 8, 16, 30 giây, nối được thì đăng ký lại mọi destination và gọi `onResync`. Frame `ERROR` `UNAUTHORIZED` thì lần nối sau lấy token mới; `FORBIDDEN` thì bỏ mọi subscription `/topic/meetings/**`, vì frame không ghi subscription nào bị từ chối (cần Minh ghi destination vào frame). `LiveNotifications` trong `AppLayout` nghe `/user/queue/notifications`: cộng số chưa đọc, đẩy số lên khay, hiện thông báo Windows khi cửa sổ không được chọn, theo `osNotification` và A3 (`setActiveMeeting`); nối lại thì tải lại số chưa đọc và danh sách. `RootLayout` mở link từ `link:open`, mở từ thông báo thì đánh dấu đã đọc. Có `useUnreadCount()` cho chuông và SCR-18 (MINH-16). Main: thông báo Windows qua `notify:show` (giữ tham chiếu để nhận click); khay có icon tạm vẽ bằng code, chấm đỏ, tooltip, overlay trên nút taskbar, menu "Mở MeetMate", "Thông báo", "Đăng xuất", "Thoát"; đóng cửa sổ thì ẩn xuống khay; deep link lấy từ argv và `second-instance`, kiểm theo bảng desktop.md bằng `shared/deep-link.ts`; `link-relay` giữ link tới khi trang tải xong. `electron-builder.yml` khai `protocols`, bản dev không ghi registry. `notify:show` và `link:open` thêm `notificationId?` (đã sửa bảng IPC của desktop.md). Xong phần còn lại của MINH-03: mục "Đăng xuất" ở khay, STOMP đóng khi đăng xuất. Đã chạy `npm run typecheck`, `npm run lint`, `npm test` (36 file, 214 test), `npm run build`. Chạy thử app với backend giả (REST và STOMP, access token sống 20 giây): CONNECT kèm token, đổi token thì CONNECT lại và tải lại số chưa đọc, cắt mạng thì nối lại sau 1 giây; cửa sổ thu nhỏ thì có thông báo Windows, cửa sổ đang được chọn thì không; bấm thông báo mở `#/teams/<id>` và gọi `POST /notifications/{id}/read`; instance thứ hai với `meetmate://teams/` mở đúng trang, link sai thì chỉ hiện cửa sổ; đóng cửa sổ thì ẩn, thoát từ main thì thoát hẳn. Chạy thử tìm ra lỗi: đổi hash cũng phát `did-start-loading` mà không có `did-finish-load` sau đó, nên sau lần điều hướng đầu main không gửi `link:open` nữa; đã sửa bằng `link-relay` (dựa vào `did-navigate`) và thêm test. Chưa kiểm: overlay taskbar (máy thử tắt "Show badges on taskbar apps"), bấm menu khay bằng tay (mới có unit test), hub thật (MINH-16). Chưa làm, ngoài checklist: `app:quit-guard` (DUY-07), `powerMonitor`, khởi động cùng Windows |
