@@ -1,10 +1,21 @@
-import type { AccessToken, MeetmateAuthApi, SessionEnded } from '@shared/ipc'
+import type {
+  AccessToken,
+  LinkOpen,
+  MeetmateAuthApi,
+  MeetmateNotifyApi,
+  MeetmateTrayApi,
+  SessionEnded,
+} from '@shared/ipc'
 import { vi } from 'vitest'
 
-/** `window.meetmate.auth` giả cho test renderer. Mặc định: chưa có phiên, đăng nhập được. */
+/**
+ * `window.meetmate` giả cho test renderer: nhóm `auth` (mặc định chưa có phiên, đăng nhập được), `notify`, `tray`
+ * ghi lại lời gọi, `link` phát bằng `emitLinkOpen`.
+ */
 export function installFakeAuthBridge() {
   const refreshedListeners = new Set<(token: AccessToken) => void>()
   const endedListeners = new Set<(event: SessionEnded) => void>()
+  const linkListeners = new Set<(event: LinkOpen) => void>()
   const bridge = {
     login: vi.fn<MeetmateAuthApi['login']>(async () => ({
       ok: true,
@@ -29,11 +40,24 @@ export function installFakeAuthBridge() {
       }
     },
   } satisfies MeetmateAuthApi
-  Object.defineProperty(window, 'meetmate', { value: { auth: bridge }, configurable: true })
+  const notify = { show: vi.fn<MeetmateNotifyApi['show']>(async () => undefined) }
+  const tray = { setUnread: vi.fn<MeetmateTrayApi['setUnread']>(async () => undefined) }
+  const link = {
+    onOpen: (listener: (event: LinkOpen) => void) => {
+      linkListeners.add(listener)
+      return () => {
+        linkListeners.delete(listener)
+      }
+    },
+  }
+  Object.defineProperty(window, 'meetmate', { value: { auth: bridge, notify, tray, link }, configurable: true })
   return {
     bridge,
+    notify,
+    tray,
     emitTokenRefreshed: (token: AccessToken) => refreshedListeners.forEach((listener) => listener(token)),
     emitSessionEnded: (event: SessionEnded) => endedListeners.forEach((listener) => listener(event)),
+    emitLinkOpen: (event: LinkOpen) => linkListeners.forEach((listener) => listener(event)),
   }
 }
 

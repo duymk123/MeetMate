@@ -20,3 +20,19 @@ export const registerParamsSchema = z.strictObject({
   password: z.string().min(1).max(128),
 })
 export type RegisterParams = z.infer<typeof registerParamsSchema>
+
+// notify:show. title, body theo Notification của OpenAPI notification-service; deepLink là `Notification.link`,
+// main kiểm lại bằng parseDeepLink trước khi mở. Không ghi giá trị ra log (P13).
+export const notifyParamsSchema = z.strictObject({
+  notificationId: z.guid().optional(),
+  title: z.string().min(1).max(200),
+  body: z.string().max(500),
+  deepLink: z.string().max(512),
+})
+export type NotifyParams = z.infer<typeof notifyParamsSchema>
+
+// tray:unread. Số thông báo chưa đọc, từ `GET /notifications/unread-count` và `/user/queue/notifications`.
+export const trayUnreadParamsSchema = z.strictObject({
+  count: z.number().int().min(0).max(1_000_000),
+})
+export type TrayUnreadParams = z.infer<typeof trayUnreadParamsSchema>

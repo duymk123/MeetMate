@@ -14,6 +14,7 @@ function setup(overrides: Partial<AuthManager> = {}) {
     register: vi.fn(async () => ({ accessToken: 'access-1', expiresIn: 300, persisted: true })),
     getAccessToken: vi.fn(async () => ({ accessToken: 'access-1', expiresIn: 120 })),
     logout: vi.fn(async () => undefined),
+    isSignedIn: vi.fn(() => true),
     dispose: vi.fn(),
     ...overrides,
   }

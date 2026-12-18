@@ -16,6 +16,7 @@ Chạy các lệnh từ gốc repo.
 | Dựng màn hình khi auth-service chưa chạy | SCR-01 bản dev có nút "Vào như USER", "Vào như ADMIN" với tài khoản giả, gọi mock không cần token. Bản build không có nút này |
 | Thử đăng nhập thật khi auth-service chưa chạy | Mock `docs/api/auth-service-openapi.yaml` bằng Prism như dòng dưới. Prism không xoay vòng refresh token, nên kiểm tự làm mới bằng test trong `src/main/auth/auth-manager.test.ts` |
 | Gọi API khi service chưa xong | Mock sinh từ OpenAPI, ví dụ `npx @stoplight/prism-cli mock docs/api/team-service-openapi.yaml`, rồi đặt `VITE_API_BASE_URL` trỏ tới mock |
+| Thử deep link `meetmate://` | Bản dev không đăng ký `meetmate://` với Windows. Khi app đang chạy, trong thư mục `desktop-app` chạy `npx electron . meetmate://teams` (cùng `MEETMATE_PROFILE` với app đang chạy): instance thứ hai chuyển link cho app rồi thoát |
 
 DevTools mở bằng `Ctrl+Shift+I` ở `run dev` và `run preview`; bản cài không có.
 
@@ -30,13 +31,19 @@ desktop-app/
     ├── main/                    # cửa sổ, bảo mật, IPC handler
     ├── preload/index.ts         # window.meetmate
     ├── shared/ipc.ts            # hợp đồng IPC dùng chung
+    ├── shared/deep-link.ts      # bảng đường dẫn meetmate://, parseDeepLink
     └── renderer/
         ├── app/                 # routes.tsx, guards.tsx, nav.ts, layouts/, <miền>/<tên>-page.tsx
         ├── components/ui/       # shadcn/ui, sinh bằng CLI
         ├── components/features/ # component nghiệp vụ theo miền
         ├── hooks/use-api.ts     # useSession, useHasRole, useAction
+        ├── hooks/use-unread-count.ts
         ├── lib/api/             # client.ts, errors.ts, một file mỗi miền (auth.ts, teams.ts...)
         ├── lib/auth/            # session.ts, session-actions.ts (đăng nhập, đăng xuất), access-token.ts
+        ├── lib/realtime/        # realtime.ts (STOMP, nối lại), connection.ts (kết nối dùng chung theo phiên)
+        ├── lib/notifications/   # khi nào hiện thông báo Windows, cuộc họp đang mở (A3)
+        ├── lib/deep-links.ts    # link:open từ main, RootLayout mở
+        ├── lib/desktop.ts       # window.meetmate.notify, tray, link
         ├── lib/store.ts
         ├── schemas/forms.ts     # schema Zod của form
         └── types/
@@ -99,9 +106,26 @@ Main giữ refresh token và tự làm mới (C08). Renderer chỉ có access to
 | SCR-02 đăng ký (UC-AUTH-01) | `authApi.requestRegisterOtp`, `authApi.verifyRegisterOtp` trong `lib/api/auth.ts` gọi thẳng REST; bước cuối gọi `register({ verificationToken, fullName, displayName, password })` trong `lib/auth/session-actions.ts` (IPC `auth:register`). Bước email và OTP dùng lại được: `components/features/auth/email-step.tsx`, `otp-step.tsx` |
 | SCR-03 quên mật khẩu (UC-AUTH-04) | `authApi.requestPasswordResetOtp`, `verifyPasswordResetOtp`, `resetPassword` trong `lib/api/auth.ts`, gọi thẳng REST. Bước gửi mã luôn thành công (BR-AUTH-05): màn hình không nói email có tài khoản hay không |
 | SCR-04 hồ sơ (UC-AUTH-05) | `app/settings/profile-page.tsx`, route `settings/profile`, mở từ mục "Hồ sơ" của menu tài khoản. Gọi `authApi.me`, `updateMe` (kèm `version`; `CONCURRENT_UPDATE` thì tải lại), `uploadAvatar` (multipart trường `file`), `changeMyPassword`. Lưu xong ghi đè cache `['me']` và gọi `session.setAuthenticated(toSessionUser(...))` để đầu trang đổi tên, ảnh. Ảnh đại diện là URL MinIO đã ký, CSP cho phép qua `VITE_MINIO_PUBLIC_URL` |
-| Đăng xuất (UC-AUTH-03) | `logout()` trong cùng file, gọi từ menu tài khoản (`components/features/shell/account-menu.tsx`). Hỏi lại khi đang trong cuộc họp `LIVE` (UC-AUTH-03 A1) thêm khi có phòng họp trực tiếp |
+| Đăng xuất (UC-AUTH-03) | `logout()` trong cùng file, gọi từ menu tài khoản (`components/features/shell/account-menu.tsx`). Mục "Đăng xuất" của khay đi thẳng qua main; renderer nhận `auth:session-ended` như mọi lần đăng xuất, kết nối STOMP tự đóng. Hỏi lại khi đang trong cuộc họp `LIVE` (UC-AUTH-03 A1) thêm khi có phòng họp trực tiếp |
 | Đọc người dùng hiện tại | `useSession()`, `useHasRole('ADMIN')` |
 | Mở app | `main.tsx` gọi `bootstrapSession()`. Mất mạng thì màn hình chờ có nút "Thử lại" |
+
+## Realtime và thông báo
+
+Kết nối STOMP `/ws/realtime` tự mở khi đăng nhập, đóng khi đăng xuất, nối lại khi đổi token hoặc mất mạng (mục "Realtime" của desktop.md). Màn hình không mở kết nối riêng.
+
+| Việc | Gọi |
+|---|---|
+| Nghe một topic | `realtime.subscribe(destination, onMessage, { onResync, onError })` từ `@/lib/realtime/connection`. Gọi trong `useEffect` và trả về hàm hủy nó trả |
+| Payload | `onMessage` nhận JSON đã parse nhưng chưa kiểm. Kiểm bằng schema Zod trước khi dùng. Message chỉ là gợi ý làm mới, dữ liệu đúng lấy qua REST (DA-4) |
+| Nối lại | `onResync` chạy mỗi lần STOMP nối được (nối lần đầu, sau khi mất mạng, sau khi đổi token), không chạy khi subscribe lúc đã nối. Màn hình vẫn tự tải dữ liệu qua REST khi mở; trong `onResync` thì gọi lại REST hoặc invalidate query để lấy phần bị lỡ: trạng thái cuộc họp, phiên âm từ đoạn cuối đã có |
+| Mất quyền topic | `onError` chạy khi server trả `FORBIDDEN` cho `/topic/meetings/**`. Subscription đó đã bị bỏ, màn hình gọi REST để biết trạng thái mới |
+| Số chưa đọc (chuông đầu trang, SCR-18) | `useUnreadCount()` trong `hooks/use-unread-count.ts`, trả số hoặc `undefined` khi chưa tải. `LiveNotifications` trong `AppLayout` đã cộng số khi có thông báo mới, đẩy số lên khay và hiện thông báo Windows. Màn hình không subscribe `/user/queue/notifications` lần nữa |
+| Query key | `notificationKeys` trong `lib/api/notifications.ts`. Danh sách SCR-18 đặt key dưới `notificationKeys.lists` (`['notifications', 'list', ...]`) để tự tải lại khi có thông báo mới. Lưu tùy chọn thông báo xong thì invalidate `notificationKeys.preferences`, vì tùy chọn được cache 5 phút |
+| Đánh dấu đã đọc | `notificationsApi.markRead(id)`, xong thì invalidate `notificationKeys.unreadCount` và `notificationKeys.lists`. Bấm thông báo Windows thì `app/layouts/root-layout.tsx` đã làm |
+| Đang họp (UC-NOTI-01 A3) | Phòng họp gọi `setActiveMeeting(meetingId)` từ `lib/notifications/active-meeting.ts` khi vào phòng, `setActiveMeeting(null)` khi rời. Trong lúc đó thông báo Windows chỉ hiện cho cuộc họp này |
+| Mở `Notification.link` ở SCR-18 | `parseDeepLink(link)` từ `@shared/deep-link` trả đường dẫn trong app, hoặc `null` khi link sai (không mở). Rồi `navigate(path)` |
+| Test | Hub STOMP giả ở `test/fake-stomp.ts` (`FakeStompBroker`), mẫu dùng ở `components/features/shell/live-notifications.test.tsx` |
 
 ## Quy tắc
 
