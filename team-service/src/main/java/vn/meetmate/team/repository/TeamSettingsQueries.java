@@ -4,8 +4,10 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 import vn.meetmate.team.dto.response.TeamFocusPolicy;
+import vn.meetmate.team.dto.response.TeamSettings;
 
 import java.sql.Timestamp;
+import java.sql.Types;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
@@ -14,8 +16,9 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Cài đặt của nhóm: team_focus_policies, team_app_exceptions (UC-TEAM-06). Mỗi nhóm có sẵn một dòng
- * team_focus_policies từ lúc tạo nhóm. Sửa theo version: cập nhật có điều kiện, không khớp thì không ghi.
+ * Cài đặt của nhóm: team_focus_policies, team_app_exceptions (UC-TEAM-06) và team_settings (UC-TEAM-07). Mỗi nhóm
+ * có sẵn một dòng team_focus_policies và team_settings từ lúc tạo nhóm. Sửa theo version: cập nhật có điều kiện,
+ * không khớp thì không ghi.
  */
 @Repository
 public class TeamSettingsQueries {
@@ -51,6 +54,30 @@ public class TeamSettingsQueries {
                 WHERE team_id = :teamId AND version = :version
                 """, new MapSqlParameterSource()
                 .addValue("enabled", focusEnabledByDefault).addValue("camera", cameraAllowed).addValue("level", level)
+                .addValue("updatedBy", updatedBy.toString()).addValue("at", Timestamp.from(at))
+                .addValue("teamId", teamId.toString()).addValue("version", version));
+    }
+
+    public Optional<TeamSettings> teamSettings(UUID teamId) {
+        return jdbc.query("""
+                SELECT llm_mode, transcript_retention_days, minutes_retention_days, version
+                FROM team_settings WHERE team_id = :teamId
+                """, Map.of("teamId", teamId.toString()), (row, index) -> new TeamSettings(
+                row.getString("llm_mode"), row.getInt("transcript_retention_days"),
+                row.getObject("minutes_retention_days", Integer.class), row.getLong("version"))).stream().findFirst();
+    }
+
+    /** @return 1 nếu version khớp và đã ghi, 0 nếu dòng đã bị sửa từ version khác */
+    public int updateTeamSettings(UUID teamId, String llmMode, int transcriptRetentionDays,
+                                  Integer minutesRetentionDays, UUID updatedBy, Instant at, long version) {
+        return jdbc.update("""
+                UPDATE team_settings
+                SET llm_mode = :llmMode, transcript_retention_days = :transcript, minutes_retention_days = :minutes,
+                    updated_by = :updatedBy, updated_at = :at, version = version + 1
+                WHERE team_id = :teamId AND version = :version
+                """, new MapSqlParameterSource()
+                .addValue("llmMode", llmMode).addValue("transcript", transcriptRetentionDays)
+                .addValue("minutes", minutesRetentionDays, Types.INTEGER)
                 .addValue("updatedBy", updatedBy.toString()).addValue("at", Timestamp.from(at))
                 .addValue("teamId", teamId.toString()).addValue("version", version));
     }

@@ -25,6 +25,10 @@ public enum ErrorCode {
     UNKNOWN_APP_CATEGORY(400),
     /** focus-service không trả lời khi kiểm danh mục. */
     FOCUS_SERVICE_UNAVAILABLE(503),
+    /** UC-TEAM-07 E2: chế độ LLM admin chưa bật (C04). */
+    LLM_MODE_UNAVAILABLE(409),
+    /** ai-service không trả lời khi kiểm chế độ LLM. */
+    AI_SERVICE_UNAVAILABLE(503),
     /** Sai version (khóa lạc quan), lock timeout hoặc deadlock; thử lại an toàn. */
     CONCURRENT_UPDATE(409),
     RATE_LIMITED(429),

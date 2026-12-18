@@ -1,7 +1,9 @@
 package vn.meetmate.team.service;
 
 import vn.meetmate.team.dto.request.UpdateTeamFocusPolicyRequest;
+import vn.meetmate.team.dto.request.UpdateTeamSettingsRequest;
 import vn.meetmate.team.dto.response.TeamFocusPolicy;
+import vn.meetmate.team.dto.response.TeamSettings;
 
 import java.util.UUID;
 
@@ -10,4 +12,8 @@ public interface TeamSettingsService {
     TeamFocusPolicy focusPolicy(UUID teamId, UUID viewer);
 
     TeamFocusPolicy updateFocusPolicy(UUID teamId, UUID actor, UpdateTeamFocusPolicyRequest request);
+
+    TeamSettings settings(UUID teamId, UUID viewer);
+
+    TeamSettings updateSettings(UUID teamId, UUID actor, UpdateTeamSettingsRequest request);
 }

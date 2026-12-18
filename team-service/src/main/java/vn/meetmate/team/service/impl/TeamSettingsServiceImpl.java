@@ -3,10 +3,13 @@ package vn.meetmate.team.service.impl;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import vn.meetmate.team.client.AiLlmModes;
 import vn.meetmate.team.client.FocusCatalog;
 import vn.meetmate.team.common.ErrorCode;
 import vn.meetmate.team.dto.request.UpdateTeamFocusPolicyRequest;
+import vn.meetmate.team.dto.request.UpdateTeamSettingsRequest;
 import vn.meetmate.team.dto.response.TeamFocusPolicy;
+import vn.meetmate.team.dto.response.TeamSettings;
 import vn.meetmate.team.exception.BusinessException;
 import vn.meetmate.team.repository.TeamRepository;
 import vn.meetmate.team.repository.TeamSettingsQueries;
@@ -24,19 +27,24 @@ import java.util.regex.Pattern;
 public class TeamSettingsServiceImpl implements TeamSettingsService {
     /** itemKey của CatalogItem (focus-service-openapi.yaml). Khóa sai dạng chắc chắn không có trong danh mục. */
     private static final Pattern ITEM_KEY = Pattern.compile("^[a-z0-9-]{2,50}$");
+    /** Thời gian lưu cho phép (C13), khớp CHECK của team_settings. */
+    private static final Set<Integer> TRANSCRIPT_RETENTION_DAYS = Set.of(30, 90, 180, 365);
+    private static final Set<Integer> MINUTES_RETENTION_DAYS = Set.of(180, 365);
 
     private final TeamRepository teams;
     private final TeamSettingsQueries settings;
     private final FocusCatalog catalog;
+    private final AiLlmModes llmModes;
     private final TransactionTemplate transaction;
     private final TransactionTemplate readOnly;
     private final Clock clock;
 
     public TeamSettingsServiceImpl(TeamRepository teams, TeamSettingsQueries settings, FocusCatalog catalog,
-                                   PlatformTransactionManager manager, Clock clock) {
+                                   AiLlmModes llmModes, PlatformTransactionManager manager, Clock clock) {
         this.teams = teams;
         this.settings = settings;
         this.catalog = catalog;
+        this.llmModes = llmModes;
         this.transaction = new TransactionTemplate(manager);
         this.readOnly = new TransactionTemplate(manager);
         this.readOnly.setReadOnly(true);
@@ -77,6 +85,45 @@ public class TeamSettingsServiceImpl implements TeamSettingsService {
             }
             settings.replaceAppExceptions(teamId, keys, now);
             return settings.focusPolicy(teamId).orElseThrow();
+        });
+    }
+
+    @Override
+    public TeamSettings settings(UUID teamId, UUID viewer) {
+        return readOnly.execute(status -> {
+            role(teamId, viewer);
+            return settings.teamSettings(teamId).orElseThrow(TeamSettingsServiceImpl::groupNotFound);
+        });
+    }
+
+    /**
+     * Cùng thứ tự với updateFocusPolicy. Chỉ hỏi ai-service khi đổi chế độ LLM: giữ chế độ đang dùng thì vẫn lưu được
+     * thời gian lưu dù admin vừa tắt chế độ đó.
+     */
+    @Override
+    public TeamSettings updateSettings(UUID teamId, UUID actor, UpdateTeamSettingsRequest request) {
+        if (!TRANSCRIPT_RETENTION_DAYS.contains(request.transcriptRetentionDays())) {
+            throw new BusinessException(ErrorCode.VALIDATION_ERROR,
+                    "transcriptRetentionDays phải là 30, 90, 180 hoặc 365");
+        }
+        if (request.minutesRetentionDays() != null && !MINUTES_RETENTION_DAYS.contains(request.minutesRetentionDays())) {
+            throw new BusinessException(ErrorCode.VALIDATION_ERROR, "minutesRetentionDays phải là 180, 365 hoặc null");
+        }
+        requireOwner(role(teamId, actor));
+        TeamSettings current = settings.teamSettings(teamId).orElseThrow(TeamSettingsServiceImpl::groupNotFound);
+        requireVersion(current.version(), request.version());
+        String mode = request.llmMode().name();
+        if (!mode.equals(current.llmMode()) && !llmModes.enabled(request.llmMode())) {
+            throw new BusinessException(ErrorCode.LLM_MODE_UNAVAILABLE, "Chế độ LLM này chưa được quản trị viên bật");
+        }
+        return transaction.execute(status -> {
+            teams.lockById(teamId).orElseThrow(TeamSettingsServiceImpl::groupNotFound);
+            requireOwner(role(teamId, actor));
+            if (settings.updateTeamSettings(teamId, mode, request.transcriptRetentionDays(),
+                    request.minutesRetentionDays(), actor, clock.instant(), request.version()) != 1) {
+                throw concurrentUpdate();
+            }
+            return settings.teamSettings(teamId).orElseThrow();
         });
     }
 

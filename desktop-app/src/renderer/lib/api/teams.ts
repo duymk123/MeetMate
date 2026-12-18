@@ -32,6 +32,8 @@ const teamErrors: ErrorMessages = {
   OWNER_CANNOT_LEAVE: OWNER_LEAVE_HINT,
   UNKNOWN_APP_CATEGORY: 'Có ứng dụng ngoại lệ không còn trong danh mục hệ thống. Hãy chọn lại rồi lưu.',
   FOCUS_SERVICE_UNAVAILABLE: 'Chưa kiểm được danh mục ứng dụng. Vui lòng thử lại sau.',
+  LLM_MODE_UNAVAILABLE: 'Chế độ LLM này chưa được quản trị viên bật. Hãy chọn chế độ khác.',
+  AI_SERVICE_UNAVAILABLE: 'Chưa kiểm được chế độ LLM. Vui lòng thử lại sau.',
   NOT_A_TEAM_MEMBER: 'Người được chọn không còn là thành viên của nhóm.',
   INVITATION_NOT_FOUND: 'Không tìm thấy lời mời hoặc mã mời.',
   INVITATION_EXPIRED: 'Lời mời hoặc mã mời đã hết hiệu lực.',

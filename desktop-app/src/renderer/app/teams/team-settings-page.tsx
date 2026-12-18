@@ -1,12 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router'
 import { FocusPolicyForm } from '@/components/features/teams/focus-policy-form'
+import { TeamAiSettingsForm } from '@/components/features/teams/team-ai-settings-form'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { teamsApi } from '@/lib/api/teams'
 
-/** SCR-07 Cài đặt nhóm: tab "Giám sát" (UC-TEAM-06). */
+/** SCR-07 Cài đặt nhóm: tab "Giám sát" (UC-TEAM-06) và "AI và lưu trữ" (UC-TEAM-07). */
 export function TeamSettingsPage() {
   const { teamId = '' } = useParams()
   const team = useQuery({ queryKey: ['teams', teamId], queryFn: () => teamsApi.detail(teamId) })
@@ -21,9 +22,13 @@ export function TeamSettingsPage() {
         <Tabs defaultValue="focus">
           <TabsList>
             <TabsTrigger value="focus">Giám sát</TabsTrigger>
+            <TabsTrigger value="ai">AI và lưu trữ</TabsTrigger>
           </TabsList>
           <TabsContent value="focus">
             <FocusPolicyForm key={teamId} team={team.data} />
+          </TabsContent>
+          <TabsContent value="ai">
+            <TeamAiSettingsForm key={teamId} team={team.data} />
           </TabsContent>
         </Tabs>
       </>}

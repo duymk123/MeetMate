@@ -10,7 +10,7 @@ import { Switch } from '@/components/ui/switch'
 import { useAction } from '@/hooks/use-api'
 import { ApiError } from '@/lib/api/errors'
 import { focusApi, type AppCatalog, type AppCategory, type CatalogItem } from '@/lib/api/focus'
-import { teamSettings, type FocusLevel, type TeamFocusPolicy } from '@/lib/api/team-settings'
+import { SAVED_FOR_NEW_MEETINGS, teamSettings, type FocusLevel, type TeamFocusPolicy } from '@/lib/api/team-settings'
 import type { TeamDetail } from '@/lib/api/teams'
 
 const MAX_EXCEPTIONS = 50
@@ -38,8 +38,6 @@ const CATEGORIES: { value: Exclude<AppCategory, 'MEETING'>; label: string }[] = 
   { value: 'GAME', label: 'Trò chơi' },
   { value: 'OTHER', label: 'Khác' },
 ]
-
-export const POLICY_SAVED_MESSAGE = 'Đã lưu. Thay đổi chỉ áp dụng cho cuộc họp tạo sau này.'
 
 /** UC-TEAM-06, tab "Giám sát" của SCR-07. Thành viên thường chỉ xem. */
 export function FocusPolicyForm({ team }: { team: TeamDetail }) {
@@ -111,7 +109,7 @@ function PolicyEditor({ team, saved, catalog }: { team: TeamDetail; saved: TeamF
       }
     }, updated => {
       client.setQueryData(['teams', team.teamId, 'focus-policy'], updated)
-      toast.success(POLICY_SAVED_MESSAGE)
+      toast.success(SAVED_FOR_NEW_MEETINGS)
     })
   }
 
