@@ -16,16 +16,16 @@ Việc nền không có dòng riêng trên file chia việc. Người phụ trá
 
 | Mã | Giai đoạn | Việc | Ưu tiên | Trạng thái |
 |---|---|---|---|---|
-| NEN-FOCUS-01 | 4 | API nội bộ app-catalog | M | Chưa bắt đầu |
+| NEN-FOCUS-01 | 4 | API nội bộ app-catalog | M | Đang làm |
 
 ### NEN-FOCUS-01 API nội bộ app-catalog
 
 `GET /internal/app-catalog/items?keys=` cho team-service kiểm ngoại lệ ứng dụng của nhóm (UC-TEAM-06). Cần bảng danh mục ứng dụng theo docs/database/focus trước.
 
-- [ ] Endpoint nhận tối đa 50 khóa, trả `found` và `missing` theo focus-service-openapi.yaml
-- [ ] Chỉ nhận token `client_credentials` của team-service, service khác bị 403
-- [ ] Seed `app_catalog_items` theo docs/database/focus/README.md (các mục nhóm `MEETING`, `is_system = TRUE`)
-- [ ] Test controller cho khóa có, khóa không có, quá 50 khóa, bên gọi sai
+- [x] Endpoint nhận tối đa 50 khóa, trả `found` và `missing` theo focus-service-openapi.yaml
+- [x] Chỉ nhận token `client_credentials` của team-service, service khác bị 403
+- [x] Seed `app_catalog_items` theo docs/database/focus/README.md (các mục nhóm `MEETING`, `is_system = TRUE`)
+- [x] Test controller cho khóa có, khóa không có, quá 50 khóa, bên gọi sai
 
 Xong khi `.\mvnw.cmd -pl focus-service verify` qua. Minh cần endpoint này cho UC-TEAM-06 ở giai đoạn 1, nên làm sớm hơn giai đoạn 4 nếu kịp.
 
@@ -56,3 +56,4 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | Ngày | Người | Mã | Đã làm |
 |---|---|---|---|
 | 2026-12-13 | Trường | | Tạo file tiến độ. Repo mới có khung service, chưa có entity nghiệp vụ |
+| 2026-12-18 | Trường | NEN-FOCUS-01 | `GET /internal/app-catalog/items?keys=`: tối đa 50 khóa (quá thì 400 `VALIDATION_ERROR`), trả `found` và `missing` theo thứ tự gửi, khóa lặp chỉ trả một lần, so khớp đúng chữ hoa thường. Chỉ mục `active = TRUE` tính là có (UC-ADM-03: mục đã xóa thì ngoại lệ tự mất). Chỉ `SVC_TEAM`, service khác và token người dùng 403. Migration `V2__seed_catalog.sql`: dòng `focus_settings` `global` theo mục "Ngưỡng theo mức (V14)" của focus-engine.md, 17 mục danh mục seed của focus-engine.md, 3 mục `MEETING` có `is_system = TRUE`. Làm sớm phần đọc của `GET /api/v1/focus/app-catalog` (TRUONG-06) vì SCR-07 cần cho UC-TEAM-06: trả `catalogVersion` và mục đang dùng, `ETag` theo `catalogVersion`, `If-None-Match` trùng thì 304. Kiểm: `.\mvnw.cmd -pl focus-service verify` qua 9 test (H2 chế độ MySQL, dựng bảng từ V1 và chạy V2). Chưa chạy migration trên MySQL `focus-db` thật vì Docker chưa bật. Tên tiến trình trong seed chép từ tài liệu, chưa kiểm trên máy thật |
