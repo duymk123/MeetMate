@@ -13,7 +13,8 @@ Chạy các lệnh từ gốc repo.
 | Kiểm trước khi mở PR | `npm --prefix desktop-app run lint`, `run test`, `run build` |
 | Instance thứ hai với tài khoản khác | `$env:MEETMATE_PROFILE="minh"; npm --prefix desktop-app run preview`. Mỗi profile có thư mục `%APPDATA%\MeetMate-<profile>` riêng |
 | Địa chỉ backend | `VITE_API_BASE_URL`, `VITE_WS_BASE_URL` trong `.env` ở gốc repo (mẫu ở `.env.sample`). Thiếu thì dùng Gateway `localhost:8080` |
-| Dựng màn hình khi auth-service chưa chạy | SCR-01 bản dev có nút "Vào như USER", "Vào như ADMIN" với tài khoản giả. Bản build không có nút này |
+| Dựng màn hình khi auth-service chưa chạy | SCR-01 bản dev có nút "Vào như USER", "Vào như ADMIN" với tài khoản giả, gọi mock không cần token. Bản build không có nút này |
+| Thử đăng nhập thật khi auth-service chưa chạy | Mock `docs/api/auth-service-openapi.yaml` bằng Prism như dòng dưới. Prism không xoay vòng refresh token, nên kiểm tự làm mới bằng test trong `src/main/auth/auth-manager.test.ts` |
 | Gọi API khi service chưa xong | Mock sinh từ OpenAPI, ví dụ `npx @stoplight/prism-cli mock docs/api/team-service-openapi.yaml`, rồi đặt `VITE_API_BASE_URL` trỏ tới mock |
 
 DevTools mở bằng `Ctrl+Shift+I` ở `run dev` và `run preview`; bản cài không có.
@@ -33,8 +34,10 @@ desktop-app/
         ├── app/                 # routes.tsx, guards.tsx, nav.ts, layouts/, <miền>/<tên>-page.tsx
         ├── components/ui/       # shadcn/ui, sinh bằng CLI
         ├── components/features/ # component nghiệp vụ theo miền
-        ├── hooks/use-api.ts     # useSession, useHasRole; NEN-DESK-02 thêm useAction và hook gọi API
-        ├── lib/                 # store.ts, auth/session.ts; NEN-DESK-02 thêm lib/api
+        ├── hooks/use-api.ts     # useSession, useHasRole, useAction
+        ├── lib/api/             # client.ts, errors.ts, một file mỗi miền (auth.ts, teams.ts...)
+        ├── lib/auth/            # session.ts, session-actions.ts (đăng nhập, đăng xuất), access-token.ts
+        ├── lib/store.ts
         ├── schemas/forms.ts     # schema Zod của form
         └── types/
 ```
@@ -68,11 +71,40 @@ Import trong renderer dùng alias `@/` cho `src/renderer/` và `@shared/` cho `s
 
 App dùng hash router vì bản build chạy từ `file://`. Viết link bằng `<Link to="/teams">` hoặc `navigate('/teams')`, router tự thêm `#`.
 
+## Gọi API
+
+1. Endpoint của một miền đặt ở `src/renderer/lib/api/<miền>.ts`, gọi `api<T>(path, options)` của `lib/api/client.ts`. `path` tính từ `/api/v1` và khớp OpenAPI. Kiểu DTO đặt cạnh endpoint, đúng như OpenAPI; đổi sang kiểu giao diện trong `types/` bằng adapter.
+
+   ```ts
+   export const meetingApi = {
+     create: (body: CreateMeetingDto, key: string) =>
+       api<MeetingDto>('/meetings', { method: 'POST', body, headers: { 'Idempotency-Key': key }, errorMessages: meetingErrors }),
+     listOfTeam: (teamId: string, page: number) => api<MeetingPage>('/meetings', { query: { teamId, page, size: 20 } }),
+   }
+   ```
+
+2. Client tự gắn access token, gặp 401 thì lấy token mới và gửi lại một lần, vẫn 401 thì về SCR-01. Màn hình không đọc token và không gọi `window.meetmate`.
+3. Lỗi luôn là `ApiError` có `code`, `status`, `retryAfterSeconds`, `remainingAttempts`, `fieldErrors`. `message` là câu tiếng Việt lấy theo `code` từ `lib/api/errors.ts`. Mã lỗi riêng của miền khai trong `errorMessages` của file miền, như `teamErrors` trong `lib/api/teams.ts`.
+4. Endpoint `security: []` (đăng ký, OTP, quên mật khẩu) truyền `auth: false`.
+5. Nút ghi dùng `const { busy, run } = useAction()`: `run` chặn bấm đúp và báo lỗi bằng toast.
+6. Mock fetch trong test như `app/teams/teams-flow.test.tsx`: `vi.stubEnv('VITE_API_BASE_URL', ...)` và `vi.stubGlobal('fetch', ...)`. Cần phiên thật thì dùng `test/fake-auth-bridge.ts`.
+
+## Phiên đăng nhập
+
+Main giữ refresh token và tự làm mới (C08). Renderer chỉ có access token trong bộ nhớ.
+
+| Việc | Gọi |
+|---|---|
+| SCR-01 đăng nhập (UC-AUTH-02) | `login({ email, password, remember })` trong `lib/auth/session-actions.ts`. Lỗi ném `ApiError`: `INVALID_CREDENTIALS`, `ACCOUNT_TEMPORARILY_LOCKED` (kèm `retryAfterSeconds`), `ACCOUNT_DISABLED`, `IDENTITY_PROVIDER_UNAVAILABLE`, `VALIDATION_ERROR`, `NETWORK_ERROR`. Thành công trả `{ warning }`; `warning` khác null thì báo cho người dùng (E4). Guard tự mở trang định vào |
+| Đăng xuất (UC-AUTH-03) | `logout()` trong cùng file. Nút tạm ở đầu trang `AppLayout`; menu tài khoản và hỏi lại khi đang họp thuộc MINH-03 |
+| Đọc người dùng hiện tại | `useSession()`, `useHasRole('ADMIN')` |
+| Mở app | `main.tsx` gọi `bootstrapSession()`. Mất mạng thì màn hình chờ có nút "Thử lại" |
+
 ## Quy tắc
 
-- Gọi REST qua `lib/api` và hook trong `hooks/use-api.ts` (NEN-DESK-02). Component không gọi `fetch`, ESLint báo lỗi nếu gọi (DA-3).
+- Gọi REST qua `lib/api` (mục "Gọi API" ở trên). Component không gọi `fetch`, ESLint báo lỗi nếu gọi (DA-3).
 - Màn hình dữ liệu có đủ 4 trạng thái: skeleton (`Skeleton`), rỗng, lỗi kèm nút thử lại, có dữ liệu (mục 17.5 COMMON-ARCHITECTURE).
-- Nút ghi có trạng thái đang xử lý và không bấm đúp được (`useAction`, NEN-DESK-02). Hành động nguy hiểm có hộp thoại xác nhận.
+- Nút ghi có trạng thái đang xử lý và không bấm đúp được (`useAction`). Hành động nguy hiểm có hộp thoại xác nhận.
 - Form dùng React Hook Form và Zod, schema đặt trong `schemas/forms.ts`.
 - Màu dùng token (`bg-primary`, `text-muted-foreground`, `border-border`), không viết mã màu trong component.
 - Ẩn menu, nút theo vai trò (`useHasRole`) chỉ để UX. Backend mới quyết định quyền.
@@ -88,7 +120,7 @@ App dùng hash router vì bản build chạy từ `file://`. Viết link bằng 
 |---|---|
 | Sửa `src/main`, `src/preload`, `src/shared/ipc.ts`, `electron.vite.config.ts`, `electron-builder.yml`, `tooling/` | Cấu hình bảo mật và hợp đồng IPC dùng chung cho cả app |
 | Thêm kênh IPC (chọn file, thông báo Windows, ...) | Kênh phải có trong bảng IPC của desktop.md. Chưa có thì sửa desktop.md trước, trong cùng PR |
-| Dùng quyền trình duyệt khác mic và camera, ví dụ ghi clipboard | Main từ chối mọi quyền khác `media`. Sửa bảng "Cấu hình bảo mật Electron" của desktop.md trước |
+| Dùng quyền trình duyệt khác mic, camera và ghi clipboard, ví dụ đọc clipboard, thông báo trình duyệt | Main từ chối mọi quyền khác `media` và `clipboard-sanitized-write`. Sửa bảng "Cấu hình bảo mật Electron" của desktop.md trước |
 | Gọi tới địa chỉ ngoài Gateway, nạp script hay ảnh từ mạng | CSP chặn. Sửa CSP trong desktop.md trước |
 
 ## Bản dev, preview và bản cài

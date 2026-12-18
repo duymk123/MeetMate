@@ -40,7 +40,10 @@ export default defineConfig(({ command, mode }) => {
   })
 
   return {
-    main: {},
+    main: {
+      // Main gọi /auth/desktop/* tới cùng Gateway với renderer (C08).
+      define: { __MEETMATE_API_BASE_URL__: JSON.stringify(process.env.VITE_API_BASE_URL) },
+    },
     preload: {},
     renderer: {
       envDir: ENV_DIR,

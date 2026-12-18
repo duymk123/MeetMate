@@ -67,8 +67,15 @@ describe('shouldGrantPermission', () => {
     expect(shouldGrantPermission('media', 'https://evil.example/', dev)).toBe(false)
   })
 
-  it('từ chối mọi quyền khác media', () => {
-    for (const permission of ['notifications', 'geolocation', 'clipboard-read', 'clipboard-sanitized-write', 'openExternal', 'fullscreen']) {
+  it('cho ghi clipboard từ nguồn giao diện, không cho đọc', () => {
+    expect(shouldGrantPermission('clipboard-sanitized-write', 'http://localhost:5173/#/teams/1', dev)).toBe(true)
+    expect(shouldGrantPermissionCheck('clipboard-sanitized-write', 'file:///', packaged)).toBe(true)
+    expect(shouldGrantPermission('clipboard-sanitized-write', 'https://evil.example/', dev)).toBe(false)
+    expect(shouldGrantPermissionCheck('clipboard-sanitized-write', 'https://evil.example', dev)).toBe(false)
+  })
+
+  it('từ chối mọi quyền khác media và ghi clipboard', () => {
+    for (const permission of ['notifications', 'geolocation', 'clipboard-read', 'openExternal', 'fullscreen']) {
       expect(shouldGrantPermission(permission, 'http://localhost:5173/', dev)).toBe(false)
       expect(shouldGrantPermissionCheck(permission, 'http://localhost:5173', dev)).toBe(false)
     }

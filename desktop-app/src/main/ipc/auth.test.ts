@@ -1,0 +1,91 @@
+import { describe, expect, it, vi } from 'vitest'
+import { IPC } from '../../shared/ipc'
+import { AuthRequestError } from '../auth/auth-client'
+import type { AuthManager } from '../auth/auth-manager'
+import { registerAuthIpc } from './auth'
+
+type FakeEvent = { trusted: boolean }
+type Handler = (event: FakeEvent, ...args: unknown[]) => unknown
+
+function setup(overrides: Partial<AuthManager> = {}) {
+  const handlers = new Map<string, Handler>()
+  const manager: AuthManager = {
+    login: vi.fn(async () => ({ accessToken: 'access-1', expiresIn: 300, persisted: true })),
+    getAccessToken: vi.fn(async () => ({ accessToken: 'access-1', expiresIn: 120 })),
+    logout: vi.fn(async () => undefined),
+    dispose: vi.fn(),
+    ...overrides,
+  }
+  registerAuthIpc<FakeEvent>({ handle: (channel, listener) => handlers.set(channel, listener) }, manager, (event) => event.trusted)
+  const invoke = (channel: string, trusted: boolean, ...args: unknown[]) => {
+    const handler = handlers.get(channel)
+    if (!handler) throw new Error(`Chưa đăng ký ${channel}`)
+    return Promise.resolve(handler({ trusted }, ...args))
+  }
+  return { manager, invoke, handlers }
+}
+
+const params = { email: 'ha@example.com', password: 'matkhau123', remember: true }
+
+describe('registerAuthIpc', () => {
+  it('đăng ký đủ ba kênh invoke của bảng IPC', () => {
+    expect([...setup().handlers.keys()]).toEqual([IPC.authLogin, IPC.authAccessToken, IPC.authLogout])
+  })
+
+  it('từ chối lời gọi từ trang không phải giao diện của app', async () => {
+    const { manager, invoke } = setup()
+    await expect(invoke(IPC.authLogin, false, params)).rejects.toThrow()
+    await expect(invoke(IPC.authAccessToken, false)).rejects.toThrow()
+    await expect(invoke(IPC.authLogout, false)).rejects.toThrow()
+    expect(manager.login).not.toHaveBeenCalled()
+    expect(manager.logout).not.toHaveBeenCalled()
+  })
+
+  it('tham số sai thì trả VALIDATION_ERROR, không gọi auth-service, không đưa lại mật khẩu', async () => {
+    const { manager, invoke } = setup()
+    const result = await invoke(IPC.authLogin, true, { ...params, email: 'sai', password: 'mat-khau-bi-mat' })
+    expect(result).toMatchObject({ ok: false, error: { code: 'VALIDATION_ERROR', status: 400 } })
+    expect(JSON.stringify(result)).not.toContain('mat-khau-bi-mat')
+    expect(manager.login).not.toHaveBeenCalled()
+  })
+
+  it('đăng nhập thành công trả access token, không có refresh token', async () => {
+    const { invoke } = setup()
+    expect(await invoke(IPC.authLogin, true, params)).toEqual({
+      ok: true,
+      value: { accessToken: 'access-1', expiresIn: 300, persisted: true },
+    })
+  })
+
+  it('lỗi của auth-service đi trong kết quả để renderer đọc được code', async () => {
+    const { invoke } = setup({
+      login: async () => {
+        throw new AuthRequestError({ code: 'ACCOUNT_TEMPORARILY_LOCKED', status: 423, retryAfterSeconds: 900 })
+      },
+    })
+    expect(await invoke(IPC.authLogin, true, params)).toEqual({
+      ok: false,
+      error: { code: 'ACCOUNT_TEMPORARILY_LOCKED', status: 423, retryAfterSeconds: 900 },
+    })
+  })
+
+  it('auth:access-token trả token, null khi không có phiên, lỗi mạng trong kết quả', async () => {
+    expect(await setup().invoke(IPC.authAccessToken, true)).toEqual({
+      ok: true,
+      value: { accessToken: 'access-1', expiresIn: 120 },
+    })
+    expect(await setup({ getAccessToken: async () => null }).invoke(IPC.authAccessToken, true)).toEqual({
+      ok: true,
+      value: null,
+    })
+    const offline = setup({
+      getAccessToken: async () => {
+        throw new AuthRequestError({ code: 'NETWORK_ERROR', status: 0 })
+      },
+    })
+    expect(await offline.invoke(IPC.authAccessToken, true)).toEqual({
+      ok: false,
+      error: { code: 'NETWORK_ERROR', status: 0 },
+    })
+  })
+})

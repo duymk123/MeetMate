@@ -2,15 +2,15 @@ import { cn } from 'cn'
 import { NavLink, Outlet } from 'react-router'
 import { navItems, visibleNavItems } from '@/app/nav'
 import { Button } from '@/components/ui/button'
-import { useSession } from '@/hooks/use-api'
-import { isDevUser } from '@/lib/auth/dev-users'
-import { session } from '@/lib/auth/session'
+import { useAction, useSession } from '@/hooks/use-api'
+import { logout } from '@/lib/auth/session-actions'
 
 /** Khung của màn hình sau đăng nhập: thanh bên, đầu trang, vùng nội dung. */
 export function AppLayout() {
   const state = useSession()
   const user = state.status === 'authenticated' ? state.user : null
   const items = visibleNavItems(navItems, user?.roles ?? [])
+  const { busy, run } = useAction()
 
   return (
     <div className="flex h-screen">
@@ -37,14 +37,12 @@ export function AppLayout() {
         </nav>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Menu tài khoản và nút đăng xuất (UC-AUTH-03) gắn vào đây ở NEN-DESK-02. */}
+        {/* Nút đăng xuất tạm của NEN-DESK-02. Minh thay bằng menu tài khoản, kèm hỏi lại khi đang họp (UC-AUTH-03 A1). */}
         <header className="flex h-14 shrink-0 items-center justify-end gap-3 border-b px-6">
           {user && <span className="text-sm font-medium">{user.displayName}</span>}
-          {import.meta.env.DEV && user && isDevUser(user) && (
-            <Button variant="ghost" size="sm" onClick={() => session.setAnonymous()}>
-              Thoát tài khoản dev
-            </Button>
-          )}
+          <Button variant="ghost" size="sm" disabled={busy} onClick={() => void run(logout)}>
+            Đăng xuất
+          </Button>
         </header>
         <main className="flex-1 overflow-y-auto p-6">
           <Outlet />

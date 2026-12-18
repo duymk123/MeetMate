@@ -1,7 +1,67 @@
 // Hợp đồng IPC dùng chung cho main, preload, renderer (mục "IPC" của desktop.md).
-// Mọi kênh có dạng <miền>:<việc>. Tham số kiểm bằng Zod ở main trước khi xử lý (DA-2).
-// NEN-DESK-02 thêm nhóm `auth` (auth:login, auth:access-token, auth:logout và hai sự kiện).
+// Mọi kênh có dạng <miền>:<việc>. Tham số kiểm bằng Zod ở main trước khi xử lý (DA-2); schema ở ipc-schemas.ts
+// để preload chỉ gói tên kênh, không gói Zod.
 // Muốn thêm kênh khác bảng IPC trong desktop.md thì sửa desktop.md trước, trong cùng PR.
 
+import type { LoginParams } from './ipc-schemas'
+
+export type { LoginParams }
+
+export const IPC = {
+  authLogin: 'auth:login',
+  authAccessToken: 'auth:access-token',
+  authLogout: 'auth:logout',
+  authTokenRefreshed: 'auth:token-refreshed',
+  authSessionEnded: 'auth:session-ended',
+} as const
+
+/**
+ * Kết quả của kênh invoke. Electron làm mất các trường riêng của Error khi ném qua IPC,
+ * nên lỗi đi trong giá trị trả về, kèm `code` theo ErrorResponse của OpenAPI.
+ */
+export type IpcResult<T> = { ok: true; value: T } | { ok: false; error: IpcError }
+
+export interface IpcError {
+  /** Mã lỗi theo OpenAPI, hoặc NETWORK_ERROR khi không gọi được server. */
+  code: string
+  /** HTTP status; 0 khi không có response. */
+  status: number
+  retryAfterSeconds?: number
+  remainingAttempts?: number
+  fieldErrors?: { field: string; code: string; message?: string }[]
+}
+
+/** Access token cho renderer; `expiresIn` tính bằng giây như DesktopTokenResponse. */
+export interface AccessToken {
+  accessToken: string
+  expiresIn: number
+}
+
+/** `persisted` sai khi không giữ đăng nhập hoặc máy không mã hóa được (UC-AUTH-02 A2, E4). */
+export interface LoginResult extends AccessToken {
+  persisted: boolean
+}
+
+export const SESSION_END_REASONS = ['REFRESH_FAILED', 'ACCOUNT_DISABLED', 'LOGGED_OUT'] as const
+export type SessionEndReason = (typeof SESSION_END_REASONS)[number]
+
+export interface SessionEnded {
+  reason: SessionEndReason
+}
+
+/** Nhóm `auth` của `window.meetmate`. */
+export interface MeetmateAuthApi {
+  login(params: LoginParams): Promise<IpcResult<LoginResult>>
+  /** Access token còn hạn; main tự làm mới khi cần. `null` khi không có phiên. */
+  accessToken(): Promise<IpcResult<AccessToken | null>>
+  /** Không lỗi: mất mạng vẫn xóa phiên trên máy (UC-AUTH-03 E1). */
+  logout(): Promise<void>
+  /** Trả hàm hủy đăng ký. */
+  onTokenRefreshed(listener: (token: AccessToken) => void): () => void
+  onSessionEnded(listener: (event: SessionEnded) => void): () => void
+}
+
 /** Các hàm preload công bố ở `window.meetmate`. Renderer không có cách nào khác để nói chuyện với main. */
-export type MeetmateApi = Record<string, never>
+export interface MeetmateApi {
+  auth: MeetmateAuthApi
+}
