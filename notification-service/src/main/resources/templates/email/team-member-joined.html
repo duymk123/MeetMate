@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><title th:text="${subject}">Thành viên mới</title></head>
+<body style="font-family: Arial, sans-serif; color: #1f2937; line-height: 1.5;">
+<p><strong th:text="${displayName}">Hà</strong> đã tham gia nhóm <strong th:text="${teamName}">Nhóm</strong>.</p>
+<p>Xem thành viên của nhóm: <a th:href="${link}" th:text="${link}">meetmate://teams</a></p>
+<p style="color: #6b7280; font-size: 13px;">Chưa cài MeetMate? Hãy cài ứng dụng MeetMate cho Windows rồi bấm lại liên kết trên.
+  Bạn có thể tắt email loại này trong phần cài đặt thông báo của MeetMate.</p>
+</body>
+</html>

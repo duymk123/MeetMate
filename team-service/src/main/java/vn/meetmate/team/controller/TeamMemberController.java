@@ -32,6 +32,13 @@ public class TeamMemberController {
         members.remove(teamId, actor.userId(), userId);
     }
 
+    /** UC-TEAM-05: thành viên tự rời nhóm, phát team.member-removed lý do LEFT. */
+    @PostMapping("/leave")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void leave(@AuthenticationPrincipal Actor actor, @PathVariable UUID teamId) {
+        members.leave(teamId, actor.userId());
+    }
+
     @PostMapping("/ownership-transfer")
     public TeamDetail transfer(@AuthenticationPrincipal Actor actor, @PathVariable UUID teamId,
                                @Valid @RequestBody TransferRequest body) {

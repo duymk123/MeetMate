@@ -58,11 +58,16 @@ Template email nằm trong `resources/templates/email` của service, không lư
 |---|---|
 | Nhận message | Một transaction: dedup `processed_events`, thêm `notifications` cho từng người nhận, thêm `email_deliveries` khi loại có email và người nhận bật email. Sau commit mới đẩy STOMP |
 | Lời mời nhóm tới email chưa có tài khoản | Chỉ có `email_deliveries` với `user_id` NULL |
+| Gửi email | Bộ gửi định kỳ khóa một dòng `PENDING` đến hạn bằng `FOR UPDATE SKIP LOCKED`, gửi rồi đặt `SENT`. Gửi lỗi thì tăng `attempts` và hẹn lại sau 1, 2, 4, 8 phút; lần thứ 5 vẫn lỗi thì `FAILED`. `last_error` chỉ ghi tên lỗi, không ghi địa chỉ hay nội dung email |
 | Đánh dấu đã đọc | `UPDATE notifications SET read_at = ? WHERE id = ? AND user_id = ? AND read_at IS NULL` |
 | `meeting.scheduled`, `meeting.updated` | Upsert `meeting_reminders` nếu `meetingVersion` lớn hơn; giờ họp đổi thì tính lại `remind_at` và về `PENDING` |
 | `meeting.cancelled`, `meeting.started` | `CANCELLED`; cuộc họp bắt đầu sớm thì không nhắc |
 | Scheduler nhắc họp | Chọn `PENDING` có `remind_at <= now`, khóa `FOR UPDATE SKIP LOCKED`, tạo thông báo, đặt `SENT`. Quá giờ họp mới chạy tới thì `SKIPPED` |
 | Dọn dữ liệu | Xóa `notifications` quá `expires_at` (V16), `email_deliveries` quá 30 ngày, `meeting_reminders` đã xong quá 7 ngày |
+
+## Giờ trong email
+
+Payload `team.member-invited`, `team.member-joined`, `team.member-removed` không có múi giờ của nhóm. Email của ba loại này định dạng giờ theo `Asia/Ho_Chi_Minh` (ví dụ hạn lời mời `09:10 ngày 20/12/2026`) và ghi rõ là giờ Việt Nam. Các loại khác định dạng theo múi giờ nhóm như UC-NOTI-02.
 
 ## Ánh xạ
 

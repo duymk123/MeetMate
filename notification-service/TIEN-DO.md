@@ -37,7 +37,7 @@ Mã việc lấy theo file chia việc. Cột "Cần nền" là việc nền ph�
 
 | Mã việc | Use case | Tên | Giai đoạn | Trạng thái | Cần nền |
 |---|---|---|---|---|---|
-| MINH-13 | UC-TEAM-02 | Mời thành viên qua email hoặc mã mời | 1 | Chưa bắt đầu | NEN-NOTI-01 |
+| MINH-13 | UC-TEAM-02 | Mời thành viên qua email hoặc mã mời | 1 | Chờ review | NEN-NOTI-01 |
 | MINH-16 | UC-NOTI-01 | Nhận thông báo trong ứng dụng và thông báo hệ điều hành | 2 | Chưa bắt đầu | NEN-MEET-02 (kiểm quyền SUBSCRIBE), NEN-DESK-03 (desktop-app) |
 | MINH-17 | UC-MEET-01 | Lên lịch cuộc họp | 2 | Chưa bắt đầu | NEN-TEAM-01 (team-service) |
 | MINH-18 | UC-MEET-06 | Bắt đầu cuộc họp | 2 | Chưa bắt đầu | |
@@ -58,3 +58,4 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | Ngày | Người | Mã | Đã làm |
 |---|---|---|---|
 | 2026-12-13 | Minh | | Tạo file tiến độ. Repo mới có khung service, chưa có entity nghiệp vụ |
+| 2026-12-18 | Trường | MINH-13 | Trên `dev/truong`. Consumer `team.member-invited`, `team.member-joined`, `team.member-removed` qua `EventDecoder` (sai hợp đồng vào DLQ), mỗi message một transaction: claim `processed_events`, thêm `notifications` (giữ 90 ngày, link theo bảng `meetmate://` của desktop.md), thêm `email_deliveries` theo `notification_preferences` hoặc mặc định của 08-notification.md. `TEAM_INVITED`: email luôn gửi, có thông báo trong app khi email có trong `user_directory`, email chưa có tài khoản hướng dẫn đăng ký bằng đúng email đó. `TEAM_MEMBER_JOINED` cho trưởng nhóm, bỏ khi người tham gia là trưởng nhóm. `TEAM_MEMBER_REMOVED` cho người bị xóa, bỏ khi `LEFT`. Email người nhận lấy từ `user_directory`, thiếu thì gọi auth `/internal/users/batch` rồi lưu; auth lỗi thì hoàn tác để Kafka retry. Bộ gửi email định kỳ dùng template Thymeleaf trong `templates/email`, thử lại sau 1, 2, 4, 8 phút, lần thứ 5 lỗi thì `FAILED`. Giờ trong email theo `Asia/Ho_Chi_Minh` (ghi ở docs/database/notification/README.md). Thêm `spring-boot-starter-thymeleaf`, H2 cho test. Đã chạy `.\mvnw.cmd -pl notification-service clean verify` (14 test, 10 test mới, dùng ba file trong docs/kafka/samples): dedup, có và chưa có tài khoản, tùy chọn email, tra auth khi thiếu, auth sập thì hoàn tác, payload sai hợp đồng, gửi email và escape dữ liệu, lịch thử lại. Dùng H2, SMTP và auth giả lập; chưa kiểm với MySQL, Kafka, Mailpit thật vì Docker chưa chạy. NEN-NOTI-01 (Minh) chưa có nên `user_directory` chỉ có người đã được tra qua auth: lời mời tới email đã có tài khoản tạm thời chưa có thông báo trong app. Chưa làm: đẩy STOMP (MINH-16), `TEAM_MEMBER_REMOVED` cho trưởng nhóm từ `tasks.unassigned` |

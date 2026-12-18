@@ -16,7 +16,7 @@ Việc nền không có dòng riêng trên file chia việc. Người phụ trá
 
 | Mã | Giai đoạn | Việc | Ưu tiên | Trạng thái |
 |---|---|---|---|---|
-| NEN-FOCUS-01 | 4 | API nội bộ app-catalog | M | Chờ review |
+| NEN-FOCUS-01 | 4 | API nội bộ app-catalog | M | Đã merge |
 
 ### NEN-FOCUS-01 API nội bộ app-catalog
 

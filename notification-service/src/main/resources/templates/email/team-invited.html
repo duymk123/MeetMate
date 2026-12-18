@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><title th:text="${subject}">Lời mời tham gia nhóm</title></head>
+<body style="font-family: Arial, sans-serif; color: #1f2937; line-height: 1.5;">
+<p><strong th:text="${invitedByName}">Lan</strong> mời bạn tham gia nhóm <strong th:text="${teamName}">Nhóm</strong> trên MeetMate.</p>
+<p>Lời mời có hiệu lực đến <span th:text="${expiresAt}">09:10 ngày 20/12/2026</span> (giờ Việt Nam).</p>
+<div th:if="${hasAccount}">
+  <p>Mở MeetMate để chấp nhận hoặc từ chối lời mời:</p>
+  <p><a th:href="${link}" th:text="${link}">meetmate://teams</a></p>
+</div>
+<div th:unless="${hasAccount}">
+  <p>Bạn chưa có tài khoản MeetMate. Hãy đăng ký bằng đúng email <strong th:text="${email}">ha@example.com</strong>,
+    lời mời sẽ hiện trong danh sách nhóm sau khi bạn đăng nhập.</p>
+  <p>Đã có MeetMate trên máy thì mở liên kết: <a th:href="${link}" th:text="${link}">meetmate://teams</a></p>
+</div>
+<p style="color: #6b7280; font-size: 13px;">Chưa cài MeetMate? Hãy cài ứng dụng MeetMate cho Windows rồi bấm lại liên kết trên.</p>
+</body>
+</html>
