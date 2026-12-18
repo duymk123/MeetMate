@@ -1,10 +1,11 @@
 // Gọi nhóm endpoint đăng nhập cho desktop của auth-service qua Gateway (C08, OpenAPI auth-service).
-// Main process chỉ gọi /auth/desktop/*; REST nghiệp vụ do renderer gọi (mục "Phiên đăng nhập" của desktop.md).
+// Main process chỉ gọi /auth/desktop/* và POST /auth/register (trả refresh token); REST nghiệp vụ do renderer gọi
+// (mục "Phiên đăng nhập" của desktop.md).
 // Không ghi token, mật khẩu ra log (P13).
 
 import { z } from 'zod'
 import { codeFromStatus } from '../../shared/errors'
-import type { IpcError } from '../../shared/ipc'
+import type { IpcError, RegisterParams } from '../../shared/ipc'
 
 const desktopTokenResponseSchema = z.object({
   accessToken: z.string().min(1),
@@ -52,6 +53,8 @@ export interface AuthClientOptions {
 
 export interface AuthClient {
   login(email: string, password: string): Promise<DesktopTokens>
+  /** UC-AUTH-01 bước 7, 8: tạo tài khoản, auth-service đăng nhập thay và trả cặp token. */
+  register(params: RegisterParams): Promise<DesktopTokens>
   refresh(refreshToken: string): Promise<DesktopTokens>
   logout(refreshToken: string): Promise<void>
 }
@@ -60,7 +63,7 @@ export function createAuthClient(options: AuthClientOptions): AuthClient {
   const timeoutMs = options.timeoutMs ?? 10_000
 
   async function post(path: string, body: unknown, timeout = timeoutMs): Promise<Response> {
-    const url = new URL(`/api/v1/auth/desktop/${path}`, options.baseUrl).href
+    const url = new URL(`/api/v1/auth/${path}`, options.baseUrl).href
     try {
       return await options.fetch(url, {
         method: 'POST',
@@ -87,11 +90,12 @@ export function createAuthClient(options: AuthClientOptions): AuthClient {
   }
 
   return {
-    login: async (email, password) => tokens(await post('login', { email, password })),
-    refresh: async (refreshToken) => tokens(await post('refresh', { refreshToken })),
+    login: async (email, password) => tokens(await post('desktop/login', { email, password })),
+    register: async (params) => tokens(await post('register', params)),
+    refresh: async (refreshToken) => tokens(await post('desktop/refresh', { refreshToken })),
     logout: async (refreshToken) => {
       // Đăng xuất không chờ lâu: phiên trên máy đã xóa trước khi gọi.
-      const response = await post('logout', { refreshToken }, Math.min(timeoutMs, 5_000))
+      const response = await post('desktop/logout', { refreshToken }, Math.min(timeoutMs, 5_000))
       if (!response.ok) throw await toRequestError(response)
     },
   }

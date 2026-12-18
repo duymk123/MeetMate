@@ -19,7 +19,7 @@ beforeEach(() => {
 describe('route khi chưa đăng nhập', () => {
   it('mở màn hình cần đăng nhập thì về SCR-01 và nhớ đường dẫn', async () => {
     const router = renderAt('/teams')
-    expect(await screen.findByText('Đăng nhập')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Đăng nhập' })).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/login')
     expect(router.state.location.state).toEqual({ from: '/teams' })
   })

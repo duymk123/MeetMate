@@ -1,8 +1,8 @@
 import { codeFromStatus } from '@shared/errors'
 
 // Lỗi hiển thị theo `code` của ErrorResponse (mục 17.4 COMMON-ARCHITECTURE, mã lỗi dùng chung ở
-// docs/use-cases/README.md, mã lỗi auth ở UC-AUTH-02). Mã lỗi riêng của một miền khai ở lib/api/<miền>.ts
-// và truyền qua `errorMessages` của api client.
+// docs/use-cases/README.md, mã lỗi auth ở UC-AUTH-01 đến UC-AUTH-05). Mã lỗi auth nằm ở bảng chung vì có mã đi qua
+// IPC của main. Mã lỗi riêng của miền khác khai ở lib/api/<miền>.ts và truyền qua `errorMessages` của api client.
 
 export interface ErrorDetails {
   code: string
@@ -47,6 +47,23 @@ export const errorMessages: ErrorMessages = {
   ACCOUNT_DISABLED: 'Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên.',
   IDENTITY_PROVIDER_UNAVAILABLE: 'Dịch vụ đăng nhập đang gián đoạn. Vui lòng thử lại sau ít phút.',
   INVALID_REFRESH_TOKEN: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+  // UC-AUTH-01, UC-AUTH-04.
+  EMAIL_ALREADY_REGISTERED: 'Email này đã có tài khoản. Hãy đăng nhập, hoặc đặt lại mật khẩu nếu bạn quên.',
+  OTP_RATE_LIMITED: (error) =>
+    error.retryAfterSeconds !== undefined
+      ? `Bạn đã yêu cầu mã quá nhiều lần. Thử lại sau ${formatWait(error.retryAfterSeconds)}.`
+      : 'Bạn đã yêu cầu mã quá nhiều lần. Vui lòng thử lại sau.',
+  EMAIL_DELIVERY_FAILED: 'Không gửi được email chứa mã. Vui lòng thử lại sau ít phút.',
+  OTP_INVALID: (error) =>
+    error.remainingAttempts !== undefined
+      ? `Mã không đúng. Bạn còn ${error.remainingAttempts} lần thử.`
+      : 'Mã không đúng.',
+  OTP_ATTEMPTS_EXCEEDED: 'Bạn đã nhập sai mã quá 5 lần. Hãy gửi mã mới.',
+  OTP_EXPIRED: 'Mã đã hết hạn hoặc không còn dùng được. Hãy gửi mã mới.',
+  VERIFICATION_EXPIRED: 'Phiên xác minh email đã hết hạn. Vui lòng nhập lại email để nhận mã mới.',
+  WEAK_PASSWORD: 'Mật khẩu cần từ 8 ký tự, có cả chữ và số, và không trùng email.',
+  // UC-AUTH-05.
+  INVALID_AVATAR: 'Ảnh đại diện cần là file png hoặc jpg, tối đa 2 MB.',
 }
 
 function messageFor(details: ErrorDetails, overrides?: ErrorMessages): string {

@@ -47,6 +47,15 @@ function isDevSession(): boolean {
   return import.meta.env.DEV && user !== null && isDevUser(user)
 }
 
+/**
+ * 401 mang INVALID_CREDENTIALS là sai mật khẩu người dùng vừa nhập (UC-AUTH-05 E3), không phải token hỏng: không lấy
+ * token mới, không kết thúc phiên.
+ */
+async function isWrongPassword(response: Response): Promise<boolean> {
+  const body: unknown = await response.clone().json().catch(() => null)
+  return typeof body === 'object' && body !== null && (body as { code?: unknown }).code === 'INVALID_CREDENTIALS'
+}
+
 /** Phiên không còn dùng được: về SCR-01 và báo main xóa phiên (desktop.md, "Renderer gặp 401"). */
 function endSession(): void {
   clearAccessToken()
@@ -90,7 +99,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
   }
 
   let response = await send(url, init, token, options)
-  if (response.status === 401 && auth) {
+  if (response.status === 401 && auth && !(await isWrongPassword(response))) {
     // Lấy token một lần, gửi lại một lần. Vẫn 401 thì về SCR-01.
     const renewed = await renewAccessToken().catch(() => null)
     if (renewed) response = await send(url, init, renewed, options)

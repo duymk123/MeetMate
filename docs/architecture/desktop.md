@@ -53,7 +53,7 @@ flowchart LR
 
 | Process | Chạy gì | Không được làm |
 |---|---|---|
-| Main | Tạo cửa sổ, tray, thông báo Windows. Giữ refresh token. Đọc cửa sổ foreground và idle. Mở hộp thoại lưu và chọn file. Nhận `meetmate://`. Kiểm cập nhật | Gọi REST nghiệp vụ thay renderer. Chỉ gọi nhóm `/auth/desktop/*` |
+| Main | Tạo cửa sổ, tray, thông báo Windows. Giữ refresh token. Đọc cửa sổ foreground và idle. Mở hộp thoại lưu và chọn file. Nhận `meetmate://`. Kiểm cập nhật | Gọi REST nghiệp vụ thay renderer. Chỉ gọi nhóm `/auth/desktop/*` và `POST /auth/register` (response có refresh token) |
 | Preload | Công bố `window.meetmate` qua `contextBridge` | Lộ `ipcRenderer` hay module Node.js |
 | Renderer | Giao diện, api client, STOMP, gửi audio, focus engine | Đọc file, giữ refresh token, đọc tên cửa sổ |
 | Web Worker | MediaPipe Face Landmarker | Gửi khung hình ra ngoài worker |
@@ -79,13 +79,13 @@ default-src 'self';
 script-src 'self' 'wasm-unsafe-eval';
 worker-src 'self' blob:;
 connect-src 'self' <API_BASE_URL> <WS_BASE_URL>;
-img-src 'self' data: blob:;
+img-src 'self' data: blob: <MINIO_PUBLIC_URL>;
 media-src 'self' blob:;
 style-src 'self' 'unsafe-inline';
 object-src 'none'; base-uri 'none'; frame-ancestors 'none'
 ```
 
-`wasm-unsafe-eval` cần cho MediaPipe chạy WebAssembly. `style-src 'unsafe-inline'` cần cho style inline của Radix UI, shadcn/ui. `<API_BASE_URL>`, `<WS_BASE_URL>` được thay lúc build từ biến môi trường.
+`wasm-unsafe-eval` cần cho MediaPipe chạy WebAssembly. `style-src 'unsafe-inline'` cần cho style inline của Radix UI, shadcn/ui. `<API_BASE_URL>`, `<WS_BASE_URL>`, `<MINIO_PUBLIC_URL>` được thay lúc build từ biến môi trường. `<MINIO_PUBLIC_URL>` là địa chỉ MinIO máy desktop với tới: ảnh đại diện là URL MinIO auth-service ký sẵn (UC-AUTH-05), renderer hiện thẳng bằng `<img>`.
 
 ## IPC
 
@@ -94,6 +94,7 @@ Mọi kênh có dạng `<miền>:<việc>`. Kiểu tham số và kết quả kha
 | Kênh | Kiểu | Chiều | Tham số, kết quả | Dùng ở |
 |---|---|---|---|---|
 | `auth:login` | invoke | R → M | `{ email, password, remember }` → `{ accessToken, expiresIn, persisted }` | SCR-01 |
+| `auth:register` | invoke | R → M | `{ verificationToken, fullName, displayName?, password }` → `{ accessToken, expiresIn, persisted }` | SCR-02 |
 | `auth:access-token` | invoke | R → M | Không tham số → `{ accessToken, expiresIn }` hoặc `null` | Khởi động, sau 401 |
 | `auth:logout` | invoke | R → M | Không tham số | Menu tài khoản, tray |
 | `auth:token-refreshed` | event | M → R | `{ accessToken, expiresIn }` | api client, `lib/realtime` |
@@ -115,6 +116,8 @@ Mọi kênh có dạng `<miền>:<việc>`. Kiểu tham số và kết quả kha
 Kênh invoke trả `{ ok: true, value }` hoặc `{ ok: false, error: { code, status, ... } }` (kiểu `IpcResult` trong `src/shared/ipc.ts`), vì Electron làm mất các trường riêng của Error khi ném qua IPC. `code` theo OpenAPI, `NETWORK_ERROR` khi main không gọi được server. Bảng trên ghi phần `value`.
 
 `auth:login` nhận `remember` là ô "Giữ đăng nhập trên máy này" (UC-AUTH-02 A2). `persisted` sai khi không giữ đăng nhập hoặc máy không mã hóa được (E4). Kết quả không có hồ sơ người dùng: response đăng nhập của auth-service không có, và main không gọi REST nghiệp vụ. Renderer gọi `GET /me` sau khi có token (UC-AUTH-02 bước 6).
+
+`auth:register` gửi `RegisterRequest` của OpenAPI auth-service tới `POST /auth/register` (UC-AUTH-01 bước 7, 8). Main giữ phiên như `auth:login` với `remember` đúng, vì SCR-02 không có ô "Giữ đăng nhập trên máy này". `persisted` sai khi máy không mã hóa được.
 
 `file:pick-recording` trả `fileId` thay vì đường dẫn. Main giữ bảng `fileId` sang đường dẫn, nên renderer không đọc được file nào ngoài file người dùng vừa chọn. Bảng bị xóa khi tải xong hoặc app đóng.
 
@@ -149,12 +152,12 @@ sequenceDiagram
 | Làm mới | Main tự làm mới trước khi access token hết hạn 60 giây (token sống dưới 2 phút thì ở nửa đời token), phát `auth:token-refreshed`. Renderer thấy token còn dưới 15 giây mà chưa có token mới (máy vừa thức dậy) thì hỏi lại qua `auth:access-token` |
 | Làm mới lỗi | `ACCOUNT_DISABLED` (403): xóa `session.bin`, phát `auth:session-ended { ACCOUNT_DISABLED }`. `INVALID_REFRESH_TOKEN` (401) và lỗi 4xx khác: như trên, lý do `REFRESH_FAILED`. Mất mạng, 429, 5xx: giữ phiên, thử lại sau 5, 10, 20 rồi mỗi 30 giây. Mở app lúc mất mạng thì renderer hiện "Không kết nối được máy chủ" kèm nút thử lại, không về SCR-01 |
 | Một lần làm mới | Nhiều lời gọi `auth:access-token` cùng lúc dùng chung một yêu cầu refresh. Refresh token xoay vòng (BR-AUTH-06), gọi hai lần song song sẽ làm hỏng phiên |
-| Renderer gặp 401 | Gọi `auth:access-token` một lần, gửi lại request một lần. Vẫn 401 thì gọi `auth:logout` để main xóa phiên, rồi về SCR-01 |
+| Renderer gặp 401 | Gọi `auth:access-token` một lần, gửi lại request một lần. Vẫn 401 thì gọi `auth:logout` để main xóa phiên, rồi về SCR-01. Riêng 401 mang `INVALID_CREDENTIALS` (sai mật khẩu hiện tại khi đổi mật khẩu, UC-AUTH-05 E3) thì báo lỗi ở form, giữ phiên |
 | Sau khi có token mới | `lib/realtime` gửi `{"type":"token"}` trên `/ws/audio`, ngắt rồi `CONNECT` lại STOMP (OpenAPI ai-service, notification-service) |
 | Đăng xuất | Main xóa `session.bin` và refresh token trong bộ nhớ, phát `auth:session-ended { LOGGED_OUT }`, rồi gọi `POST /auth/desktop/logout` (chờ tối đa 5 giây). Lỗi mạng vẫn xóa (UC-AUTH-03 E1). Renderer xóa cache TanStack Query |
 | Log | Không ghi token ra log ở main lẫn renderer (C08) |
 
-Đăng ký, OTP và quên mật khẩu (SCR-02, SCR-03) không cần token, renderer gọi thẳng REST.
+Gửi, kiểm OTP (SCR-02, SCR-03) và đặt lại mật khẩu không cần token, renderer gọi thẳng REST. Bước tạo tài khoản của SCR-02 đi qua `auth:register`, vì response có refresh token.
 
 ## Gọi REST
 
@@ -323,6 +326,7 @@ Bản cập nhật chưa ký vẫn tải được nhưng `electron-updater` khô
 |---|---|---|
 | `VITE_API_BASE_URL` | `http://localhost:8080` | api client, CSP |
 | `VITE_WS_BASE_URL` | `ws://localhost:8080` | STOMP, audio socket, CSP |
+| `VITE_MINIO_PUBLIC_URL` | `http://localhost:9000` | CSP `img-src` cho ảnh đại diện. Phải trùng `MINIO_PUBLIC_ENDPOINT` của auth-service |
 | `MEETMATE_LOG_LEVEL` | `info` | Main |
 | `MEETMATE_DISABLE_UPDATER` | `1` | Main, bản dev và CI |
 | `MEETMATE_PROFILE` | `minh` | Main, chỉ bản dev và `preview`: gọi `app.setPath('userData', ...)` với thư mục `MeetMate-<profile>` trước `requestSingleInstanceLock`, để chạy hai tài khoản trên một máy. Bản cài bỏ qua biến này |

@@ -1,12 +1,12 @@
-import type { LoginParams, MeetmateAuthApi } from '@shared/ipc'
+import type { LoginParams, LoginResult, MeetmateAuthApi, RegisterParams } from '@shared/ipc'
 import { authApi, toSessionUser } from '@/lib/api/auth'
 import { ApiError } from '@/lib/api/errors'
 import { clearAccessToken, setAccessToken } from './access-token'
 import { authBridge, unwrapIpc } from './bridge'
 import { session } from './session'
 
-// Mở app, đăng nhập, đăng xuất ở renderer (UC-AUTH-02, UC-AUTH-03, mục "Phiên đăng nhập" của desktop.md).
-// Main giữ refresh token và gọi /auth/desktop/*; renderer giữ access token trong bộ nhớ và gọi `GET /me`.
+// Mở app, đăng nhập, đăng ký, đăng xuất ở renderer (UC-AUTH-01 đến UC-AUTH-03, mục "Phiên đăng nhập" của desktop.md).
+// Main giữ refresh token và gọi /auth/desktop/*, /auth/register; renderer giữ access token trong bộ nhớ và gọi `GET /me`.
 
 export const SESSION_NOT_SAVED_MESSAGE = 'Máy này không lưu được phiên đăng nhập.'
 
@@ -72,11 +72,34 @@ export interface LoginOutcome {
  * Thành công thì phiên chuyển `authenticated`, guard tự mở trang định vào.
  */
 export async function login(params: LoginParams): Promise<LoginOutcome> {
+  const bridge = requireBridge()
+  const result = unwrapIpc(await bridge.login(params))
+  await enter(bridge, result)
+  return { warning: params.remember && !result.persisted ? SESSION_NOT_SAVED_MESSAGE : null }
+}
+
+/**
+ * Bước cuối của SCR-02 (UC-AUTH-01 bước 7 đến 9): main gọi /auth/register và giữ phiên. Ném ApiError:
+ * VERIFICATION_EXPIRED, WEAK_PASSWORD, EMAIL_ALREADY_REGISTERED, IDENTITY_PROVIDER_UNAVAILABLE, VALIDATION_ERROR,
+ * NETWORK_ERROR. Thành công thì phiên chuyển `authenticated`, guard mở SCR-05.
+ */
+export async function register(params: RegisterParams): Promise<LoginOutcome> {
+  const bridge = requireBridge()
+  const result = unwrapIpc(await bridge.register(params))
+  await enter(bridge, result)
+  return { warning: result.persisted ? null : SESSION_NOT_SAVED_MESSAGE }
+}
+
+function requireBridge(): MeetmateAuthApi {
   const bridge = authBridge()
   if (!bridge) throw new ApiError({ code: 'INTERNAL_ERROR', status: 0 })
   listenToMain(bridge)
-  const result = unwrapIpc(await bridge.login(params))
-  setAccessToken(result)
+  return bridge
+}
+
+/** Có access token thì lấy hồ sơ rồi vào app. */
+async function enter(bridge: MeetmateAuthApi, token: LoginResult): Promise<void> {
+  setAccessToken(token)
   try {
     session.setAuthenticated(toSessionUser(await authApi.me()))
   } catch (error) {
@@ -86,7 +109,6 @@ export async function login(params: LoginParams): Promise<LoginOutcome> {
     session.setAnonymous()
     throw error
   }
-  return { warning: params.remember && !result.persisted ? SESSION_NOT_SAVED_MESSAGE : null }
 }
 
 /** Đăng xuất (UC-AUTH-03). Không lỗi: mất mạng vẫn xóa phiên trên máy (E1). */

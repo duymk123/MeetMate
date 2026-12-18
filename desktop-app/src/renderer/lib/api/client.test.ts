@@ -94,6 +94,20 @@ describe('api', () => {
     expect(bridge.logout).toHaveBeenCalledTimes(1)
   })
 
+  it('401 INVALID_CREDENTIALS (sai mật khẩu hiện tại) thì giữ phiên, không gửi lại', async () => {
+    const { bridge } = installFakeAuthBridge()
+    setAccessToken({ accessToken: 'access-1', expiresIn: 300 })
+    const calls = stubFetch(() => Response.json({ code: 'INVALID_CREDENTIALS' }, { status: 401 }))
+    await expect(api('/me/password', { method: 'POST', body: {} })).rejects.toMatchObject({
+      code: 'INVALID_CREDENTIALS',
+      status: 401,
+    })
+    expect(calls).toHaveLength(1)
+    expect(bridge.accessToken).not.toHaveBeenCalled()
+    expect(bridge.logout).not.toHaveBeenCalled()
+    expect(session.get().status).toBe('authenticated')
+  })
+
   it('main không còn phiên thì không gửi request, về SCR-01', async () => {
     installFakeAuthBridge()
     const calls = stubFetch(() => Response.json({}))

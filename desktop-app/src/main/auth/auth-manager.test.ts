@@ -22,6 +22,7 @@ function fakeAuthService() {
 
   const client: AuthClient = {
     login: async () => issue(),
+    register: async () => issue(),
     refresh: async (refreshToken) => {
       calls.refresh.push(refreshToken)
       await Promise.resolve()
@@ -116,6 +117,24 @@ describe('đăng nhập', () => {
   it('máy không mã hóa được (E4) thì vẫn đăng nhập, báo không lưu được', async () => {
     const { manager, store } = setup({ canPersist: false })
     expect((await manager.login(login)).persisted).toBe(false)
+    expect(store.value).toBeNull()
+  })
+})
+
+describe('đăng ký', () => {
+  it('giữ phiên như đăng nhập có "Giữ đăng nhập" và tự làm mới (UC-AUTH-01 bước 9)', async () => {
+    const { manager, store, server } = setup()
+    const result = await manager.register({ verificationToken: 'v-1', fullName: 'Lê Thu Hà', password: 'matkhau123' })
+    expect(result).toEqual({ accessToken: 'access-1', expiresIn: 300, persisted: true })
+    expect(store.value).toBe('refresh-1')
+    await vi.advanceTimersByTimeAsync(240_000)
+    expect(server.calls.refresh).toEqual(['refresh-1'])
+  })
+
+  it('máy không mã hóa được thì phiên chỉ nằm trong bộ nhớ', async () => {
+    const { manager, store } = setup({ canPersist: false })
+    const result = await manager.register({ verificationToken: 'v-1', fullName: 'Lê Thu Hà', password: 'matkhau123' })
+    expect(result.persisted).toBe(false)
     expect(store.value).toBeNull()
   })
 })

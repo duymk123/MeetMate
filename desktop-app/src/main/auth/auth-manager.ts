@@ -3,7 +3,7 @@
 // Mọi lần làm mới dùng chung một request: refresh token xoay vòng (BR-AUTH-06), gọi song song sẽ hỏng phiên.
 // Không ghi token, mật khẩu ra log (P13).
 
-import type { AccessToken, LoginParams, LoginResult, SessionEndReason } from '../../shared/ipc'
+import type { AccessToken, LoginParams, LoginResult, RegisterParams, SessionEndReason } from '../../shared/ipc'
 import { AuthRequestError, type AuthClient, type DesktopTokens } from './auth-client'
 import type { TokenStore } from './token-store'
 
@@ -35,6 +35,8 @@ export interface AuthManagerOptions {
 export interface AuthManager {
   /** Ném AuthRequestError với mã lỗi của OpenAPI khi đăng nhập thất bại. */
   login(params: LoginParams): Promise<LoginResult>
+  /** Tạo tài khoản rồi giữ phiên như đăng nhập có "Giữ đăng nhập" (UC-AUTH-01 bước 9). Ném AuthRequestError. */
+  register(params: RegisterParams): Promise<LoginResult>
   /** Access token còn hạn, làm mới khi cần. `null` khi không có phiên; ném lỗi khi không gọi được server. */
   getAccessToken(): Promise<AccessToken | null>
   /** Không ném lỗi: mất mạng vẫn xóa phiên trên máy (UC-AUTH-03 E1). */
@@ -196,29 +198,39 @@ export function createAuthManager(options: AuthManagerOptions): AuthManager {
     return refreshing
   }
 
+  /** Phiên mới sau đăng nhập hoặc đăng ký; phiên cũ (nếu có) được kết thúc ở auth-service. */
+  async function begin(tokens: DesktopTokens, remember: boolean): Promise<LoginResult> {
+    const previous = session
+    generation += 1
+    cancelTimer()
+    failures = 0
+    let persisted = false
+    if (remember) {
+      try {
+        persisted = await options.store.save(tokens.refreshToken)
+      } catch {
+        warn('Không ghi được session.bin')
+      }
+    }
+    // Không giữ đăng nhập (A2) hoặc không mã hóa được (E4): phiên chỉ nằm trong bộ nhớ.
+    if (!persisted) await clearStore()
+    const next = sessionFrom(tokens, persisted)
+    session = next
+    scheduleRefresh(next)
+    if (previous) void options.client.logout(previous.refreshToken).catch(() => undefined)
+    return { accessToken: tokens.accessToken, expiresIn: tokens.expiresIn, persisted }
+  }
+
   return {
     async login({ email, password, remember }) {
       await ensureLoaded()
-      const tokens = await options.client.login(email, password)
-      const previous = session
-      generation += 1
-      cancelTimer()
-      failures = 0
-      let persisted = false
-      if (remember) {
-        try {
-          persisted = await options.store.save(tokens.refreshToken)
-        } catch {
-          warn('Không ghi được session.bin')
-        }
-      }
-      // Không giữ đăng nhập (A2) hoặc không mã hóa được (E4): phiên chỉ nằm trong bộ nhớ.
-      if (!persisted) await clearStore()
-      const next = sessionFrom(tokens, persisted)
-      session = next
-      scheduleRefresh(next)
-      if (previous) void options.client.logout(previous.refreshToken).catch(() => undefined)
-      return { accessToken: tokens.accessToken, expiresIn: tokens.expiresIn, persisted }
+      return begin(await options.client.login(email, password), remember)
+    },
+
+    async register(params) {
+      await ensureLoaded()
+      // SCR-02 không có ô "Giữ đăng nhập": giữ như mặc định của SCR-01.
+      return begin(await options.client.register(params), true)
     },
 
     async getAccessToken() {

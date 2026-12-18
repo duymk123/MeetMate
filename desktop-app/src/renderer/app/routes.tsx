@@ -1,10 +1,13 @@
 import { Navigate, type RouteObject } from 'react-router'
+import { ForgotPasswordPage } from '@/app/auth/forgot-password-page'
 import { LoginPage } from '@/app/auth/login-page'
+import { RegisterPage } from '@/app/auth/register-page'
 import { NotFoundPage } from '@/app/errors/not-found-page'
 import { RouteError } from '@/app/errors/route-error'
 import { GuestOnly, RequireAuth } from '@/app/guards'
 import { AppLayout } from '@/app/layouts/app-layout'
 import { AuthLayout } from '@/app/layouts/auth-layout'
+import { ProfilePage } from '@/app/settings/profile-page'
 import { TeamsPage } from '@/app/teams/teams-page'
 import { TeamDetailPage } from '@/app/teams/team-detail-page'
 import { TeamSettingsPage } from '@/app/teams/team-settings-page'
@@ -22,7 +25,11 @@ export const routes: RouteObject[] = [
         children: [
           {
             element: <AuthLayout />,
-            children: [{ path: 'login', element: <LoginPage /> }],
+            children: [
+              { path: 'login', element: <LoginPage /> },
+              { path: 'register', element: <RegisterPage /> },
+              { path: 'forgot-password', element: <ForgotPasswordPage /> },
+            ],
           },
         ],
       },
@@ -36,6 +43,7 @@ export const routes: RouteObject[] = [
               { path: 'teams', element: <TeamsPage /> },
               { path: 'teams/:teamId', element: <TeamDetailPage /> },
               { path: 'teams/:teamId/settings', element: <TeamSettingsPage /> },
+              { path: 'settings/profile', element: <ProfilePage /> },
             ],
           },
         ],

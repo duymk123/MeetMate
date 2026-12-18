@@ -45,9 +45,9 @@ Mã việc lấy theo file chia việc. Cột "Cần nền" là việc nền ph�
 | MINH-07 | UC-TEAM-02 | Mời thành viên qua email hoặc mã mời | 1 | Đang làm | NEN-NOTI-01 (notification-service) |
 | MINH-08 | UC-TEAM-03 | Tham gia nhóm bằng lời mời | 1 | Đang làm | |
 | MINH-09 | UC-TEAM-04 | Quản lý thành viên | 1 | Đang làm | NEN-AUTH-01; NEN-MEET-01, NEN-TASK-01 để dữ liệu họp và việc khớp |
-| MINH-10 | UC-TEAM-05 | Rời nhóm | 1 | Chờ review | NEN-MEET-01, NEN-TASK-01 |
-| MINH-11 | UC-TEAM-06 | Đặt chính sách giám sát mặc định và ngoại lệ ứng dụng của nhóm | 1 | Chờ review | NEN-FOCUS-01 (focus-service) |
-| MINH-12 | UC-TEAM-07 | Chọn chế độ LLM và thời gian lưu của nhóm | 1 | Chờ review | |
+| MINH-10 | UC-TEAM-05 | Rời nhóm | 1 | Đã merge | NEN-MEET-01, NEN-TASK-01 |
+| MINH-11 | UC-TEAM-06 | Đặt chính sách giám sát mặc định và ngoại lệ ứng dụng của nhóm | 1 | Đã merge | NEN-FOCUS-01 (focus-service) |
+| MINH-12 | UC-TEAM-07 | Chọn chế độ LLM và thời gian lưu của nhóm | 1 | Đã merge | |
 | MINH-31 | UC-ADM-05 | Xem thống kê sử dụng hệ thống | 5 | Chưa bắt đầu | |
 
 UC-TEAM-07 cần `/internal/llm-modes` của ai-service. Việc đó nằm trong NAM-16 (UC-ADM-02), không phải việc nền.

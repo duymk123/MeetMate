@@ -31,6 +31,16 @@ class CallerAuthenticationConverterTest {
     }
 
     @Test
+    void userTokenCarriesItsKeycloakSession() {
+        Instant now = Instant.now();
+        Jwt token = Jwt.withTokenValue("token").header("alg", "RS256").subject(LAN).issuedAt(now)
+                .expiresAt(now.plusSeconds(300)).claim("azp", "meetmate-auth-service").claim("sid", "session-1")
+                .claim("realm_access", Map.of("roles", List.of("USER"))).build();
+
+        assertThat(((Actor) converter.convert(token).getPrincipal()).sessionId()).isEqualTo("session-1");
+    }
+
+    @Test
     void tokenWithTwoBusinessRolesIsRejected() {
         assertThatThrownBy(() -> converter.convert(jwt("meetmate-auth-service", List.of("USER", "ADMIN"))))
                 .isInstanceOf(OAuth2AuthenticationException.class);

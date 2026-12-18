@@ -53,8 +53,10 @@ public class CallerAuthenticationConverter implements Converter<Jwt, AbstractAut
         }
         BusinessRole role = roles.iterator().next();
         String email = Boolean.TRUE.equals(jwt.getClaimAsBoolean("email_verified")) ? jwt.getClaimAsString("email") : null;
+        // Keycloak ghi phiên vào sid; bản cũ dùng session_state.
+        String sessionId = jwt.hasClaim("sid") ? jwt.getClaimAsString("sid") : jwt.getClaimAsString("session_state");
         return UsernamePasswordAuthenticationToken.authenticated(
-                new Actor(UUID.fromString(jwt.getSubject()), role, email), null,
+                new Actor(UUID.fromString(jwt.getSubject()), role, email, sessionId), null,
                 List.of(new SimpleGrantedAuthority("ROLE_" + role.name())));
     }
 

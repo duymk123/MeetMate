@@ -66,7 +66,7 @@ Import trong renderer dùng alias `@/` cho `src/renderer/` và `@shared/` cho `s
 3. Đường dẫn của các màn hình mở được từ thông báo phải khớp bảng "Liên kết meetmate://" trong desktop.md: `teams`, `teams/:teamId`, `meetings/:meetingId`, `meetings/:meetingId/minutes`, `meetings/:meetingId/task-suggestions`, `meetings/:meetingId/focus-report`, `tasks/:taskId`, `focus/me`, `notifications`. Đường dẫn khác tự đặt trong miền của mình.
 4. Màn hình chính của một miền thì thêm mục menu vào `src/renderer/app/nav.ts`. Mục chỉ cho ADMIN đặt `roles: ['ADMIN']`.
 5. Component nghiệp vụ đặt trong `components/features/<miền>/`. File trang chỉ ghép component và đọc tham số route.
-6. SCR-01 và SCR-05 đang là trang giữ chỗ (`ScreenPlaceholder`). Người làm màn hình thật thay nội dung trang. Riêng nút tài khoản dev trên SCR-01 giữ lại trong nhánh `import.meta.env.DEV` cho tới khi đăng nhập thật chạy được.
+6. Trang chưa có màn hình thật dùng `ScreenPlaceholder` để giữ chỗ. Nút tài khoản dev trên SCR-01 giữ lại trong nhánh `import.meta.env.DEV` cho tới khi đăng nhập thật chạy được qua Gateway.
 7. Test đặt cạnh file, tên `<tên>.test.tsx`, dùng Testing Library. Mẫu dựng router trong test ở `app/routes.test.tsx`.
 
 App dùng hash router vì bản build chạy từ `file://`. Viết link bằng `<Link to="/teams">` hoặc `navigate('/teams')`, router tự thêm `#`.
@@ -96,7 +96,10 @@ Main giữ refresh token và tự làm mới (C08). Renderer chỉ có access to
 | Việc | Gọi |
 |---|---|
 | SCR-01 đăng nhập (UC-AUTH-02) | `login({ email, password, remember })` trong `lib/auth/session-actions.ts`. Lỗi ném `ApiError`: `INVALID_CREDENTIALS`, `ACCOUNT_TEMPORARILY_LOCKED` (kèm `retryAfterSeconds`), `ACCOUNT_DISABLED`, `IDENTITY_PROVIDER_UNAVAILABLE`, `VALIDATION_ERROR`, `NETWORK_ERROR`. Thành công trả `{ warning }`; `warning` khác null thì báo cho người dùng (E4). Guard tự mở trang định vào |
-| Đăng xuất (UC-AUTH-03) | `logout()` trong cùng file. Nút tạm ở đầu trang `AppLayout`; menu tài khoản và hỏi lại khi đang họp thuộc MINH-03 |
+| SCR-02 đăng ký (UC-AUTH-01) | `authApi.requestRegisterOtp`, `authApi.verifyRegisterOtp` trong `lib/api/auth.ts` gọi thẳng REST; bước cuối gọi `register({ verificationToken, fullName, displayName, password })` trong `lib/auth/session-actions.ts` (IPC `auth:register`). Bước email và OTP dùng lại được: `components/features/auth/email-step.tsx`, `otp-step.tsx` |
+| SCR-03 quên mật khẩu (UC-AUTH-04) | `authApi.requestPasswordResetOtp`, `verifyPasswordResetOtp`, `resetPassword` trong `lib/api/auth.ts`, gọi thẳng REST. Bước gửi mã luôn thành công (BR-AUTH-05): màn hình không nói email có tài khoản hay không |
+| SCR-04 hồ sơ (UC-AUTH-05) | `app/settings/profile-page.tsx`, route `settings/profile`, mở từ mục "Hồ sơ" của menu tài khoản. Gọi `authApi.me`, `updateMe` (kèm `version`; `CONCURRENT_UPDATE` thì tải lại), `uploadAvatar` (multipart trường `file`), `changeMyPassword`. Lưu xong ghi đè cache `['me']` và gọi `session.setAuthenticated(toSessionUser(...))` để đầu trang đổi tên, ảnh. Ảnh đại diện là URL MinIO đã ký, CSP cho phép qua `VITE_MINIO_PUBLIC_URL` |
+| Đăng xuất (UC-AUTH-03) | `logout()` trong cùng file, gọi từ menu tài khoản (`components/features/shell/account-menu.tsx`). Hỏi lại khi đang trong cuộc họp `LIVE` (UC-AUTH-03 A1) thêm khi có phòng họp trực tiếp |
 | Đọc người dùng hiện tại | `useSession()`, `useHasRole('ADMIN')` |
 | Mở app | `main.tsx` gọi `bootstrapSession()`. Mất mạng thì màn hình chờ có nút "Thử lại" |
 

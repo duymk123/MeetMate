@@ -10,3 +10,13 @@ export const loginParamsSchema = z.strictObject({
   remember: z.boolean(),
 })
 export type LoginParams = z.infer<typeof loginParamsSchema>
+
+// auth:register. Theo RegisterRequest của OpenAPI auth-service (UC-AUTH-01 bước 6). Tên hiển thị để trống thì
+// không gửi, auth-service lấy họ tên. Chính sách mật khẩu V02 do auth-service kiểm (WEAK_PASSWORD).
+export const registerParamsSchema = z.strictObject({
+  verificationToken: z.string().min(1).max(200),
+  fullName: z.string().trim().min(2).max(100),
+  displayName: z.string().trim().min(2).max(50).optional(),
+  password: z.string().min(1).max(128),
+})
+export type RegisterParams = z.infer<typeof registerParamsSchema>

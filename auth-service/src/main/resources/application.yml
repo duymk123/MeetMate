@@ -30,6 +30,11 @@ spring:
         max-page-size: 100
   jackson:
     time-zone: UTC
+  servlet:
+    multipart:
+      # Ảnh đại diện tối đa 2 MB (UC-AUTH-05). Quá giới hạn thì GlobalExceptionHandler trả INVALID_AVATAR.
+      max-file-size: 2MB
+      max-request-size: 3MB
   kafka:
     bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:localhost:29092}
     producer:
@@ -55,6 +60,9 @@ spring:
 
 server:
   port: "${SERVER_PORT:8081}"
+  tomcat:
+    # Đọc hết body của ảnh quá cỡ để kịp trả INVALID_AVATAR thay vì đóng kết nối.
+    max-swallow-size: 10MB
   # Chỉ gửi lỗi qua GlobalExceptionHandler, không lộ stacktrace.
   error:
     include-stacktrace: never
@@ -101,12 +109,19 @@ meetmate:
   keycloak:
     server-url: ${KEYCLOAK_SERVER_URL:http://localhost:8180}
     realm: meetmate
+  auth:
+    # C15 V03: realm khóa tạm 15 phút sau 5 lần đăng nhập sai liên tiếp (failureFactor, waitIncrementSeconds trong
+    # infrastructure/keycloak/meetmate-realm.json). Dùng để tính retryAfterSeconds của ACCOUNT_TEMPORARILY_LOCKED.
+    login-lock-seconds: 900
   minio:
     # Avatar người dùng (UC-AUTH-05), bucket do minio-init tạo.
     endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
+    # Địa chỉ desktop mở được để tải ảnh; URL ký tạm gắn với host này. Trùng VITE_MINIO_PUBLIC_URL của desktop.
+    public-endpoint: ${MINIO_PUBLIC_ENDPOINT:http://localhost:9000}
     access-key: ${MINIO_ACCESS_KEY:${MINIO_ROOT_USER:meetmate}}
     secret-key: ${MINIO_SECRET_KEY:${MINIO_ROOT_PASSWORD:meetmate_dev_password}}
     avatar-bucket: meetmate-avatars
+    avatar-url-ttl: PT24H
   mail:
     from: ${MAIL_FROM:noreply@meetmate.local}
 
