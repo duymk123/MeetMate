@@ -67,7 +67,7 @@ Renderer gọi REST và mở WebSocket trực tiếp tới Gateway. Main không 
 | `webPreferences` | `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, `webSecurity: true`, `webviewTag: false` |
 | Nguồn giao diện | Bản build: `file://` từ thư mục app trong gói. Dev: dev server Vite `http://localhost:5173` |
 | Điều hướng | `will-navigate` chặn mọi địa chỉ khác nguồn giao diện. `setWindowOpenHandler` trả `deny`; link `https:` mở bằng `shell.openExternal` sau khi kiểm scheme |
-| Quyền thiết bị | `session.setPermissionRequestHandler` chỉ cho `media` (mic, camera) từ nguồn giao diện, từ chối mọi quyền khác |
+| Quyền thiết bị | `session.setPermissionRequestHandler` chỉ cho `media` (mic, camera) và `clipboard-sanitized-write` (ghi clipboard, ví dụ chép mã mời nhóm) từ nguồn giao diện, từ chối mọi quyền khác, kể cả đọc clipboard |
 | `desktopCapturer` | Chỉ main gọi, qua `setDisplayMediaRequestHandler`, khi cuộc họp là `HOST_LOOPBACK` và máy này gửi audio |
 | Content Security Policy | Xem dưới |
 | IPC | Kiểm `event.senderFrame.url` là nguồn giao diện. Tham số kiểm bằng Zod trong `src/main/ipc/` |
@@ -93,7 +93,7 @@ Mọi kênh có dạng `<miền>:<việc>`. Kiểu tham số và kết quả kha
 
 | Kênh | Kiểu | Chiều | Tham số, kết quả | Dùng ở |
 |---|---|---|---|---|
-| `auth:login` | invoke | R → M | `{ email, password }` → `{ accessToken, expiresIn, user }` | SCR-01 |
+| `auth:login` | invoke | R → M | `{ email, password, remember }` → `{ accessToken, expiresIn, persisted }` | SCR-01 |
 | `auth:access-token` | invoke | R → M | Không tham số → `{ accessToken, expiresIn }` hoặc `null` | Khởi động, sau 401 |
 | `auth:logout` | invoke | R → M | Không tham số | Menu tài khoản, tray |
 | `auth:token-refreshed` | event | M → R | `{ accessToken, expiresIn }` | api client, `lib/realtime` |
@@ -112,6 +112,10 @@ Mọi kênh có dạng `<miền>:<việc>`. Kiểu tham số và kết quả kha
 | `link:open` | event | M → R | `{ path }` đã kiểm | Deep link |
 | `app:quit-guard` | invoke | R → M | `{ inMeeting: boolean }` | Hỏi lại khi đóng app giữa họp |
 
+Kênh invoke trả `{ ok: true, value }` hoặc `{ ok: false, error: { code, status, ... } }` (kiểu `IpcResult` trong `src/shared/ipc.ts`), vì Electron làm mất các trường riêng của Error khi ném qua IPC. `code` theo OpenAPI, `NETWORK_ERROR` khi main không gọi được server. Bảng trên ghi phần `value`.
+
+`auth:login` nhận `remember` là ô "Giữ đăng nhập trên máy này" (UC-AUTH-02 A2). `persisted` sai khi không giữ đăng nhập hoặc máy không mã hóa được (E4). Kết quả không có hồ sơ người dùng: response đăng nhập của auth-service không có, và main không gọi REST nghiệp vụ. Renderer gọi `GET /me` sau khi có token (UC-AUTH-02 bước 6).
+
 `file:pick-recording` trả `fileId` thay vì đường dẫn. Main giữ bảng `fileId` sang đường dẫn, nên renderer không đọc được file nào ngoài file người dùng vừa chọn. Bảng bị xóa khi tải xong hoặc app đóng.
 
 `file:pick-recording` chỉ cho đuôi mp3, wav, m4a, webm và từ chối file trên 500 MB (V08). Kiểm này để báo lỗi sớm; ai-service vẫn kiểm lại.
@@ -125,11 +129,13 @@ sequenceDiagram
     participant R as Renderer
     participant M as Main
     participant A as auth-service
-    R->>M: auth:login {email, password}
+    R->>M: auth:login {email, password, remember}
     M->>A: POST /auth/desktop/login
     A-->>M: accessToken, refreshToken, expiresIn
-    M->>M: safeStorage.encryptString(refreshToken), ghi file
-    M-->>R: accessToken, expiresIn, user
+    M->>M: safeStorage.encryptStringAsync(refreshToken), ghi file
+    M-->>R: accessToken, expiresIn, persisted
+    R->>A: GET /me (Bearer accessToken)
+    A-->>R: hồ sơ, vai trò
     Note over M: Còn 60 giây trước khi access token hết hạn
     M->>A: POST /auth/desktop/refresh
     A-->>M: cặp token mới (refresh token cũ hết hiệu lực)
@@ -138,26 +144,28 @@ sequenceDiagram
 
 | Việc | Quy tắc |
 |---|---|
-| Lưu | `safeStorage.encryptString` (DPAPI), ghi file `session.bin` trong `app.getPath('userData')`. `safeStorage.isEncryptionAvailable()` sai thì không lưu, người dùng đăng nhập lại mỗi lần mở app |
+| Lưu | `safeStorage.encryptStringAsync` (DPAPI), ghi file `session.bin` trong `app.getPath('userData')`. `safeStorage.isAsyncEncryptionAvailable()` sai, hoặc người dùng bỏ ô "Giữ đăng nhập", thì refresh token chỉ nằm trong bộ nhớ của main, người dùng đăng nhập lại mỗi lần mở app. Bản đồng bộ `encryptString` đã lỗi thời từ Electron 45 |
 | Khởi động | Có `session.bin` thì main gọi refresh ngay. Thành công thì renderer nhận access token, gọi `GET /me`. `INVALID_REFRESH_TOKEN` thì xóa file, mở SCR-01 |
-| Làm mới | Main tự làm mới trước khi access token hết hạn 60 giây, phát `auth:token-refreshed` |
+| Làm mới | Main tự làm mới trước khi access token hết hạn 60 giây (token sống dưới 2 phút thì ở nửa đời token), phát `auth:token-refreshed`. Renderer thấy token còn dưới 15 giây mà chưa có token mới (máy vừa thức dậy) thì hỏi lại qua `auth:access-token` |
+| Làm mới lỗi | `ACCOUNT_DISABLED` (403): xóa `session.bin`, phát `auth:session-ended { ACCOUNT_DISABLED }`. `INVALID_REFRESH_TOKEN` (401) và lỗi 4xx khác: như trên, lý do `REFRESH_FAILED`. Mất mạng, 429, 5xx: giữ phiên, thử lại sau 5, 10, 20 rồi mỗi 30 giây. Mở app lúc mất mạng thì renderer hiện "Không kết nối được máy chủ" kèm nút thử lại, không về SCR-01 |
 | Một lần làm mới | Nhiều lời gọi `auth:access-token` cùng lúc dùng chung một yêu cầu refresh. Refresh token xoay vòng (BR-AUTH-06), gọi hai lần song song sẽ làm hỏng phiên |
-| Renderer gặp 401 | Gọi `auth:access-token` một lần, gửi lại request một lần. Vẫn 401 thì về SCR-01 |
+| Renderer gặp 401 | Gọi `auth:access-token` một lần, gửi lại request một lần. Vẫn 401 thì gọi `auth:logout` để main xóa phiên, rồi về SCR-01 |
 | Sau khi có token mới | `lib/realtime` gửi `{"type":"token"}` trên `/ws/audio`, ngắt rồi `CONNECT` lại STOMP (OpenAPI ai-service, notification-service) |
-| Đăng xuất | Main gọi `POST /auth/desktop/logout`, xóa `session.bin`. Lỗi mạng vẫn xóa file. Renderer xóa cache TanStack Query |
+| Đăng xuất | Main xóa `session.bin` và refresh token trong bộ nhớ, phát `auth:session-ended { LOGGED_OUT }`, rồi gọi `POST /auth/desktop/logout` (chờ tối đa 5 giây). Lỗi mạng vẫn xóa (UC-AUTH-03 E1). Renderer xóa cache TanStack Query |
 | Log | Không ghi token ra log ở main lẫn renderer (C08) |
 
 Đăng ký, OTP và quên mật khẩu (SCR-02, SCR-03) không cần token, renderer gọi thẳng REST.
 
 ## Gọi REST
 
-api client theo mục 17.2 COMMON-ARCHITECTURE, khác ở ba điểm:
+api client (`src/renderer/lib/api/client.ts`) theo mục 17.2 COMMON-ARCHITECTURE, khác ở các điểm:
 
 | Điểm | Bản web | Desktop |
 |---|---|---|
 | Base URL | `NEXT_PUBLIC_API_BASE_URL` | `import.meta.env.VITE_API_BASE_URL` |
 | Làm mới token | `POST /auth/refresh` có cookie | `window.meetmate.auth.accessToken()` qua IPC |
 | `credentials` | `include` | `omit`, không dùng cookie |
+| `X-Client-Version` | Không có | Main gửi trên `/auth/desktop/*`. Renderer chưa gửi: CORS của Gateway chưa cho header này, preflight sẽ bị chặn. Gửi khi Gateway thêm vào danh sách header (NEN-GW-04) |
 
 Route dùng React Router (C10), tổ chức theo `src/renderer/app/`. Các quy tắc còn lại của mục 17 giữ nguyên: `endpoints.ts` khớp OpenAPI, `adapters.ts`, hook TanStack Query, bảng lỗi theo `code`, `Idempotency-Key` sinh một lần cho mỗi thao tác.
 
@@ -281,6 +289,7 @@ src/
 ├── main/
 │   ├── index.ts                 # cửa sổ, webPreferences, CSP, single instance
 │   ├── ipc/                     # một file mỗi miền: auth.ts, focus.ts, file.ts, notify.ts
+│   ├── auth/auth-client.ts      # gọi /auth/desktop/* qua Gateway
 │   ├── auth/token-store.ts      # safeStorage + session.bin
 │   ├── auth/auth-manager.ts     # login, refresh có khóa, logout
 │   ├── monitor/                 # window-watcher, app-classifier, idle-watcher, warning-outbox
@@ -288,7 +297,8 @@ src/
 │   ├── deep-link.ts
 │   ├── tray.ts, notifications.ts, updater.ts
 ├── preload/index.ts             # window.meetmate
-├── shared/ipc.ts                # tên kênh, kiểu, schema Zod
+├── shared/ipc.ts                # tên kênh, kiểu (preload chỉ gói file này)
+├── shared/ipc-schemas.ts        # schema Zod của tham số, main kiểm
 └── renderer/                    # như mục 5.5
 ```
 
@@ -303,7 +313,7 @@ src/
 | Model MediaPipe | Đóng trong `resources/`, không tải lúc chạy |
 | Module native đọc cửa sổ | Build lại theo phiên bản Electron bằng `@electron/rebuild` |
 | Cập nhật | `electron-updater` với provider GitHub Releases của repo. Kiểm lúc khởi động và mỗi 6 giờ. Tải nền, hỏi người dùng cài khi không ở trong cuộc họp |
-| Phiên bản | SemVer, lấy từ `package.json`. Ghi vào header `X-Client-Version` của mọi request để server log được |
+| Phiên bản | SemVer, lấy từ `package.json`. Ghi vào header `X-Client-Version` để server log được. Hiện main đã gửi; renderer gửi khi CORS của Gateway cho phép (mục "Gọi REST") |
 
 Bản cập nhật chưa ký vẫn tải được nhưng `electron-updater` không kiểm được chữ ký. Khi nhóm có chứng chỉ, bật kiểm `publisherName`.
 

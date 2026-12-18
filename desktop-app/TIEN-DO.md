@@ -6,7 +6,7 @@
 | Nhánh | `dev/truong` |
 | Tài liệu | [desktop.md](../docs/architecture/desktop.md), [focus-engine.md](../docs/architecture/focus-engine.md), mục 17 [COMMON-ARCHITECTURE.md](../COMMON-ARCHITECTURE.md) |
 
-Khung desktop đã có (NEN-DESK-01). Cách gắn màn hình mới vào khung ở [AGENTS.md](AGENTS.md).
+Khung desktop đã có (NEN-DESK-01). Phiên đăng nhập và API client chờ review (NEN-DESK-02). Cách gắn màn hình mới, gọi API, gọi đăng nhập ở [AGENTS.md](AGENTS.md).
 
 File này ghi phần code đã làm của khung desktop. Mỗi người tự làm màn hình cho use case của mình và ghi tiến độ màn hình ở file TIEN-DO.md của service mình. Link PR, kết quả review và ngày merge vẫn ghi ở file chia việc trên Google Sheet. Cách cập nhật file này ở mục "Cập nhật file tiến độ" của [WORKFLOW.md](../WORKFLOW.md).
 
@@ -18,8 +18,8 @@ Việc nền không có dòng riêng trên file chia việc. Người phụ trá
 
 | Mã | Giai đoạn | Việc | Ưu tiên | Trạng thái |
 |---|---|---|---|---|
-| NEN-DESK-01 | 1 | Khung desktop-app | M | Chờ review |
-| NEN-DESK-02 | 1 | Phiên đăng nhập và API client | M | Chưa bắt đầu |
+| NEN-DESK-01 | 1 | Khung desktop-app | M | Đã merge |
+| NEN-DESK-02 | 1 | Phiên đăng nhập và API client | M | Chờ review |
 | NEN-DESK-03 | 2 | Realtime, thông báo, deep link | M | Chưa bắt đầu |
 | NEN-DESK-04 | 2 | Thu âm và gửi audio | M | Chưa bắt đầu |
 | NEN-DESK-05 | 5 | Đóng gói bộ cài Windows | M | Chưa bắt đầu |
@@ -41,11 +41,12 @@ Xong khi `npm --prefix desktop-app run lint` và `run build` qua, app mở đư�
 
 Làm cùng Minh (UC-AUTH-02, UC-AUTH-03 ở auth-service).
 
-- [ ] `src/shared/ipc.ts` với các kênh `auth:*`, kiểm tham số bằng Zod; preload công bố `window.meetmate`
-- [ ] `TokenStore` lưu refresh token bằng `safeStorage` (C08)
-- [ ] `AuthManager` tự refresh access token có khóa, phát `auth:token-refreshed`, `auth:session-ended`
-- [ ] API client chung, xử lý `ErrorResponse` theo `code`, `useAction` chống bấm đúp
-- [ ] Vitest cho schema IPC, khóa refresh, adapter
+- [x] `src/shared/ipc.ts` với các kênh `auth:*`, kiểm tham số bằng Zod; preload công bố `window.meetmate`
+- [x] `TokenStore` lưu refresh token bằng `safeStorage` (C08)
+- [x] `AuthManager` tự refresh access token có khóa, phát `auth:token-refreshed`, `auth:session-ended`
+- [x] API client chung, xử lý `ErrorResponse` theo `code`, `useAction` chống bấm đúp
+- [x] Vitest cho schema IPC, khóa refresh, adapter
+- [ ] Kiểm với auth-service và Gateway thật (mốc M2), chờ MINH-02, MINH-03 và NEN-GW-02
 
 Xong khi đăng nhập trên desktop qua Gateway được và access token hết hạn giữa chừng thì tự làm mới, người dùng không thấy lỗi (mốc M2).
 
@@ -101,3 +102,4 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | 2026-12-14 | Nam | MINH-07 | SCR-06 cho OWNER mời qua email, xem kết quả từng địa chỉ, gửi lại, thu hồi, tạo/sao chép/tắt mã. Đã chạy `npm --prefix desktop-app run lint`, `npm --prefix desktop-app test` (31 test), `npm --prefix desktop-app run build`. Kiểm các thao tác với mock theo OpenAPI. |
 | 2026-12-14 | Nam | MINH-08 | SCR-05 hiển thị lời mời gửi cho tôi, chấp nhận, từ chối hoặc nhập mã; tham gia thành công mở SCR-06. Đã chạy `npm --prefix desktop-app run lint`, `npm --prefix desktop-app test` (34 test) và `npm --prefix desktop-app run build`. Đã kiểm hai đường vào SCR-06, từ chối lời mời và hiển thị thời gian chờ 429 bằng mock REST. |
 | 2026-12-14 | Nam | MINH-09 | SCR-06 hiển thị danh sách thành viên và cho trưởng nhóm xác nhận xóa hoặc chuyển quyền. Sau khi chuyển quyền, màn hình cập nhật vai trò và ẩn các nút quản lý ngay. Đã chạy `npm --prefix desktop-app run lint`, `npm --prefix desktop-app test` (37 test) và `npm --prefix desktop-app run build`. |
+| 2026-12-16 | Trường | NEN-DESK-02 | Main: `auth-client` gọi `/auth/desktop/*` qua `net.fetch` kèm `X-Client-Version`; `token-store` ghi `session.bin` bằng `safeStorage` bản async (bản đồng bộ lỗi thời từ Electron 45); `auth-manager` làm mới trước 60 giây với khóa một request, lỗi 4xx xóa phiên, mất mạng thử lại 5, 10, 20, 30 giây; kênh `auth:login`, `auth:access-token`, `auth:logout` kiểm frame gửi và Zod, lỗi trả trong `IpcResult`. Renderer: `lib/api/client.ts` (token trong bộ nhớ, 401 thử lại một lần rồi về SCR-01, `credentials: 'omit'`), `errors.ts` theo `code`, `useAction`, `login`, `logout`, `bootstrapSession`, nút "Đăng xuất" tạm ở `AppLayout`, màn hình "Thử lại" khi mở app lúc mất mạng. Chuyển `teamApiRequest` của Nam sang client chung, giữ câu lỗi riêng của team. Cho quyền ghi clipboard (nút chép mã mời trước đây bị chặn). Sửa desktop.md (bảng IPC, phiên đăng nhập, quyền, `X-Client-Version`) và A3 của UC-AUTH-02 (làm mới trước 60 giây). Đã chạy: `npm run lint`, `npm test` (17 file, 96 test), `npm run build` (preload 1 kB). Chạy thử `run dev` với mock auth theo OpenAPI có xoay vòng refresh token, kiểm qua DevTools Protocol: lỗi `INVALID_CREDENTIALS`, `ACCOUNT_TEMPORARILY_LOCKED`, `VALIDATION_ERROR` (không gọi server); đăng nhập vào SCR-05; tự làm mới hai lần, gọi API sau khi token đầu hết hạn không lỗi; mở lại app tự đăng nhập với một request refresh; `session.bin` mã hóa, không đọc được token; không giữ đăng nhập thì không ghi file; mất mạng lúc mở app hiện "Thử lại", có mạng thì tự vào; đăng xuất xóa file, kể cả khi mất mạng; ghi clipboard `granted`, đọc vẫn bị chặn. Chưa kiểm với auth-service và Gateway thật vì chưa có. Renderer chưa gửi `X-Client-Version`: CORS của Gateway chưa cho header này (báo Duy, NEN-GW-04) |

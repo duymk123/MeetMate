@@ -56,12 +56,17 @@ export function isSafeExternalUrl(url: string): boolean {
   return parse(url)?.protocol === 'https:'
 }
 
-/** Chỉ cho quyền media (mic, camera) khi trang yêu cầu thuộc nguồn giao diện. Mọi quyền khác bị từ chối. */
+/**
+ * Quyền cấp cho trang thuộc nguồn giao diện: `media` (mic, camera) và `clipboard-sanitized-write`
+ * (`navigator.clipboard.writeText`, ví dụ chép mã mời nhóm). Không cho đọc clipboard; mọi quyền khác bị từ chối.
+ */
+const GRANTED_PERMISSIONS: ReadonlySet<string> = new Set(['media', 'clipboard-sanitized-write'])
+
 export function shouldGrantPermission(permission: string, requestingUrl: string, source: RendererSource): boolean {
-  return permission === 'media' && isAppUrl(requestingUrl, source)
+  return GRANTED_PERMISSIONS.has(permission) && isAppUrl(requestingUrl, source)
 }
 
 /** Như shouldGrantPermission, cho các lần Chromium hỏi lại quyền đã cấp (chỉ có origin). */
 export function shouldGrantPermissionCheck(permission: string, requestingOrigin: string, source: RendererSource): boolean {
-  return permission === 'media' && isAppOrigin(requestingOrigin, source)
+  return GRANTED_PERMISSIONS.has(permission) && isAppOrigin(requestingOrigin, source)
 }

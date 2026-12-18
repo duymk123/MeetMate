@@ -12,6 +12,6 @@ interface ImportMeta {
 }
 
 interface Window {
-  /** Hàm do preload công bố. Renderer không có quyền Node.js (DA-1). */
-  readonly meetmate: import('@shared/ipc').MeetmateApi
+  /** Hàm do preload công bố; không có khi chạy ngoài Electron (test). Renderer không có quyền Node.js (DA-1). */
+  readonly meetmate: import('@shared/ipc').MeetmateApi | undefined
 }

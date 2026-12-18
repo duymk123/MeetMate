@@ -1,9 +1,26 @@
 // Preload chạy trong sandbox, chỉ công bố `window.meetmate` qua contextBridge.
 // Không lộ ipcRenderer hay module Node.js ra renderer (desktop.md, bảng "Process").
 
-import { contextBridge } from 'electron'
-import type { MeetmateApi } from '../shared/ipc'
+import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
+import { IPC, type AccessToken, type MeetmateApi, type SessionEnded } from '../shared/ipc'
 
-const api: MeetmateApi = {}
+/** Đăng ký nghe một sự kiện từ main, bỏ tham số event của Electron, trả hàm hủy. */
+function listen<T>(channel: string, listener: (payload: T) => void): () => void {
+  const handler = (_event: IpcRendererEvent, payload: T): void => listener(payload)
+  ipcRenderer.on(channel, handler)
+  return () => {
+    ipcRenderer.removeListener(channel, handler)
+  }
+}
+
+const api: MeetmateApi = {
+  auth: {
+    login: (params) => ipcRenderer.invoke(IPC.authLogin, params),
+    accessToken: () => ipcRenderer.invoke(IPC.authAccessToken),
+    logout: () => ipcRenderer.invoke(IPC.authLogout),
+    onTokenRefreshed: (listener) => listen<AccessToken>(IPC.authTokenRefreshed, listener),
+    onSessionEnded: (listener) => listen<SessionEnded>(IPC.authSessionEnded, listener),
+  },
+}
 
 contextBridge.exposeInMainWorld('meetmate', api)

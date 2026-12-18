@@ -1,5 +1,5 @@
-import { session } from '@/lib/auth/session'
-import { isDevUser } from '@/lib/auth/dev-users'
+import { api } from './client'
+import type { ErrorMessages } from './errors'
 
 export type TeamSummary = {
   teamId: string
@@ -19,51 +19,41 @@ export type TeamDetail = TeamSummary & {
 
 export type CreateTeam = { name: string; description?: string; timezone: string }
 
-// NEN-DESK-02 cung cấp bridge này. Tài khoản dev dùng được với mock OpenAPI.
-type AuthBridge = { auth?: { accessToken(): Promise<{ accessToken: string } | null> } }
+// Câu báo lỗi riêng của team-service, đè lên bảng chung trong errors.ts.
+const teamErrors: ErrorMessages = {
+  TEAM_MEMBER_LIMIT_REACHED: 'Số thành viên và lời mời đang chờ đã đạt giới hạn nhóm.',
+  INVALID_STATE: 'Trạng thái lời mời đã thay đổi. Vui lòng kiểm tra danh sách.',
+  CONCURRENT_UPDATE: 'Nhóm vừa thay đổi. Vui lòng thử lại.',
+  IDEMPOTENCY_KEY_REUSED: 'Khóa tạo nhóm đã được dùng cho nội dung khác.',
+  CANNOT_REMOVE_SELF: 'Bạn cần chuyển quyền trưởng nhóm trước khi rời nhóm.',
+  NOT_A_TEAM_MEMBER: 'Người được chọn không còn là thành viên của nhóm.',
+  INVITATION_NOT_FOUND: 'Không tìm thấy lời mời hoặc mã mời.',
+  INVITATION_EXPIRED: 'Lời mời hoặc mã mời đã hết hiệu lực.',
+  ALREADY_TEAM_MEMBER: 'Bạn đã là thành viên của nhóm.',
+  RATE_LIMITED: (error) => error.retryAfterSeconds !== undefined
+    ? `Bạn đã thử quá nhiều mã. Thử lại sau ${error.retryAfterSeconds} giây.`
+    : 'Bạn đã thử quá nhiều mã. Vui lòng thử lại sau.',
+  VALIDATION_ERROR: 'Dữ liệu gửi lên không hợp lệ.',
+  UNAUTHORIZED: 'Phiên đăng nhập đã hết hạn.',
+  NETWORK_ERROR: 'Không thể kết nối dịch vụ nhóm.',
+  SERVICE_UNAVAILABLE: 'Không thể kết nối dịch vụ nhóm.',
+  TEAM_SERVICE_UNAVAILABLE: 'Không thể kết nối dịch vụ nhóm.',
+  GATEWAY_TIMEOUT: 'Không thể kết nối dịch vụ nhóm.',
+  INTERNAL_ERROR: 'Không thể kết nối dịch vụ nhóm.',
+}
 
 export function teamRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
   return teamApiRequest<T>('/teams' + path, options)
 }
 
-export async function teamApiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const auth = (window.meetmate as AuthBridge | undefined)?.auth
-  const token = await auth?.accessToken()
-  const user = session.get().user
-  const headers = new Headers(options.headers)
-  if (token) headers.set('Authorization', `Bearer ${token.accessToken}`)
-  else if (!(import.meta.env.DEV && user && isDevUser(user))) {
-    throw new Error('Vui lòng đăng nhập lại.')
-  }
-  const url = new URL('/api/v1' + path, import.meta.env.VITE_API_BASE_URL)
-  const response = await fetch(url, { ...options, headers })
-  if (!response.ok) {
-    const problem = await response.json().catch(() => null)
-    const codes: Record<string, string> = {
-      TEAM_MEMBER_LIMIT_REACHED: 'Số thành viên và lời mời đang chờ đã đạt giới hạn nhóm.',
-      INVALID_STATE: 'Trạng thái lời mời đã thay đổi. Vui lòng kiểm tra danh sách.',
-      CONCURRENT_UPDATE: 'Nhóm vừa thay đổi. Vui lòng thử lại.',
-      IDEMPOTENCY_KEY_REUSED: 'Khóa tạo nhóm đã được dùng cho nội dung khác.',
-      FORBIDDEN: 'Bạn không có quyền thực hiện thao tác này.',
-      CANNOT_REMOVE_SELF: 'Bạn cần chuyển quyền trưởng nhóm trước khi rời nhóm.',
-      NOT_A_TEAM_MEMBER: 'Người được chọn không còn là thành viên của nhóm.',
-      INVITATION_NOT_FOUND: 'Không tìm thấy lời mời hoặc mã mời.',
-      INVITATION_EXPIRED: 'Lời mời hoặc mã mời đã hết hiệu lực.',
-      ALREADY_TEAM_MEMBER: 'Bạn đã là thành viên của nhóm.',
-      RATE_LIMITED: typeof problem?.retryAfterSeconds === 'number'
-        ? `Bạn đã thử quá nhiều mã. Thử lại sau ${problem.retryAfterSeconds} giây.`
-        : 'Bạn đã thử quá nhiều mã. Vui lòng thử lại sau.',
-    }
-    const messages: Record<number, string> = {
-      400: 'Dữ liệu gửi lên không hợp lệ.',
-      401: 'Phiên đăng nhập đã hết hạn.',
-      404: 'Không tìm thấy dữ liệu được yêu cầu.',
-    }
-    throw Object.assign(new Error(codes[problem?.code] ?? messages[response.status] ?? 'Không thể kết nối dịch vụ nhóm.'), {
-      status: response.status,
-    })
-  }
-  return response.status === 204 ? undefined as T : response.json() as Promise<T>
+/** Gọi team-service qua api client chung (token, 401, lỗi theo `code`). */
+export function teamApiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
+  return api<T>(path, {
+    method: options.method,
+    headers: options.headers,
+    body: options.body ?? undefined,
+    errorMessages: teamErrors,
+  })
 }
 
 export const teamsApi = {

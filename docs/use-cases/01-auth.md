@@ -100,7 +100,7 @@ Luồng thay thế:
 
 - A1. Tự đăng nhập khi mở app: main process có refresh token cũ thì gọi refresh. Thành công thì bỏ qua bước 1 đến 4. Thất bại thì xóa token và hiện SCR-01.
 - A2. Không giữ đăng nhập (bước 5): main process chỉ giữ refresh token trong bộ nhớ, không ghi ra đĩa. Đóng app là mất phiên.
-- A3. Access token sắp hết hạn: main process làm mới trước 15 giây; nhiều yêu cầu làm mới cùng lúc được gộp thành một (mục 17.2 COMMON-ARCHITECTURE).
+- A3. Access token sắp hết hạn: main process làm mới trước 60 giây (mục "Phiên đăng nhập" của desktop.md); nhiều yêu cầu làm mới cùng lúc được gộp thành một (mục 17.2 COMMON-ARCHITECTURE).
 
 Ngoại lệ:
 

@@ -1,12 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Toaster } from 'sonner'
+import { ApiError } from '@/lib/api/errors'
 import { session } from '@/lib/auth/session'
 
-// Lỗi 4xx là lỗi của request, gửi lại không đổi kết quả. NEN-DESK-02 thay bằng kiểm `ApiError`.
+// Lỗi 4xx là lỗi của request, gửi lại không đổi kết quả.
 function isClientError(error: unknown): boolean {
-  const status = typeof error === 'object' && error !== null && 'status' in error ? error.status : undefined
-  return typeof status === 'number' && status >= 400 && status < 500
+  return error instanceof ApiError && error.status >= 400 && error.status < 500
 }
 
 // Cấu hình theo mục 17.3 COMMON-ARCHITECTURE. Cache chỉ ở bộ nhớ (mục "Lưu trên máy" của desktop.md).
