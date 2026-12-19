@@ -75,6 +75,10 @@ public class FocusWarning extends BaseEntity {
     @Column(name = "ended_at")
     private Instant endedAt;
 
+    /** endedAt do server đặt lúc đóng phiên: máy người dùng còn được báo lại mốc sớm hơn. */
+    @Column(name = "auto_ended", nullable = false)
+    private boolean autoEnded;
+
     /** Mili giây từ lúc cuộc họp bắt đầu. */
     @Column(name = "offset_ms", nullable = false, updatable = false)
     private long offsetMs;

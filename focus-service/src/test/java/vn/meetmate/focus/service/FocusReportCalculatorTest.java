@@ -50,7 +50,7 @@ class FocusReportCalculatorTest {
 
     @Test
     void pausesAreCutOutOfTheMonitoredTime() {
-        List<Interval> monitored = FocusReportCalculator.monitored(seconds(100, 1000),
+        List<Interval> monitored = FocusReportCalculator.subtract(seconds(100, 1000),
                 List.of(seconds(0, 200), seconds(400, 500), seconds(450, 600), seconds(900, 1200), seconds(700, 700)));
         assertThat(monitored).containsExactly(seconds(200, 400), seconds(600, 900));
 
@@ -62,8 +62,8 @@ class FocusReportCalculatorTest {
 
     @Test
     void pauseCoveringTheWholeSessionLeavesNothing() {
-        assertThat(FocusReportCalculator.monitored(seconds(100, 200), List.of(seconds(0, 300)))).isEmpty();
-        assertThat(FocusReportCalculator.monitored(seconds(100, 100), List.of())).isEmpty();
+        assertThat(FocusReportCalculator.subtract(seconds(100, 200), List.of(seconds(0, 300)))).isEmpty();
+        assertThat(FocusReportCalculator.subtract(seconds(100, 100), List.of())).isEmpty();
     }
 
     @Test

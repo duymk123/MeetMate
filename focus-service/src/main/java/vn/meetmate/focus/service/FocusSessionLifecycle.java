@@ -60,6 +60,7 @@ public class FocusSessionLifecycle {
         session.setCloseReason(reason);
         for (FocusWarning warning : warnings.findOpenForUpdate(session.getId())) {
             warning.setEndedAt(latest(at, warning.getStartedAt()));
+            warning.setAutoEnded(true);
         }
     }
 

@@ -8,6 +8,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import vn.meetmate.meeting.common.EndReason;
 import vn.meetmate.meeting.common.MeetingStatus;
+import vn.meetmate.meeting.common.ProcessingFailureReason;
+import vn.meetmate.meeting.common.ProcessingStatus;
 import vn.meetmate.meeting.entity.Meeting;
 
 import java.time.Instant;
@@ -26,6 +28,27 @@ public interface MeetingRepository extends JpaRepository<Meeting, UUID>, Meeting
     @Lock(LockModeType.PESSIMISTIC_READ)
     @Query("select m from Meeting m where m.id = :id")
     Optional<Meeting> findByIdForShare(@Param("id") UUID id);
+
+    /**
+     * Khóa ghi (SELECT ... FOR UPDATE) khi thêm bookmark: hai người bấm cùng lúc không vượt giới hạn 100
+     * (UC-MEET-08), và cuộc họp không kết thúc giữa lúc kiểm trạng thái và lúc ghi.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select m from Meeting m where m.id = :id")
+    Optional<Meeting> findByIdForUpdate(@Param("id") UUID id);
+
+    /**
+     * UC-SUM-01: ghi bản sao trạng thái job AI khi sequence lớn hơn bản đã lưu (docs/kafka/events.md,
+     * processing.progressed). Tăng version để lần sửa khác đang giữ bản cũ của cuộc họp không ghi đè. Trả 0 khi
+     * message cũ hơn.
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update Meeting m set m.processingStatus = :status, m.processingFailureReason = :reason,"
+            + " m.processingSequence = :sequence, m.processingUpdatedAt = :occurredAt, m.updatedAt = :now,"
+            + " m.version = m.version + 1 where m.id = :id and m.processingSequence < :sequence")
+    int updateProcessing(@Param("id") UUID id, @Param("status") ProcessingStatus status,
+                         @Param("reason") ProcessingFailureReason reason, @Param("sequence") int sequence,
+                         @Param("occurredAt") Instant occurredAt, @Param("now") Instant now);
 
     /** Gửi lặp cùng Idempotency-Key (UC-MEET-01 E5); key theo người tạo. */
     Optional<Meeting> findByHostIdAndIdempotencyKey(UUID hostId, String idempotencyKey);
@@ -81,7 +104,7 @@ public interface MeetingRepository extends JpaRepository<Meeting, UUID>, Meeting
             + " ORDER BY auto_end_at LIMIT :limit", nativeQuery = true)
     List<String> findDueForAutoEnd(@Param("now") LocalDateTime now, @Param("limit") int limit);
 
-    /** Bookmark cho payload meeting.ended. Bảng meeting_bookmarks chưa có entity, thêm ở UC-MEET-08. */
+    /** Bookmark cho payload meeting.ended, đọc thẳng trong transaction kết thúc. */
     @Query(value = "SELECT id AS bookmarkId, offset_ms AS offsetMs, note AS note, created_by AS createdBy"
             + " FROM meeting_bookmarks WHERE meeting_id = :meetingId ORDER BY offset_ms, created_at",
             nativeQuery = true)
@@ -113,7 +136,7 @@ public interface MeetingRepository extends JpaRepository<Meeting, UUID>, Meeting
             + " ORDER BY m.ended_at DESC", nativeQuery = true)
     List<String> findViewableIds(@Param("teamId") String teamId, @Param("userId") String userId);
 
-    /** minutes.status của cuộc họp; rỗng khi chưa có biên bản (bảng minutes chưa có entity, thêm ở UC-SUM-01). */
+    /** minutes.status của cuộc họp; rỗng khi chưa có biên bản. */
     @Query(value = "SELECT status FROM minutes WHERE meeting_id = :meetingId", nativeQuery = true)
     Optional<String> findMinutesStatus(@Param("meetingId") String meetingId);
 }
