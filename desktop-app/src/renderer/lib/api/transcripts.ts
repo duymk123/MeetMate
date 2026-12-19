@@ -1,5 +1,19 @@
-export function transcriptPage(meetingId: string, from: number, accessToken: string, signal: AbortSignal) {
-  const url = new URL('/api/v1/transcripts/' + encodeURIComponent(meetingId) + '/segments', import.meta.env.VITE_API_BASE_URL)
-  url.searchParams.set('fromMs', String(from))
-  return fetch(url, { headers: { Authorization: 'Bearer ' + accessToken }, signal })
+import { api } from './client'
+
+export type RestLine = {
+  segmentId: string
+  startMs: number
+  endMs: number
+  speaker: { speakerKey: string; displayName: string }
+  text: string
+  confidence: number
+}
+
+type Page = { segments: RestLine[]; hasMore: boolean; nextFromMs?: number | null }
+
+export function transcriptPage(meetingId: string, fromMs: number, signal: AbortSignal) {
+  return api<Page>('/transcripts/' + encodeURIComponent(meetingId) + '/segments', {
+    query: { fromMs },
+    signal,
+  })
 }

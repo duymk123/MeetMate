@@ -4,6 +4,41 @@ Tài liệu này mô tả cách nhóm đo chất lượng tóm tắt, trích xu�
 
 Chưa có ngưỡng đạt nào được chốt. Nhóm chạy lần đo đầu trên bộ dữ liệu dưới, rồi ghi ngưỡng vào decision log, giống cách làm với các con số NFR.
 
+## NEN-AI-01 · Đo thử STT ngày 19/12/2026
+
+Máy đo dùng RTX 4050 Laptop 6 GB (6.141 MiB), driver 581.86, Docker GPU và faster-whisper 1.1.1, model `small` INT8. Máy mục tiêu C16 dùng RTX 3050 4 GB. Các số dưới đây chỉ áp dụng cho máy đo. Hugging Face trả HTTP 401 khi lấy cấu hình pyannote 3.1. Cả hai lượt đo chạy Whisper riêng.
+
+Ba [câu tự soạn](audio/vi/reference.txt) gồm 42 từ tính theo khoảng trắng, đọc bằng eSpeak NG 1.51 (`-v vi -s 125 -a 75`), chuyển bằng SoX sang PCM mono 16 kHz 16 bit. Tổng thời lượng 15,249 giây. Mẫu dùng để kiểm tra lại pipeline. Cần thu kịch bản nhóm tự đóng vai để đánh giá NFR-03 trên giọng thật.
+
+| Mẫu | Độ dài | Số từ | Bản chốt, 5 lần (ms) | Trung vị | Lỗi gộp | Bản tạm, trung vị |
+|---|---:|---:|---|---:|---:|---:|
+| [1](audio/vi/1.wav) | 6,137 s | 16 | 287, 282, 280, 279, 339 | 282 ms | 20/80 | 241 ms |
+| [2](audio/vi/2.wav) | 4,990 s | 15 | 1684, 1863, 2563, 1482, 2380 | 1863 ms | 67/75 | 2797 ms |
+| [3](audio/vi/3.wav) | 4,122 s | 11 | 1412, 2678, 2563, 1428, 2451 | 2451 ms | 51/55 | 1327 ms |
+
+| Cấu hình | Lần đầu, gồm nạp model và xử lý mẫu 1 | VRAM nền → đỉnh toàn GPU | WER gộp 5 lượt |
+|---|---:|---:|---:|
+| Bản chốt, beam 3 | 5,576 s | 1381 → 2077 MiB (+696) | 138/210 = 65,71% |
+| Bản tạm, beam 1 | 4,329 s | 1398 → 2219 MiB (+821) | 160/210 = 76,19% |
+
+Đo thời gian gọi `SpeechEngine.recognize` trên toàn bộ mỗi WAV sau khi nạp model. Mỗi cấu hình chạy ở tiến trình riêng. WER là tổng số phép thay, xóa, thêm theo khoảng cách Levenshtein chia tổng số từ chuẩn qua 5 lượt, bỏ lần nạp đầu. Chuẩn hóa Unicode NFC, chữ thường, bỏ dấu câu và giữ dấu tiếng Việt. `nvidia-smi` lấy mẫu mỗi 50 ms, gồm cả ứng dụng khác trên GPU. Đỉnh thực giữa hai lần lấy mẫu có thể cao hơn.
+
+**Đề xuất cho nhóm.** Giữ beam 3 cho bản chốt khi thử tiếp. Nạp sẵn model trước khi nhận tiếng vì lần đầu đã vượt 3 giây. Mẫu 3 có lần mất 2,678 giây chỉ riêng STT, còn 322 ms cho VAD, hàng đợi, Kafka và giao diện. Cần đo từ lúc ngừng câu tới khi SCR-11 hiển thị để kết luận NFR-01. Chạy lại trên RTX 3050 với pyannote cùng GPU, thử `DIARIZATION_DEVICE=cpu` nếu thiếu VRAM. So sánh WER với Whisper medium và PhoWhisper-medium trên cùng bản thu tự dựng trước khi nhóm chốt model theo C16.
+
+### Chạy lại từ gốc repo bằng PowerShell
+
+Script dùng [mã xử lý của ai-service](../../ai-service/scripts/benchmark_stt.py). Lần đầu cần mạng để tải model. Để chạy chế độ trộn, tài khoản cần quyền đọc cả [speaker-diarization-3.1](https://huggingface.co/pyannote/speaker-diarization-3.1) và [segmentation-3.0](https://huggingface.co/pyannote/segmentation-3.0). Đặt `HF_TOKEN` trong `.env` cục bộ. Với Compose GPU, chạy các lệnh sau sau khi chuẩn bị môi trường theo [hướng dẫn local](../local-development.md).
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.gpu.yml build ai-service
+$benchArgs = @('compose','-f','docker-compose.yml','-f','docker-compose.gpu.yml','run','--rm','--no-deps',
+  '-v',"${PWD}/ai-service/scripts:/app/scripts:ro",'-v',"${PWD}/docs/ai/audio/vi:/samples:ro",
+  '-e','STT_MODEL=small','ai-service','python','-m','scripts.benchmark_stt','/samples')
+docker @benchArgs
+docker @benchArgs --partial
+docker @benchArgs --mixed
+```
+
 ## Bộ dữ liệu
 
 Mỗi cuộc họp đánh giá là một thư mục trong `examples/`, cùng cấu trúc với [examples/sprint-3/](examples/sprint-3/):

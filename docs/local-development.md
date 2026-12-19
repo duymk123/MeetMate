@@ -224,11 +224,26 @@ Chạy ai-service bằng GPU dễ nhất là trong Docker, thêm file compose b�
 docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build
 ```
 
-Docker Desktop dùng GPU qua WSL 2 với driver NVIDIA trên Windows, không cần cài CUDA riêng. Kiểm Docker thấy GPU:
+Docker Desktop dùng GPU qua WSL 2 với driver NVIDIA trên Windows. Image ai-service dùng PyTorch 2.5.1, CUDA 12.4 và cuDNN 9. Kiểm ngay trong container đang chạy từ thư mục gốc repo:
 
 ```powershell
-docker run --rm --gpus all nvidia/cuda:12.4.1-base-ubuntu22.04 nvidia-smi
+$gpu = @('compose', '-f', 'docker-compose.yml', '-f', 'docker-compose.gpu.yml')
+docker @gpu exec -T ai-service nvidia-smi
+docker @gpu exec -T ai-service python -c "import torch, ctranslate2; from app.config import get_settings; s=get_settings(); print(s.stt_device, s.stt_compute_type, s.diarization_device); assert s.stt_device == 'cuda' and torch.cuda.is_available() and torch.backends.cudnn.is_available() and ctranslate2.get_cuda_device_count() > 0; print(torch.cuda.get_device_name(0), torch.version.cuda, torch.backends.cudnn.version())"
+Invoke-RestMethod http://localhost:8087/actuator/health
 ```
+
+Kết quả mong đợi là tên GPU, phiên bản CUDA, cuDNN và trạng thái `UP`. Để kiểm riêng image khi chưa có MinIO hoặc Keycloak, chạy khối sau rồi dùng lại các lệnh kiểm ở trên. Chế độ này chỉ dành cho kiểm tra GPU bằng file cục bộ. Khi kiểm luồng họp thật cần đủ các service phụ thuộc.
+
+```powershell
+$gpu = @('compose', '-f', 'docker-compose.yml', '-f', 'docker-compose.gpu.yml')
+docker @gpu up -d --wait ai-db kafka
+docker @gpu up -d kafka-init
+docker @gpu wait kafka-init
+docker @gpu up -d --build --no-deps ai-service
+```
+
+Để kiểm cả bước suy luận, chạy [bài đo STT tiếng Việt](ai/evaluation.md#chạy-lại-từ-gốc-repo-bằng-powershell). Lần đầu tải trọng số vào volume `ai_models`.
 
 Chạy ai-service ngoài Docker bằng GPU cần thêm thư viện cuBLAS và cuDNN 9 cho CUDA 12 theo hướng dẫn của faster-whisper, và PyTorch bản CUDA cho pyannote. Cách này chỉ dùng khi cần debug ai-service trong IDE.
 

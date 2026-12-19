@@ -6,16 +6,20 @@ import struct
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from types import SimpleNamespace
 from uuid import uuid4
 
+import httpx
+import jwt
 import pytest
 from aiokafka import AIOKafkaConsumer, AIOKafkaProducer
+from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 from starlette.websockets import WebSocketDisconnect
 
 from app import main
-from app.api import audio
+from app.clients.service_token import ServiceTokenProvider
 from app.live.store import AudioObjects
 from app.messaging import topics
 
@@ -34,20 +38,31 @@ def test_voice_reaches_minio_mysql_and_kafka(monkeypatch):
     event.update(meetingId=str(meeting), hostId=str(user), messageId=str(uuid4()),
                  startedAt=datetime.now(timezone.utc).isoformat())
     event["participants"][0]["userId"] = str(user)
-    class Meetings:
-        def __init__(self, settings):
-            self.http = self
-        async def aclose(self):
-            pass
-        async def participant(self, mid, uid):
-            assert (mid, uid) == (meeting, user)
-            return dict(status="JOINED", meetingStatus="LIVE", consentValid=True, sendsAudio=True)
-        async def detail(self, mid):
-            return {**event, "status": "LIVE"}
-    async def identity(_):
-        return user, time.time() + 300
-    monkeypatch.setattr(main, "MeetingClient", Meetings)
-    monkeypatch.setattr(audio, "identity", identity)
+    # Giữ nguyên xác thực JWT và MeetingClient. Chỉ thay khóa công khai và hai máy chủ HTTP.
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    monkeypatch.setattr("app.security._jwk_client", lambda _: SimpleNamespace(
+        get_signing_key_from_jwt=lambda _: SimpleNamespace(key=key.public_key())))
+    token = jwt.encode(dict(sub=str(user), azp="meetmate-auth-service", iss=settings.keycloak_issuer,
+                            aud=settings.meetmate_jwt_audience, iat=int(time.time())-5,
+                            exp=int(time.time())+300, realm_access={"roles": ["USER"]}), key, algorithm="RS256")
+
+    async def service_token(self):
+        return "test-service"
+
+    async def meeting_response(self, request, **kwargs):
+        assert request.method == "GET" and request.headers["Authorization"] == "Bearer test-service"
+        path = f"/internal/meetings/{meeting}"
+        if request.url.path == path:
+            data = {**event, "status": "LIVE"}
+        else:
+            assert request.url.path == f"{path}/participants/{user}"
+            data = dict(meetingId=str(meeting), userId=str(user), teamId=event["teamId"],
+                        displayName=event["participants"][0]["displayName"], role="HOST",
+                        status="JOINED", meetingStatus="LIVE", consentValid=True, sendsAudio=True)
+        return httpx.Response(200, json=data, request=request)
+
+    monkeypatch.setattr(ServiceTokenProvider, "get_token", service_token)
+    monkeypatch.setattr(httpx.AsyncClient, "send", meeting_response)
     objects = AudioObjects(settings)
     if not objects.client.bucket_exists(objects.bucket):
         objects.client.make_bucket(objects.bucket)
@@ -90,13 +105,20 @@ def test_voice_reaches_minio_mysql_and_kafka(monkeypatch):
     with TestClient(main.app) as client:
         client.portal.call(publish, event)
         with client.websocket_connect(f"/ws/audio?meetingId={meeting}") as ws:
-            ws.send_json(dict(type="auth", accessToken="test", clientSessionId=str(uuid4()), resumeFromSeq=0))
+            ws.send_json(dict(type="auth", accessToken=token, clientSessionId=str(uuid4()), resumeFromSeq=0))
             assert ws.receive_json()["type"] == "ready"
             for i in range(0, len(pcm), 6400):
                 ws.send_bytes(struct.pack(">Iq", i//6400, i//32) + pcm[i:i+6400])
                 time.sleep(0.1)
             assert ws.receive_json()["type"] in ("ack", "partial", "status")
             client.portal.call(final)
+            page = client.get(f"/api/v1/transcripts/{meeting}/segments", headers={"Authorization": f"Bearer {token}"})
+            assert page.status_code == 200
+            assert page.json()["segments"][0]["speaker"]["speakerKey"] == f"user:{user}"
+            for version, topic in enumerate((topics.MEETING_PAUSED, topics.MEETING_RESUMED), 4):
+                client.portal.call(publish, dict(eventType=topic, meetingId=str(meeting), meetingVersion=version,
+                                   changedBy=str(user), offsetMs=len(pcm)//32 + (version-4)*500,
+                                   messageId=str(uuid4()), occurredAt=datetime.now(timezone.utc).isoformat()))
             client.portal.call(publish, dict(eventType=topics.PARTICIPANT_LEFT, meetingId=str(meeting),
                                userId=str(user), reason="REMOVED", meetingStatus="LIVE", messageId=str(uuid4()),
                                occurredAt=datetime.now(timezone.utc).isoformat()))

@@ -37,6 +37,17 @@ export interface AudioSessionOptions {
 
 export type AudioSessionEvent = AudioStreamEvent | { type: 'mic-ended' }
 
+// SCR-11 có thể mở trước hoặc sau khi phiên thu bắt đầu. Không lưu lại nội dung bản tạm.
+const audioEvents = new EventTarget()
+
+export type SessionUpdate = AudioSessionEvent | { type: 'released' }
+
+export function subscribeAudioSession(meetingId: string, listener: (event: SessionUpdate) => void) {
+  const receive = (event: Event) => listener((event as CustomEvent<SessionUpdate>).detail)
+  audioEvents.addEventListener(meetingId, receive)
+  return () => audioEvents.removeEventListener(meetingId, receive)
+}
+
 export interface AudioSession {
   readonly meetingId: string
   status: ReadableStore<AudioStreamStatus>
@@ -120,6 +131,7 @@ export async function startAudioSession(
   const unbind: (() => void)[] = []
 
   const emit = (event: AudioSessionEvent): void => {
+    audioEvents.dispatchEvent(new CustomEvent(options.meetingId, { detail: event }))
     try {
       options.onEvent?.(event)
     } catch {
@@ -145,6 +157,7 @@ export async function startAudioSession(
   async function release(): Promise<void> {
     if (stopped) return
     stopped = true
+    audioEvents.dispatchEvent(new CustomEvent(options.meetingId, { detail: { type: 'released' } }))
     for (const off of unbind.splice(0)) off()
     stream.stop()
     if (active === audioSession) active = null

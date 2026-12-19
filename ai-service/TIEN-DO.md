@@ -16,7 +16,7 @@ Việc nền không có dòng riêng trên file chia việc. Người phụ trá
 
 | Mã | Giai đoạn | Việc | Ưu tiên | Trạng thái |
 |---|---|---|---|---|
-| NEN-AI-01 | 1 | Thử STT trên GPU | M | Chưa bắt đầu |
+| NEN-AI-01 | 1 | Thử STT trên GPU | M | Đang làm |
 | NEN-AI-02 | 2 | Image ai-service chạy GPU | M | Đang làm |
 | NEN-AI-03 | 3 | Nền LLM, prompt, lưu audio | M | Chưa bắt đầu |
 
@@ -24,20 +24,20 @@ Việc nền không có dòng riêng trên file chia việc. Người phụ trá
 
 Phiên âm trực tiếp là phần rủi ro lớn nhất của dự án. Nam đo trước khi viết ai-service thật, trên máy có RTX 3050 4 GB.
 
-- [ ] Chuẩn bị file audio mẫu tiếng Việt theo C16, không chứa nội dung họp thật. Hiện docs/ai/examples mới có `sprint-3` dạng văn bản
+- [ ] Đã có [ba mẫu tổng hợp](../docs/ai/audio/vi/) và lời chuẩn. Còn bổ sung kịch bản nhóm tự thu theo C16
 - [ ] Chạy faster-whisper bản `small` `int8` cùng pyannote trên GPU
-- [ ] Đo độ trễ mỗi đoạn, VRAM, chất lượng phiên âm tiếng Việt
-- [ ] Ghi kết quả vào [docs/ai/evaluation.md](../docs/ai/evaluation.md)
-- [ ] Kết quả không đạt thì đề xuất model hoặc cách chạy khác để nhóm chốt trước giai đoạn 2
+- [x] Đo sơ bộ độ trễ mỗi đoạn, VRAM và WER tiếng Việt của Whisper trên mẫu tổng hợp
+- [x] Ghi kết quả vào [docs/ai/evaluation.md](../docs/ai/evaluation.md)
+- [x] Đề xuất nạp sẵn model, so sánh model trên giọng thật và phương án chuyển pyannote sang CPU nếu thiếu VRAM
 
 Xong khi docs/ai/evaluation.md có số đo và nhóm chốt cách chạy STT.
 
 ### NEN-AI-02 Image ai-service chạy GPU
 
-- [ ] Đổi base image trong `Dockerfile` sang image có CUDA runtime và cuDNN
+- [x] Đổi base image trong `Dockerfile` sang image có CUDA runtime và cuDNN
 - [x] Thêm thư viện STT và pyannote vào `requirements.txt`
-- [ ] Chạy `docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build`, container nhận GPU (`nvidia-smi` trong container)
-- [ ] Ghi lệnh kiểm vào docs/local-development.md nếu khác hướng dẫn hiện có
+- [x] Chạy `docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build --no-deps ai-service` sau khi khởi động ai-db, Kafka và tạo topic. Kiểm GPU bằng `nvidia-smi` trong container
+- [x] Ghi lệnh kiểm vào [docs/local-development.md](../docs/local-development.md)
 
 Xong khi ai-service chạy trên GPU bằng docker-compose.gpu.yml.
 
@@ -83,3 +83,6 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | 2026-12-13 | Nam | | Tạo file tiến độ. Repo mới có khung FastAPI (health, outbox, token service), chưa có phần STT và LLM |
 | 2026-12-14 | Nam | NAM-03 | Thêm WebSocket audio, kiểm JWT và quyền từ meeting, ACK sau khi lưu PCM, VAD, bản tạm, chốt đoạn theo người nói, xử lý tiếng lọt giữa mic, Kafka và API đọc bù SCR-11. Đã chạy `alembic upgrade head` và `python -m pytest -q` (17 test) với MySQL 8, MinIO, Kafka và WAV tiếng Việt tổng hợp. Smoke dùng faster-whisper small thực và meeting giả lập. Đã kiểm nhãn của hai người bằng dữ liệu giả lập. Máy kiểm chưa cấu hình HF_TOKEN để tải trọng số pyannote. |
 | 2026-12-14 | Nam | NAM-03, NEN-AI-02 | Đã build image bằng `docker build -t meetmate/ai-service:nam03-local ai-service` và chạy container với `--gpus all`. Health trả 200. Trên RTX 4050 Laptop 6 GB, faster-whisper small INT8 xử lý mẫu tiếng Việt tổng hợp 6,137 giây trong 5,04 giây lần đầu và 0,28 giây khi model đã nạp. Đây là thời gian STT trên một mẫu. Còn đo độ trễ đến SCR-11 và WER trên bộ audio họp tiếng Việt tự dựng theo C16. |
+| 2026-12-19 | Nam | NEN-AI-01 | Chạy `python -m scripts.benchmark_stt /samples` và `--partial` trong Docker GPU với 3 WAV tổng hợp, 5 lượt mỗi mẫu. RTX 4050 6 GB, small INT8, WER bản chốt 65,71%. Còn thiếu HF_TOKEN có quyền tải pyannote (HTTP 401), lượt đo trên RTX 3050 4 GB với giọng thật và quyết định của nhóm. |
+| 2026-12-19 | Nam | NEN-AI-02 | Build và chạy riêng ai-service bằng Compose GPU vì Docker Hub từ chối tải `minio/minio` khi chạy toàn hệ thống. `nvidia-smi` nhận RTX 4050 Laptop 6 GB, PyTorch báo CUDA 12.4 và cuDNN 9.1. `pip check` đạt, health trả UP. `SpeechEngine.recognize` với faster-whisper small trên mẫu 1.wav trả 1 đoạn bằng CUDA `int8_float16`. Đã kiểm import pyannote, chưa chạy phân tách người nói do thiếu HF_TOKEN. |
+| 2026-12-19 | Nam | NAM-03 | Đã kiểm JWT ký bằng khóa thử và MeetingClient với phản hồi HTTP giả lập, WebSocket, VAD, faster-whisper small trên WAV tiếng Việt, MySQL 8.4, Kafka, outbox, REST đọc bù và thu hồi quyền. Đã chạy `alembic upgrade head` và `python -m pytest -q` với DB và Kafka riêng, đủ 17 test qua. Dùng S3rver cục bộ thay MinIO. Chưa kiểm cả hệ thống với Keycloak, meeting-service, notification-service, MinIO và trọng số pyannote thật. |
