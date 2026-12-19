@@ -121,7 +121,7 @@ class InternalMeetingControllerTest {
     @Test
     void focusAndNotificationReadParticipantRights() throws Exception {
         when(internalService.getParticipant(MEETING, LAN)).thenReturn(new InternalParticipantResponse(MEETING, TEAM,
-                LAN, ParticipantRole.HOST, ParticipantStatus.JOINED, MeetingStatus.LIVE, true, true));
+                LAN, "Lan", ParticipantRole.HOST, ParticipantStatus.JOINED, MeetingStatus.LIVE, true, true));
 
         for (RequestPostProcessor caller : List.of(service("meetmate-ai-service", "SVC_AI"),
                 service("meetmate-focus-service", "SVC_FOCUS"),
@@ -129,6 +129,7 @@ class InternalMeetingControllerTest {
             mvc.perform(get("/internal/meetings/{id}/participants/{userId}", MEETING, LAN).with(caller))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.teamId").value(TEAM.toString()))
+                    .andExpect(jsonPath("$.displayName").value("Lan"))
                     .andExpect(jsonPath("$.role").value("HOST"))
                     .andExpect(jsonPath("$.status").value("JOINED"))
                     .andExpect(jsonPath("$.meetingStatus").value("LIVE"))
