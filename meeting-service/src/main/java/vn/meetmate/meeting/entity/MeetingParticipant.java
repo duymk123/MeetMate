@@ -69,6 +69,13 @@ public class MeetingParticipant extends BaseEntity {
     @Column(name = "last_joined_at")
     private Instant lastJoinedAt;
 
+    /** Desktop gửi mỗi 30 giây khi JOINED; quá 2 phút thì scheduler chuyển LEFT (UC-MEET-05 A4). */
+    @Column(name = "last_heartbeat_at")
+    private Instant lastHeartbeatAt;
+
+    @Column(name = "left_at")
+    private Instant leftAt;
+
     /** Có khi status là REMOVED (CHECK của bảng). */
     @Column(name = "removed_at")
     private Instant removedAt;
