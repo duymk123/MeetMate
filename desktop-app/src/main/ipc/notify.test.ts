@@ -37,8 +37,10 @@ describe('registerNotifyIpc', () => {
   it('tham số đúng thì chuyển cho main xử lý', async () => {
     const { target, invoke } = setup()
     await invoke(IPC.notifyShow, true, notification)
+    await invoke(IPC.notifyShow, true, { title: 'Nhắc', body: '', silent: true })
     await invoke(IPC.trayUnread, true, { count: 4 })
     expect(target.showNotification).toHaveBeenCalledWith(notification)
+    expect(target.showNotification).toHaveBeenCalledWith({ title: 'Nhắc', body: '', silent: true })
     expect(target.setUnread).toHaveBeenCalledWith(4)
   })
 

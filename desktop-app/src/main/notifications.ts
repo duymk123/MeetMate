@@ -11,10 +11,10 @@ export interface NotificationLike {
 }
 
 export interface NotifierOptions {
-  create(options: { title: string; body: string }): NotificationLike
+  create(options: { title: string; body: string; silent: boolean }): NotificationLike
   isSupported(): boolean
-  /** Người dùng bấm thông báo: mở cửa sổ và gửi `link:open`. */
-  onClick(link: LinkOpen): void
+  /** Người dùng bấm thông báo: mở cửa sổ và gửi `link:open`. `null`: thông báo không có link, chỉ mở cửa sổ. */
+  onClick(link: LinkOpen | null): void
 }
 
 export interface Notifier {
@@ -32,8 +32,9 @@ export function createNotifier(options: NotifierOptions): Notifier {
   return {
     show(params) {
       if (!options.isSupported()) return
-      const path = parseDeepLink(params.deepLink) ?? FALLBACK_PATH
-      const notification = options.create({ title: params.title, body: params.body })
+      const { title, body, deepLink, notificationId, silent = false } = params
+      const path = deepLink === undefined ? null : (parseDeepLink(deepLink) ?? FALLBACK_PATH)
+      const notification = options.create({ title, body, silent })
       live.add(notification)
       if (live.size > MAX_LIVE) {
         const oldest = live.values().next().value
@@ -41,7 +42,7 @@ export function createNotifier(options: NotifierOptions): Notifier {
       }
       notification.on('click', () => {
         live.delete(notification)
-        options.onClick(params.notificationId ? { path, notificationId: params.notificationId } : { path })
+        options.onClick(path === null ? null : notificationId ? { path, notificationId } : { path })
       })
       notification.on('close', () => live.delete(notification))
       notification.show()
