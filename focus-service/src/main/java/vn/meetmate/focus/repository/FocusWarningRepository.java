@@ -18,5 +18,12 @@ public interface FocusWarningRepository extends JpaRepository<FocusWarning, UUID
     @Query("select w from FocusWarning w where w.id = :id")
     Optional<FocusWarning> findByIdForUpdate(@Param("id") UUID id);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select w from FocusWarning w where w.sessionId = :sessionId and w.endedAt is null")
+    List<FocusWarning> findOpenForUpdate(@Param("sessionId") UUID sessionId);
+
+    @Query("select count(distinct w.userId) from FocusWarning w where w.meetingId = :meetingId and w.endedAt is null")
+    long countDistracted(@Param("meetingId") UUID meetingId);
+
     List<FocusWarning> findByMeetingIdAndUserIdOrderByStartedAtAscIdAsc(UUID meetingId, UUID userId);
 }

@@ -2,20 +2,27 @@ package vn.meetmate.focus.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
+import vn.meetmate.focus.common.CloseReason;
+import vn.meetmate.focus.common.SessionStatus;
+import vn.meetmate.focus.common.SignalType;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 /**
- * Bảng focus_sessions: mỗi người một phiên giám sát trong một cuộc họp. Mới map phần UC-FOCUS-06 đến 08 đọc; trạng
- * thái và số giây cộng dồn thêm khi làm UC-FOCUS-02.
+ * Bảng focus_sessions: mỗi người một phiên giám sát trong một cuộc họp, vào lại phòng thì mở lại phiên cũ. Chỉ
+ * FocusSessionLifecycle đổi trạng thái để số giây cộng dồn luôn khớp.
  */
 @Entity
 @Table(name = "focus_sessions")
@@ -40,9 +47,44 @@ public class FocusSession extends BaseEntity {
     @Column(name = "display_name", nullable = false, length = 50)
     private String displayName;
 
-    @Column(name = "opened_at", nullable = false)
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(nullable = false, length = 12)
+    private SessionStatus status = SessionStatus.ACTIVE;
+
+    /** Tín hiệu máy này không đo được, ví dụ không có quyền camera (UC-FOCUS-02 E1, E2). */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "unavailable_signals", nullable = false, columnDefinition = "json")
+    private List<SignalType> unavailableSignals;
+
+    @Column(name = "app_version", length = 30)
+    private String appVersion;
+
+    /** Lần mở đầu tiên; mở lại không đổi giá trị này. */
+    @Column(name = "opened_at", nullable = false, updatable = false)
     private Instant openedAt;
 
+    /** Mốc bắt đầu khoảng ACTIVE hiện tại, hoặc gần nhất khi phiên không ACTIVE. */
+    @Column(name = "last_activated_at", nullable = false)
+    private Instant lastActivatedAt;
+
+    /** null khi phiên chưa đóng; mở lại thì về null. */
     @Column(name = "closed_at")
     private Instant closedAt;
+
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(name = "close_reason", length = 16)
+    private CloseReason closeReason;
+
+    /** Tổng các khoảng ACTIVE đã xong. Chưa trừ thời gian cuộc họp PAUSED. */
+    @Column(name = "monitored_seconds", nullable = false)
+    private int monitoredSeconds;
+
+    @Column(name = "self_paused_seconds", nullable = false)
+    private int selfPausedSeconds;
+
+    @Version
+    @Column(nullable = false)
+    private Long version;
 }

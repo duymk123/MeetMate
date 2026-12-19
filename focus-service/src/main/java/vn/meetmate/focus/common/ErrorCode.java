@@ -12,6 +12,10 @@ public enum ErrorCode {
     METHOD_NOT_ALLOWED(405),
     /** Trạng thái hiện tại không cho thao tác này. */
     INVALID_STATE(409),
+    /** Chưa đồng ý điều khoản hiện tại của cuộc họp (UC-FOCUS-02). */
+    CONSENT_REQUIRED(409),
+    /** Cuộc họp tắt giám sát (UC-FOCUS-01). */
+    FOCUS_NOT_ENABLED(409),
     /** Hết hạn giải trình (UC-FOCUS-07 E1). */
     DISPUTE_WINDOW_CLOSED(409),
     /** Cảnh báo đã có giải trình (UC-FOCUS-07 E2). */
@@ -27,7 +31,9 @@ public enum ErrorCode {
     RATE_LIMITED(429),
     INTERNAL_ERROR(500),
     /** Service phụ thuộc tạm thời không phản hồi. */
-    SERVICE_UNAVAILABLE(503);
+    SERVICE_UNAVAILABLE(503),
+    /** Không hỏi được meeting-service khi mở phiên. */
+    MEETING_SERVICE_UNAVAILABLE(503);
 
     private final int httpStatus;
 

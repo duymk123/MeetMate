@@ -92,16 +92,19 @@ CREATE TABLE focus_sessions (
   INDEX idx_focus_sessions_status (meeting_id, status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- Khoảng tự tạm dừng giám sát (UC-FOCUS-02 A1, BR-FOCUS-08).
+-- Khoảng phiên không được giám sát: tự tạm dừng (UC-FOCUS-02 A1, BR-FOCUS-08) hoặc rời phòng rồi vào lại.
 CREATE TABLE focus_self_pauses (
   id CHAR(36) PRIMARY KEY,
   session_id CHAR(36) NOT NULL,
+  kind VARCHAR(10) NOT NULL DEFAULT 'SELF',   -- SELF: tự tạm dừng; ABSENT: từ closed_at cũ tới lúc mở lại; thêm ở V4__self_pause_kind.sql
   paused_at DATETIME(6) NOT NULL,
   resumed_at DATETIME(6) NULL,
   open_slot CHAR(36) GENERATED ALWAYS AS (CASE WHEN resumed_at IS NULL THEN session_id END) STORED,
   -- Không CASCADE: MySQL cấm CASCADE trên cột gốc của generated column STORED. Job dọn xóa bảng này trước focus_sessions.
   FOREIGN KEY (session_id) REFERENCES focus_sessions(id),
   UNIQUE KEY uk_focus_self_pauses_open (open_slot),
+  CONSTRAINT ck_focus_self_pauses_kind CHECK (kind IN ('SELF','ABSENT')),
+  CONSTRAINT ck_focus_self_pauses_absent CHECK (kind <> 'ABSENT' OR resumed_at IS NOT NULL),
   CHECK (resumed_at IS NULL OR resumed_at >= paused_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
