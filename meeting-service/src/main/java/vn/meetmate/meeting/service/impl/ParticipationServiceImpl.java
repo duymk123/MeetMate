@@ -50,7 +50,7 @@ public class ParticipationServiceImpl implements ParticipationService {
     static final String AUDIO_WS_PATH = "/ws/audio";
 
     /** participant.left.reason (docs/kafka/events.md). */
-    enum LeftReason { LEFT, CONNECTION_TIMEOUT }
+    enum LeftReason { LEFT, CONNECTION_TIMEOUT, REMOVED }
 
     private final MeetingRepository meetings;
     private final MeetingParticipantRepository participants;
@@ -290,7 +290,7 @@ public class ParticipationServiceImpl implements ParticipationService {
     }
 
     /** Payload participant.left. */
-    private static Map<String, Object> leftPayload(UUID meetingId, UUID userId, LeftReason reason,
+    static Map<String, Object> leftPayload(UUID meetingId, UUID userId, LeftReason reason,
                                                    MeetingStatus meetingStatus) {
         Map<String, Object> fields = new LinkedHashMap<>();
         fields.put("meetingId", meetingId);

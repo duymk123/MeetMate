@@ -13,6 +13,8 @@ public enum ErrorCode {
     UNAUTHORIZED(401),
     FORBIDDEN(403),
     NOT_FOUND(404),
+    /** API nội bộ: người này không có trong danh sách mời của cuộc họp. */
+    NOT_A_PARTICIPANT(404),
     METHOD_NOT_ALLOWED(405),
     /** Thao tác không hợp lệ ở trạng thái hiện tại của cuộc họp, kèm currentStatus. */
     INVALID_STATE(409),

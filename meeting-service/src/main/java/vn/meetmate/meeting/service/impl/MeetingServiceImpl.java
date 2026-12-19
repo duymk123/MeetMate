@@ -633,7 +633,7 @@ public class MeetingServiceImpl implements MeetingService {
     }
 
     /** Payload meeting.cancelled. */
-    private static Map<String, Object> cancelledPayload(Meeting meeting) {
+    static Map<String, Object> cancelledPayload(Meeting meeting) {
         Map<String, Object> fields = commonFields(meeting);
         fields.put("scheduledStartAt", meeting.getScheduledStartAt());
         fields.put("inviteeIds", inviteeIds(meeting));

@@ -149,7 +149,7 @@ Luồng chính (xóa thành viên):
 2. Desktop hiện xác nhận, nêu hậu quả: người đó mất quyền xem dữ liệu nhóm, các việc đang giao cho người đó sẽ không còn người phụ trách.
 3. Trưởng nhóm xác nhận.
 4. team-service xóa `team_members`, ghi outbox `team.member-removed`.
-5. task-service bỏ người phụ trách ở các việc chưa `DONE` của người đó trong nhóm, ghi lịch sử. meeting-service bỏ người đó khỏi danh sách mời của các cuộc họp `SCHEDULED` của nhóm.
+5. task-service bỏ người phụ trách ở các việc chưa `DONE` của người đó trong nhóm, ghi lịch sử. meeting-service bỏ người đó khỏi danh sách mời của các cuộc họp `SCHEDULED`, `LIVE`, `PAUSED` của nhóm. Người đó là chủ trì thì cuộc họp `SCHEDULED` bị hủy, cuộc họp đang diễn ra kết thúc (UC-MEET-09 A3).
 6. notification-service báo người bị xóa và báo trưởng nhóm danh sách việc vừa mất người phụ trách.
 
 Luồng thay thế:

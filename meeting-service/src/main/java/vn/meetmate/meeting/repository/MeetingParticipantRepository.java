@@ -55,6 +55,24 @@ public interface MeetingParticipantRepository extends JpaRepository<MeetingParti
     int markAllJoinedLeft(@Param("meetingId") UUID meetingId, @Param("at") Instant at);
 
     /**
+     * NEN-MEET-01: id các cuộc họp SCHEDULED, LIVE, PAUSED của nhóm mà người này còn trong danh sách mời (chưa
+     * REMOVED). Sắp theo id để các consumer khóa cuộc họp cùng một thứ tự.
+     */
+    @Query("select distinct p.meeting.id from MeetingParticipant p where p.meeting.teamId = :teamId"
+            + " and p.userId = :userId and p.status <> vn.meetmate.meeting.common.ParticipantStatus.REMOVED"
+            + " and p.meeting.status in (vn.meetmate.meeting.common.MeetingStatus.SCHEDULED,"
+            + " vn.meetmate.meeting.common.MeetingStatus.LIVE, vn.meetmate.meeting.common.MeetingStatus.PAUSED)"
+            + " order by p.meeting.id")
+    List<UUID> findOpenMeetingIdsOfMember(@Param("teamId") UUID teamId, @Param("userId") UUID userId);
+
+    /** NEN-MEET-01: bỏ người khỏi cuộc họp vì rời nhóm. Trả 0 khi đã REMOVED (message gửi lại hoặc xử lý chen). */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update MeetingParticipant p set p.status = vn.meetmate.meeting.common.ParticipantStatus.REMOVED,"
+            + " p.removedAt = :at, p.updatedAt = :at, p.version = p.version + 1"
+            + " where p.id = :id and p.status <> vn.meetmate.meeting.common.ParticipantStatus.REMOVED")
+    int markRemoved(@Param("id") UUID id, @Param("at") Instant at);
+
+    /**
      * Ghi heartbeat của người đang JOINED. Không tăng version: heartbeat chạy mỗi 30 giây, tăng version sẽ làm
      * khóa lạc quan của lần sửa cuộc họp (UC-MEET-02) hỏng vô cớ.
      */

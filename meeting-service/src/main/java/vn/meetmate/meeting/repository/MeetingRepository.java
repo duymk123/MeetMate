@@ -96,6 +96,15 @@ public interface MeetingRepository extends JpaRepository<Meeting, UUID>, Meeting
             nativeQuery = true)
     long countCurrentConsents(@Param("meetingId") String meetingId, @Param("userId") String userId);
 
+    /**
+     * GET /internal/meetings/viewable: cuộc họp ENDED của nhóm mà người này được mời và chưa REMOVED (BR-TRANS-03).
+     * Mới kết thúc đứng trước.
+     */
+    @Query(value = "SELECT m.id FROM meetings m JOIN meeting_participants p ON p.meeting_id = m.id"
+            + " WHERE m.team_id = :teamId AND m.status = 'ENDED' AND p.user_id = :userId AND p.status <> 'REMOVED'"
+            + " ORDER BY m.ended_at DESC", nativeQuery = true)
+    List<String> findViewableIds(@Param("teamId") String teamId, @Param("userId") String userId);
+
     /** minutes.status của cuộc họp; rỗng khi chưa có biên bản (bảng minutes chưa có entity, thêm ở UC-SUM-01). */
     @Query(value = "SELECT status FROM minutes WHERE meeting_id = :meetingId", nativeQuery = true)
     Optional<String> findMinutesStatus(@Param("meetingId") String meetingId);

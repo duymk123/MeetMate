@@ -27,7 +27,7 @@ CREATE TABLE meetings (
   started_at DATETIME(6) NULL,                -- mốc 0 của mọi *_ms; IMPORT: thời điểm cuộc họp thật diễn ra
   auto_end_at DATETIME(6) NULL,               -- started_at cộng 4 giờ (V07)
   ended_at DATETIME(6) NULL,
-  end_reason VARCHAR(16) NULL,                -- HOST_ENDED, MAX_DURATION, IMPORTED
+  end_reason VARCHAR(16) NULL,                -- HOST_ENDED, MAX_DURATION, IMPORTED, HOST_REMOVED (V2)
   cancelled_at DATETIME(6) NULL,
   cancelled_by CHAR(36) NULL,
   cancel_reason VARCHAR(500) NULL,
@@ -51,7 +51,7 @@ CREATE TABLE meetings (
   CHECK (capture_mode IN ('PER_DEVICE','HOST_LOOPBACK','ROOM','IMPORT')),
   CHECK (llm_mode IN ('EXTERNAL_API','INTERNAL')),
   CHECK (focus_level IN ('LIGHT','MEDIUM','STRICT')),
-  CHECK (end_reason IS NULL OR end_reason IN ('HOST_ENDED','MAX_DURATION','IMPORTED')),
+  CHECK (end_reason IS NULL OR end_reason IN ('HOST_ENDED','MAX_DURATION','IMPORTED','HOST_REMOVED')),
   CHECK (processing_status IN ('NOT_STARTED','PENDING','TRANSCRIBING','SUMMARIZING','EXTRACTING','COMPLETED','FAILED')),
   CHECK (processing_failure_reason IS NULL OR processing_failure_reason IN
     ('INSUFFICIENT_CONTENT','LLM_UNAVAILABLE','LLM_MODE_UNAVAILABLE','TRANSCRIPTION_FAILED','EXTRACTION_FAILED')),
