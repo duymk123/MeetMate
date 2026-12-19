@@ -6,10 +6,13 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import vn.meetmate.meeting.common.EndReason;
 import vn.meetmate.meeting.common.MeetingStatus;
 import vn.meetmate.meeting.entity.Meeting;
 
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -37,6 +40,55 @@ public interface MeetingRepository extends JpaRepository<Meeting, UUID>, Meeting
             + " where m.id = :id and m.status = :scheduled")
     int cancel(@Param("id") UUID id, @Param("by") UUID by, @Param("reason") String reason, @Param("at") Instant at,
                @Param("scheduled") MeetingStatus scheduled, @Param("cancelled") MeetingStatus cancelled);
+
+    /**
+     * UC-MEET-06: SCHEDULED sang LIVE có điều kiện, lưu started_at và auto_end_at (V07), tăng version. Trả 0 khi
+     * cuộc họp đã đổi trạng thái; chỉ bên cập nhật được mới phát meeting.started.
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update Meeting m set m.status = vn.meetmate.meeting.common.MeetingStatus.LIVE, m.startedAt = :at,"
+            + " m.autoEndAt = :autoEndAt, m.updatedAt = :at, m.version = m.version + 1"
+            + " where m.id = :id and m.status = vn.meetmate.meeting.common.MeetingStatus.SCHEDULED")
+    int start(@Param("id") UUID id, @Param("at") Instant at, @Param("autoEndAt") Instant autoEndAt);
+
+    /** UC-MEET-07: LIVE sang PAUSED hoặc ngược lại, có điều kiện, tăng version. */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update Meeting m set m.status = :to, m.updatedAt = :at, m.version = m.version + 1"
+            + " where m.id = :id and m.status = :from")
+    int changeStatus(@Param("id") UUID id, @Param("from") MeetingStatus from, @Param("to") MeetingStatus to,
+                     @Param("at") Instant at);
+
+    /**
+     * UC-MEET-09: LIVE hoặc PAUSED sang ENDED có điều kiện, tăng version. Trả 0 khi đã kết thúc hoặc chưa bắt đầu.
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update Meeting m set m.status = vn.meetmate.meeting.common.MeetingStatus.ENDED, m.endedAt = :at,"
+            + " m.endReason = :reason, m.updatedAt = :at, m.version = m.version + 1"
+            + " where m.id = :id and m.status in (vn.meetmate.meeting.common.MeetingStatus.LIVE,"
+            + " vn.meetmate.meeting.common.MeetingStatus.PAUSED)")
+    int end(@Param("id") UUID id, @Param("at") Instant at, @Param("reason") EndReason reason);
+
+    /** UC-MEET-09 A1: cuộc họp LIVE, PAUSED đã tới auto_end_at (idx_meetings_auto_end). */
+    @Query(value = "SELECT id FROM meetings WHERE status IN ('LIVE','PAUSED') AND auto_end_at <= :now"
+            + " ORDER BY auto_end_at LIMIT :limit", nativeQuery = true)
+    List<String> findDueForAutoEnd(@Param("now") LocalDateTime now, @Param("limit") int limit);
+
+    /** Bookmark cho payload meeting.ended. Bảng meeting_bookmarks chưa có entity, thêm ở UC-MEET-08. */
+    @Query(value = "SELECT id AS bookmarkId, offset_ms AS offsetMs, note AS note, created_by AS createdBy"
+            + " FROM meeting_bookmarks WHERE meeting_id = :meetingId ORDER BY offset_ms, created_at",
+            nativeQuery = true)
+    List<BookmarkRow> findBookmarks(@Param("meetingId") String meetingId);
+
+    /** Một dòng meeting_bookmarks. */
+    interface BookmarkRow {
+        String getBookmarkId();
+
+        Long getOffsetMs();
+
+        String getNote();
+
+        String getCreatedBy();
+    }
 
     /** Người dùng đã đồng ý termsVersion hiện tại chưa (BR-MEET-05). */
     @Query(value = "SELECT COUNT(*) FROM meeting_consents c JOIN meetings m ON m.id = c.meeting_id"
