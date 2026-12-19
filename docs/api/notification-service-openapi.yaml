@@ -22,6 +22,8 @@ info:
     Quyền `SUBSCRIBE` vào `/topic/meetings/**` được kiểm qua meeting-service `GET /internal/meetings/{meetingId}/participants/{userId}`, kết quả cache 30 giây. Không có quyền thì server trả frame `ERROR` `FORBIDDEN` cho subscription đó.
     Client không `SEND` được tới destination nào. Mọi thay đổi đi qua REST của service sở hữu.
     Message là "gợi ý làm mới": mất message thì desktop gọi REST để lấy trạng thái đúng.
+    Người bị bỏ khỏi cuộc họp (`participant.left` lý do `REMOVED`, `removedInviteeIds` của `meeting.updated`) mất quyền ngay: frame kế tiếp của `/topic/meetings/{meetingId}/**` gửi tới phiên đó thành `ERROR` `FORBIDDEN` rồi server đóng kết nối (BR-TRANS-03).
+    `TranscriptSegmentMessage` không qua dedup phía server: Kafka gửi lại thì đoạn có thể đến hai lần, desktop bỏ đoạn trùng theo `segmentId`.
 servers:
   - url: http://localhost:8080
     description: API Gateway

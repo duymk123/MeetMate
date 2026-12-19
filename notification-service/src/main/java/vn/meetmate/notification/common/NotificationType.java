@@ -14,7 +14,8 @@ public enum NotificationType {
     MEETING_UPDATED(true),
     MEETING_CANCELLED(true),
     /** Chỉ trong app. */
-    MEETING_REMINDER(false);
+    MEETING_REMINDER(false),
+    MEETING_STARTED(false);
 
     private final boolean emailByDefault;
 

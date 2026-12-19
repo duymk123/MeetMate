@@ -29,6 +29,7 @@ public record MeetingUpdated(@NotNull UUID messageId,
                              @NotEmpty List<@NotNull UUID> inviteeIds,
                              @NotNull List<@NotNull UUID> addedInviteeIds,
                              @NotNull List<@NotNull UUID> removedInviteeIds,
+                             @NotNull @Positive Integer termsVersion,
                              @NotNull Boolean termsChanged,
                              UUID updatedBy) implements BusinessEvent {
     public static final String SCHEDULED_START_AT = "scheduledStartAt";

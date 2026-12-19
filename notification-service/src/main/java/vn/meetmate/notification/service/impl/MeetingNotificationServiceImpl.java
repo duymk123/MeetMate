@@ -1,5 +1,6 @@
 package vn.meetmate.notification.service.impl;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.meetmate.notification.common.NotificationType;
@@ -11,6 +12,8 @@ import vn.meetmate.notification.messaging.event.MeetingStarted;
 import vn.meetmate.notification.messaging.event.MeetingUpdated;
 import vn.meetmate.notification.repository.MeetingReminderQueries;
 import vn.meetmate.notification.repository.MeetingReminderQueries.Reminder;
+import vn.meetmate.notification.realtime.MeetingAccessRevoker;
+import vn.meetmate.notification.realtime.MeetingStateMessage;
 import vn.meetmate.notification.repository.NotificationQueries.NewNotification;
 import vn.meetmate.notification.service.MeetingNotificationService;
 import vn.meetmate.notification.service.NotificationWriter;
@@ -31,9 +34,10 @@ import java.util.UUID;
 import static vn.meetmate.notification.service.RecipientEmails.limit;
 
 /**
- * Consumer meeting.scheduled, meeting.updated, meeting.cancelled, meeting.started. Giờ trong thông báo và email theo
- * múi giờ của cuộc họp, chính là múi giờ nhóm lúc tạo (README DB notification, mục "Giờ trong email"). Chủ trì không
- * tự nhận thông báo về thao tác của mình.
+ * Consumer meeting.scheduled, meeting.updated, meeting.cancelled, meeting.started (MINH-17, MINH-18). Giờ trong thông
+ * báo và email theo múi giờ của cuộc họp, chính là múi giờ nhóm lúc tạo (README DB notification, mục "Giờ trong
+ * email"). Chủ trì không tự nhận thông báo về thao tác của mình. Trạng thái mới (LIVE, CANCELLED, POLICY_UPDATED) đẩy
+ * lên /topic/meetings/{id}/state sau commit qua RealtimePusher.
  */
 @Service
 public class MeetingNotificationServiceImpl implements MeetingNotificationService {
@@ -45,14 +49,19 @@ public class MeetingNotificationServiceImpl implements MeetingNotificationServic
     private final NotificationWriter writer;
     private final RecipientEmails recipients;
     private final MeetingReminderQueries reminders;
+    private final ApplicationEventPublisher events;
+    private final MeetingAccessRevoker access;
     private final Clock clock;
 
     public MeetingNotificationServiceImpl(ProcessedEventClaimer claimer, NotificationWriter writer,
-                                          RecipientEmails recipients, MeetingReminderQueries reminders, Clock clock) {
+                                          RecipientEmails recipients, MeetingReminderQueries reminders,
+                                          ApplicationEventPublisher events, MeetingAccessRevoker access, Clock clock) {
         this.claimer = claimer;
         this.writer = writer;
         this.recipients = recipients;
         this.reminders = reminders;
+        this.events = events;
+        this.access = access;
         this.clock = clock;
     }
 
@@ -83,7 +92,14 @@ public class MeetingNotificationServiceImpl implements MeetingNotificationServic
     @Transactional
     public void updated(MeetingUpdated event) {
         ZoneId zone = zone(event.timezone());
+        // Làm cả khi message đã xử lý: chỉ đổi bộ nhớ của hub, lặp lại không sao (BR-TRANS-03).
+        access.restore(event.meetingId(), event.addedInviteeIds());
+        access.revoke(event.meetingId(), event.removedInviteeIds());
         if (!claimer.claim(event)) return;
+        if (event.termsChanged()) {
+            events.publishEvent(MeetingStateMessage.policy(event.meetingId(), event.termsVersion(),
+                    event.occurredAt()));
+        }
         Instant now = clock.instant();
         String start = format(event.scheduledStartAt(), zone);
         boolean moved = event.changedFields().contains(MeetingUpdated.SCHEDULED_START_AT)
@@ -139,13 +155,43 @@ public class MeetingNotificationServiceImpl implements MeetingNotificationServic
                     event.messageId(), now);
         }
         reminders.cancel(event.meetingId(), event.meetingVersion(), now);
+        events.publishEvent(MeetingStateMessage.status(event.meetingId(), "CANCELLED", null, null,
+                event.occurredAt()));
     }
 
     @Override
     @Transactional
     public void started(MeetingStarted event) {
+        ZoneId zone = zone(event.timezone());
         if (!claimer.claim(event)) return;
-        reminders.cancel(event.meetingId(), event.meetingVersion(), clock.instant());
+        Instant now = clock.instant();
+        reminders.cancel(event.meetingId(), event.meetingVersion(), now);
+        events.publishEvent(MeetingStateMessage.status(event.meetingId(), "LIVE", event.autoEndAt(), 0L,
+                event.occurredAt()));
+        String hostName = event.participants().stream().filter(p -> p.userId().equals(event.hostId()))
+                .map(MeetingStarted.Participant::displayName).findFirst().orElse("Chủ trì");
+        String start = format(event.startedAt(), zone);
+        Set<UUID> notified = new LinkedHashSet<>();
+        for (MeetingStarted.Participant participant : event.participants()) {
+            if (!participant.notInRoom() || participant.userId().equals(event.hostId())
+                    || !notified.add(participant.userId())) {
+                continue;
+            }
+            UUID id = writer.create(new NewNotification(participant.userId(), NotificationType.MEETING_STARTED,
+                    limit("Cuộc họp đã bắt đầu: " + event.title(), 200),
+                    limit(hostName + " đã bắt đầu cuộc họp \"" + event.title() + "\". Vào phòng để tham gia.", 500),
+                    meetingLink(event.meetingId()), event.teamId(), event.meetingId(), event.messageId()), now);
+            var data = new LinkedHashMap<String, Object>();
+            data.put("subject", limit("Cuộc họp " + event.title() + " đã bắt đầu", 200));
+            data.put("title", event.title());
+            data.put("hostName", hostName);
+            data.put("startAt", start);
+            data.put("timezone", event.timezone());
+            data.put("link", meetingLink(event.meetingId()));
+            // Email loại này mặc định tắt (08-notification.md), chỉ gửi khi người dùng tự bật.
+            recipients.enqueueIfEnabled(participant.userId(), NotificationType.MEETING_STARTED, id, "meeting-started",
+                    data, event.messageId(), now);
+        }
     }
 
     /** MEETING_SCHEDULED cho người được mời mới. hostName null khi đến từ meeting.updated (payload không có tên). */

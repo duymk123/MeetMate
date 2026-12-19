@@ -2,6 +2,8 @@ package vn.meetmate.notification.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,6 +34,8 @@ import vn.meetmate.notification.client.MeetingParticipants;
 import vn.meetmate.notification.client.MeetingParticipants.Participant;
 import vn.meetmate.notification.client.UserProfiles;
 import vn.meetmate.notification.common.NotificationType;
+import vn.meetmate.notification.messaging.MeetingEventsListener;
+import vn.meetmate.notification.messaging.TranscriptEventsListener;
 import vn.meetmate.notification.repository.NotificationQueries.NewNotification;
 import vn.meetmate.notification.realtime.SubscriptionPolicy;
 
@@ -76,6 +80,8 @@ class RealtimeHubTest {
     @Autowired NotificationWriter writer;
     @Autowired PlatformTransactionManager transactions;
     @Autowired ObjectMapper json;
+    @Autowired MeetingEventsListener meetingEvents;
+    @Autowired TranscriptEventsListener transcriptEvents;
     @MockitoBean JwtDecoder decoder;
     @MockitoBean MeetingParticipants participants;
     @MockitoBean UserProfiles profiles;
@@ -184,6 +190,62 @@ class RealtimeHubTest {
         assertThat(frames).isEmpty();
     }
 
+    /** MINH-18, MINH-19 qua hub thật: đoạn phiên âm tới mọi người xem; người bị bỏ mất topic cuộc họp (BR-TRANS-03). */
+    @Test
+    void removedParticipantLosesMeetingTopicsWhileHostKeepsThem() throws Exception {
+        UUID host = UUID.fromString("22222222-2222-4222-8222-222222222222");
+        when(decoder.decode("host")).thenReturn(jwt(host, Instant.now().plusSeconds(300)));
+        when(participants.find(meeting, LAN)).thenReturn(Optional.of(new Participant(meeting, LAN, "PARTICIPANT", "JOINED")));
+        when(participants.find(meeting, host)).thenReturn(Optional.of(new Participant(meeting, host, "HOST", "JOINED")));
+        BlockingQueue<String> hostErrors = new LinkedBlockingQueue<>();
+        StompSession lanSession = connect("good").get(5, TimeUnit.SECONDS);
+        StompSession hostSession = connect("host", hostErrors).get(5, TimeUnit.SECONDS);
+        BlockingQueue<JsonNode> lanState = subscribe(lanSession, "/topic/meetings/" + meeting + "/state");
+        BlockingQueue<JsonNode> lanTranscript = subscribe(lanSession, "/topic/meetings/" + meeting + "/transcript");
+        BlockingQueue<JsonNode> hostState = subscribe(hostSession, "/topic/meetings/" + meeting + "/state");
+        BlockingQueue<JsonNode> hostTranscript = subscribe(hostSession, "/topic/meetings/" + meeting + "/transcript");
+        Thread.sleep(500);
+
+        transcriptEvents.onMessage(record("transcript.segment-finalized", node -> { }));
+        for (BlockingQueue<JsonNode> frames : List.of(lanTranscript, hostTranscript)) {
+            JsonNode segment = frames.poll(5, TimeUnit.SECONDS);
+            assertThat(segment).isNotNull();
+            assertThat(segment.get("meetingId").asText()).isEqualTo(meeting.toString());
+            assertThat(segment.get("text").asText()).isEqualTo("Mình chốt demo với thầy vào thứ Sáu tuần này nhé.");
+            assertThat(segment.get("speakerName").asText()).isEqualTo("Lan");
+        }
+
+        meetingEvents.onMessage(record("participant.left", node -> {
+            node.put("userId", LAN.toString());
+            node.put("reason", "REMOVED");
+        }));
+        JsonNode left = hostState.poll(5, TimeUnit.SECONDS);
+        assertThat(left).isNotNull();
+        assertThat(left.get("kind").asText()).isEqualTo("PARTICIPANT_LEFT");
+        assertThat(left.get("userId").asText()).isEqualTo(LAN.toString());
+        assertThat(errors.poll(5, TimeUnit.SECONDS)).isEqualTo("FORBIDDEN");
+        assertThat(lanState).isEmpty();
+        assertThat(hostErrors).isEmpty();
+
+        // Nối lại: meeting-service giờ trả REMOVED, cache cũ đã bị xóa nên SUBSCRIBE bị từ chối ngay.
+        when(participants.find(meeting, LAN)).thenReturn(Optional.of(new Participant(meeting, LAN, "PARTICIPANT", "REMOVED")));
+        subscribe(connect("good").get(5, TimeUnit.SECONDS), "/topic/meetings/" + meeting + "/transcript");
+        assertThat(errors.poll(5, TimeUnit.SECONDS)).isEqualTo("FORBIDDEN");
+
+        transcriptEvents.onMessage(record("transcript.segment-finalized", node -> { }));
+        assertThat(hostTranscript.poll(5, TimeUnit.SECONDS)).isNotNull();
+        assertThat(lanTranscript).isEmpty();
+    }
+
+    private ConsumerRecord<String, String> record(String topic, java.util.function.Consumer<ObjectNode> change)
+            throws Exception {
+        ObjectNode node = (ObjectNode) json.readTree(NotificationTestSupport.sample(topic));
+        node.put("messageId", UUID.randomUUID().toString());
+        node.put("meetingId", meeting.toString());
+        change.accept(node);
+        return new ConsumerRecord<>(topic, 0, 0, meeting.toString(), json.writeValueAsString(node));
+    }
+
     @Test
     void clientCannotSend() throws Exception {
         StompSession session = connect("good").get(5, TimeUnit.SECONDS);
@@ -201,9 +263,14 @@ class RealtimeHubTest {
     }
 
     private CompletableFuture<StompSession> connect(String token) {
+        return connect(token, errors);
+    }
+
+    private CompletableFuture<StompSession> connect(String token, BlockingQueue<String> errorQueue) {
         WebSocketHttpHeaders headers = new WebSocketHttpHeaders();
         headers.setOrigin(ORIGIN);
-        return client.connectAsync("ws://localhost:" + port + "/ws/realtime", headers, bearer(token), new Handler());
+        return client.connectAsync("ws://localhost:" + port + "/ws/realtime", headers, bearer(token),
+                new Handler(errorQueue));
     }
 
     private static StompHeaders bearer(String token) {
@@ -241,6 +308,16 @@ class RealtimeHubTest {
 
     /** Frame ERROR tới handler của phiên; header message là mã lỗi. */
     private class Handler extends StompSessionHandlerAdapter {
+        private final BlockingQueue<String> target;
+
+        Handler() {
+            this(errors);
+        }
+
+        Handler(BlockingQueue<String> target) {
+            this.target = target;
+        }
+
         @Override
         public Type getPayloadType(StompHeaders headers) {
             return byte[].class;
@@ -248,7 +325,7 @@ class RealtimeHubTest {
 
         @Override
         public void handleFrame(StompHeaders headers, Object payload) {
-            errors.add(String.valueOf(headers.getFirst("message")));
+            target.add(String.valueOf(headers.getFirst("message")));
         }
     }
 }

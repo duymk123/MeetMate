@@ -59,6 +59,18 @@ public class SubscriptionPolicy {
         return !"focus".equals(topic.group(2)) || participant.get().host();
     }
 
+    /** Bỏ kết quả đã cache để lần SUBSCRIBE sau hỏi lại meeting-service (người vừa bị bỏ hoặc được mời lại). */
+    public void evict(UUID meetingId, UUID userId) {
+        cache.remove(new Key(meetingId, userId));
+    }
+
+    /** meetingId của destination /topic/meetings/{id}/(state|transcript|focus); destination khác thì rỗng. */
+    public static Optional<UUID> meetingOf(String destination) {
+        if (destination == null) return Optional.empty();
+        Matcher topic = MEETING_TOPIC.matcher(destination);
+        return topic.matches() ? Optional.of(UUID.fromString(topic.group(1))) : Optional.empty();
+    }
+
     private Optional<Participant> participant(UUID meetingId, UUID userId) {
         Instant now = clock.instant();
         Key key = new Key(meetingId, userId);
