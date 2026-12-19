@@ -22,6 +22,7 @@ info:
 
     Server không tin người nói do client gửi: người nói ở `PER_DEVICE` là `sub` trong JWT (BR-TRANS-01).
     Khung có `seq` đã nhận bị bỏ. Khung có `capturedAtMs` trong khoảng tạm dừng hoặc sau `endedAt` bị bỏ.
+    Khung bắt đầu trước mốc tạm dừng hoặc kết thúc chỉ lưu phần PCM trước mốc. Ở `PER_DEVICE`, các đoạn của hai người chồng thời gian được so bằng SequenceMatcher sau khi chuẩn hóa hoa thường, khoảng trắng và dấu câu. Ngưỡng tương đồng mặc định là 0,85. Khi bản có độ tin cậy cao hơn tới muộn, SCR-11 cập nhật dòng có cùng `segmentId`.
 
     Mã đóng kết nối:
 
@@ -83,6 +84,7 @@ paths:
       description: |
         Quyền: người được mời, trừ `REMOVED` (BR-TRANS-03). Kiểm qua meeting-service.
         Dùng cả khi cuộc họp đang `LIVE` (người vào muộn, UC-TRANS-01 A6). Không trả đoạn `DUPLICATE`.
+        Con trỏ là mốc thời gian. Khi nhiều đoạn cùng bắt đầu ở một mili giây, trả cùng trang để không mất người nói ở trang sau.
       x-use-cases: [UC-TRANS-02, UC-TRANS-01]
       parameters:
         - name: fromMs

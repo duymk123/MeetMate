@@ -428,7 +428,7 @@ services:
       mailpit:
         condition: service_started
 
-  # Python/FastAPI. Phase 1 chỉ có khung; thư viện STT và pyannote thêm ở phase 2 (docs/plans).
+  # Python/FastAPI. Bật docker-compose.gpu.yml để phiên âm bằng GPU.
   ai-service:
     <<: *backend
     image: meetmate/ai-service:local

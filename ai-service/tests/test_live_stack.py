@@ -1,0 +1,106 @@
+"""Smoke tùy chọn với DB đã migrate, Kafka, MinIO và model small. Chỉ dùng WAV tổng hợp."""
+import asyncio
+import json
+import os
+import struct
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from uuid import uuid4
+
+import pytest
+from aiokafka import AIOKafkaConsumer, AIOKafkaProducer
+from fastapi.testclient import TestClient
+from sqlalchemy import text
+from starlette.websockets import WebSocketDisconnect
+
+from app import main
+from app.api import audio
+from app.live.store import AudioObjects
+from app.messaging import topics
+
+SAMPLE = os.getenv("NAM03_TEST_WAV")
+
+
+@pytest.mark.skipif(not SAMPLE, reason="Cần stack kiểm thử riêng và NAM03_TEST_WAV")
+def test_voice_reaches_minio_mysql_and_kafka(monkeypatch):
+    from faster_whisper.audio import decode_audio
+
+    settings = main.get_settings()
+    if settings.db_url != os.environ.get("NAM03_TEST_DB_URL"):
+        pytest.fail("Đặt DB_URL và NAM03_TEST_DB_URL cùng trỏ tới cơ sở dữ liệu kiểm thử riêng")
+    meeting, user = uuid4(), uuid4()
+    event = json.loads((Path(__file__).resolve().parents[2] / "docs/kafka/samples/meeting.started.json").read_text(encoding="utf-8"))
+    event.update(meetingId=str(meeting), hostId=str(user), messageId=str(uuid4()),
+                 startedAt=datetime.now(timezone.utc).isoformat())
+    event["participants"][0]["userId"] = str(user)
+    class Meetings:
+        def __init__(self, settings):
+            self.http = self
+        async def aclose(self):
+            pass
+        async def participant(self, mid, uid):
+            assert (mid, uid) == (meeting, user)
+            return dict(status="JOINED", meetingStatus="LIVE", consentValid=True, sendsAudio=True)
+        async def detail(self, mid):
+            return {**event, "status": "LIVE"}
+    async def identity(_):
+        return user, time.time() + 300
+    monkeypatch.setattr(main, "MeetingClient", Meetings)
+    monkeypatch.setattr(audio, "identity", identity)
+    objects = AudioObjects(settings)
+    if not objects.client.bucket_exists(objects.bucket):
+        objects.client.make_bucket(objects.bucket)
+
+    async def publish(message):
+        producer = AIOKafkaProducer(bootstrap_servers=settings.kafka_bootstrap_servers)
+        await producer.start()
+        try:
+            await producer.send_and_wait(message["eventType"], json.dumps(message).encode(), key=str(meeting).encode())
+        finally:
+            await producer.stop()
+        async with main.SessionLocal() as db:
+            for _ in range(100):
+                seen = await db.scalar(text("SELECT COUNT(*) FROM processed_events WHERE id=:id"), {"id": message["messageId"]})
+                await db.commit()
+                if seen:
+                    return
+                await asyncio.sleep(0.2)
+        pytest.fail("Consumer chưa nhận " + message["eventType"])
+
+    async def final():
+        consumer = AIOKafkaConsumer(topics.TRANSCRIPT_SEGMENT_FINALIZED, bootstrap_servers=settings.kafka_bootstrap_servers,
+                                    auto_offset_reset="earliest", group_id=None)
+        await consumer.start()
+        try:
+            async with asyncio.timeout(90):
+                async for record in consumer:
+                    if record.key == str(meeting).encode():
+                        message = json.loads(record.value)
+                        assert message["speakerKey"] == f"user:{user}" and message["text"].strip()
+                        break
+        finally:
+            await consumer.stop()
+        async with main.SessionLocal() as db:
+            keys = (await db.execute(text("SELECT object_key FROM audio_chunks WHERE meeting_id=:m"), {"m": str(meeting)})).scalars().all()
+            assert keys
+            assert all(objects.client.stat_object(objects.bucket, key).size > 0 for key in keys)
+
+    pcm = (decode_audio(SAMPLE) * 32767).astype("<i2").tobytes()
+    with TestClient(main.app) as client:
+        client.portal.call(publish, event)
+        with client.websocket_connect(f"/ws/audio?meetingId={meeting}") as ws:
+            ws.send_json(dict(type="auth", accessToken="test", clientSessionId=str(uuid4()), resumeFromSeq=0))
+            assert ws.receive_json()["type"] == "ready"
+            for i in range(0, len(pcm), 6400):
+                ws.send_bytes(struct.pack(">Iq", i//6400, i//32) + pcm[i:i+6400])
+                time.sleep(0.1)
+            assert ws.receive_json()["type"] in ("ack", "partial", "status")
+            client.portal.call(final)
+            client.portal.call(publish, dict(eventType=topics.PARTICIPANT_LEFT, meetingId=str(meeting),
+                               userId=str(user), reason="REMOVED", meetingStatus="LIVE", messageId=str(uuid4()),
+                               occurredAt=datetime.now(timezone.utc).isoformat()))
+            with pytest.raises(WebSocketDisconnect) as removed:
+                while True:
+                    ws.receive_json()
+            assert (removed.value.code, removed.value.reason) == (4403, "FORBIDDEN")

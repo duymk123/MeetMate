@@ -7,7 +7,7 @@ Quy tắc dùng chung của nhóm:
 | Mã | Quy tắc |
 |---|---|
 | BR-TRANS-01 | Ở `PER_DEVICE`, người nói của một đoạn là chủ tài khoản đã mở luồng audio. Client không gửi được người nói (P4). |
-| BR-TRANS-02 | Ở `HOST_LOOPBACK`, `ROOM`, `IMPORT`, người nói là nhãn do pyannote gán (`SPEAKER_1`, `SPEAKER_2`...) tới khi chủ trì gán tên (UC-TRANS-04). Ở `HOST_LOOPBACK`, đoạn từ mic của chủ trì vẫn gán cho chủ trì. |
+| BR-TRANS-02 | Ở `HOST_LOOPBACK`, `ROOM`, `IMPORT`, người nói là nhãn do pyannote gán (`SPEAKER_1`, `SPEAKER_2`...) tới khi chủ trì gán tên (UC-TRANS-04). Ở `HOST_LOOPBACK`, desktop đã trộn mic và âm thanh hệ thống thành một kênh mono. Giọng chủ trì cũng mang nhãn tới khi được gán tên theo C02. |
 | BR-TRANS-03 | Người được xem phiên âm theo V10: người được mời vào cuộc họp, trừ trạng thái `REMOVED`. |
 | BR-TRANS-04 | Phiên âm bị xóa theo thời gian lưu đã chụp vào cuộc họp (C13). Audio bị xóa sau thời hạn admin cấu hình, mặc định 7 ngày (C13). |
 | BR-TRANS-05 | ai-service không log văn bản phiên âm và không log audio (P13). |

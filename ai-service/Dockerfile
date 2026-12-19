@@ -1,11 +1,13 @@
 # syntax=docker/dockerfile:1
 # Build: docker build -t meetmate/ai-service ./ai-service
-# Phase 1 dùng image slim, chạy CPU. Phase 2 (STT trên GPU, C16) đổi base sang image có CUDA runtime và cuDNN.
+# Các wheel PyTorch Linux cung cấp cuBLAS/cuDNN cho CTranslate2 khi bật compose GPU.
 FROM python:3.11-slim
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /app
+ENV LD_LIBRARY_PATH=/usr/local/lib/python3.11/site-packages/nvidia/cublas/lib:/usr/local/lib/python3.11/site-packages/nvidia/cudnn/lib
+RUN apt-get update && apt-get install -y --no-install-recommends libsndfile1 ffmpeg && rm -rf /var/lib/apt/lists/*
 COPY requirements.txt .
 RUN --mount=type=cache,target=/root/.cache/pip pip install -r requirements.txt
 COPY alembic.ini .

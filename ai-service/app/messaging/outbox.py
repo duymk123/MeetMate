@@ -74,13 +74,13 @@ class OutboxPublisher:
 
     async def _publish_due(self) -> None:
         async with self._sessions() as session:
-            rows = (await session.execute(text(
-                "SELECT id, aggregate_id, event_type, payload FROM outbox_events "
-                "WHERE status = 'PENDING' ORDER BY created_at LIMIT 100"))).all()
-            if not rows:
-                return
-            producer = await self._get_producer()
-            for row in rows:
+            for _ in range(100):
+                row = (await session.execute(text(
+                    "SELECT id, aggregate_id, event_type, payload FROM outbox_events "
+                    "WHERE status = 'PENDING' ORDER BY created_at,id LIMIT 1 FOR UPDATE"))).first()
+                if row is None:
+                    break
+                producer = await self._get_producer()
                 payload = row.payload if isinstance(row.payload, str) else json.dumps(row.payload)
                 await producer.send_and_wait(row.event_type, payload.encode(), key=row.aggregate_id.encode())
                 await session.execute(text(

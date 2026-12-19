@@ -17,7 +17,7 @@ Việc nền không có dòng riêng trên file chia việc. Người phụ trá
 | Mã | Giai đoạn | Việc | Ưu tiên | Trạng thái |
 |---|---|---|---|---|
 | NEN-AI-01 | 1 | Thử STT trên GPU | M | Chưa bắt đầu |
-| NEN-AI-02 | 2 | Image ai-service chạy GPU | M | Chưa bắt đầu |
+| NEN-AI-02 | 2 | Image ai-service chạy GPU | M | Đang làm |
 | NEN-AI-03 | 3 | Nền LLM, prompt, lưu audio | M | Chưa bắt đầu |
 
 ### NEN-AI-01 Thử STT trên GPU
@@ -35,7 +35,7 @@ Xong khi docs/ai/evaluation.md có số đo và nhóm chốt cách chạy STT.
 ### NEN-AI-02 Image ai-service chạy GPU
 
 - [ ] Đổi base image trong `Dockerfile` sang image có CUDA runtime và cuDNN
-- [ ] Thêm thư viện STT và pyannote vào `requirements.txt`
+- [x] Thêm thư viện STT và pyannote vào `requirements.txt`
 - [ ] Chạy `docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build`, container nhận GPU (`nvidia-smi` trong container)
 - [ ] Ghi lệnh kiểm vào docs/local-development.md nếu khác hướng dẫn hiện có
 
@@ -59,7 +59,7 @@ Mã việc lấy theo file chia việc. Cột "Cần nền" là việc nền ph�
 
 | Mã việc | Use case | Tên | Giai đoạn | Trạng thái | Cần nền |
 |---|---|---|---|---|---|
-| NAM-03 | UC-TRANS-01 | Phiên âm trực tiếp, hiển thị theo người nói | 2 | Chưa bắt đầu | NEN-AI-01, NEN-AI-02; NEN-MEET-02 (meeting-service); NEN-DESK-04 (desktop-app) |
+| NAM-03 | UC-TRANS-01 | Phiên âm trực tiếp, hiển thị theo người nói | 2 | Đang làm | NEN-AI-01, NEN-AI-02; NEN-MEET-02 (meeting-service); NEN-DESK-04 (desktop-app) |
 | NAM-04 | UC-TRANS-02 | Xem lại bản phiên âm, nghe lại đoạn audio | 2 | Chưa bắt đầu | NEN-AI-03 (phần lưu audio); NEN-MEET-02 |
 | NAM-07 | UC-TRANS-03 | Tìm kiếm trong bản phiên âm | 3 | Chưa bắt đầu | NEN-MEET-02 (`/viewable`) |
 | NAM-08 | UC-SUM-01 | Tự động tạo tóm tắt sau họp | 3 | Chưa bắt đầu | NEN-AI-03 |
@@ -81,3 +81,5 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | Ngày | Người | Mã | Đã làm |
 |---|---|---|---|
 | 2026-12-13 | Nam | | Tạo file tiến độ. Repo mới có khung FastAPI (health, outbox, token service), chưa có phần STT và LLM |
+| 2026-12-14 | Nam | NAM-03 | Thêm WebSocket audio, kiểm JWT và quyền từ meeting, ACK sau khi lưu PCM, VAD, bản tạm, chốt đoạn theo người nói, xử lý tiếng lọt giữa mic, Kafka và API đọc bù SCR-11. Đã chạy `alembic upgrade head` và `python -m pytest -q` (17 test) với MySQL 8, MinIO, Kafka và WAV tiếng Việt tổng hợp. Smoke dùng faster-whisper small thực và meeting giả lập. Đã kiểm nhãn của hai người bằng dữ liệu giả lập. Máy kiểm chưa cấu hình HF_TOKEN để tải trọng số pyannote. |
+| 2026-12-14 | Nam | NAM-03, NEN-AI-02 | Đã build image bằng `docker build -t meetmate/ai-service:nam03-local ai-service` và chạy container với `--gpus all`. Health trả 200. Trên RTX 4050 Laptop 6 GB, faster-whisper small INT8 xử lý mẫu tiếng Việt tổng hợp 6,137 giây trong 5,04 giây lần đầu và 0,28 giây khi model đã nạp. Đây là thời gian STT trên một mẫu. Còn đo độ trễ đến SCR-11 và WER trên bộ audio họp tiếng Việt tự dựng theo C16. |

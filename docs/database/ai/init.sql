@@ -330,3 +330,12 @@ CREATE TABLE processed_events (
   processed_at DATETIME(6) NOT NULL,
   INDEX idx_processed_events_time (processed_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Revision 0002: mốc thu âm còn dùng khi client nối lại, kể cả sau khi ai-service khởi động lại.
+CREATE TABLE audio_state_boundaries (
+  meeting_id CHAR(36) NOT NULL,
+  meeting_version BIGINT NOT NULL,
+  offset_ms BIGINT NOT NULL,
+  state VARCHAR(10) NOT NULL,
+  PRIMARY KEY (meeting_id, meeting_version)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
