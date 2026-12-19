@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><title th:text="${subject}">Cuộc họp đổi giờ</title></head>
+<body style="font-family: Arial, sans-serif; color: #1f2937; line-height: 1.5;">
+<p>Cuộc họp <strong th:text="${title}">Cuộc họp</strong> của nhóm <span th:text="${teamName}">Nhóm</span> đã đổi giờ.</p>
+<p>Giờ cũ: <span th:text="${previousStartAt}">09:00 ngày 15/12/2026</span><br>
+  Giờ mới: <strong th:text="${startAt}">10:00 ngày 15/12/2026</strong> (<span th:text="${timezone}">Asia/Ho_Chi_Minh</span>)</p>
+<p th:if="${termsChanged}">Điều khoản ghi âm của cuộc họp đã thay đổi. Bạn cần đồng ý lại trước khi vào phòng.</p>
+<p>Xem chi tiết cuộc họp trong MeetMate: <a th:href="${link}" th:text="${link}">meetmate://meetings</a></p>
+<p style="color: #6b7280; font-size: 13px;">Chưa cài MeetMate? Hãy cài ứng dụng MeetMate cho Windows rồi bấm lại liên kết trên.
+  Bạn có thể tắt email loại này trong phần cài đặt thông báo của MeetMate.</p>
+</body>
+</html>

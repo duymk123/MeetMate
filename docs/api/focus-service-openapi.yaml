@@ -31,7 +31,8 @@ paths:
       summary: Mở phiên giám sát cho người gọi
       description: |
         Quyền: người tham gia `JOINED`, đã đồng ý điều khoản, cuộc họp `LIVE` có bật giám sát. Kiểm qua meeting-service.
-        Mở lặp khi đã có phiên đang mở trả lại phiên đó (200).
+        Mỗi người một phiên mỗi cuộc họp. Đã có phiên đang mở thì trả lại phiên đó (200). Phiên đã đóng vì rời phòng thì mở lại (200), khoảng vắng mặt không tính vào thời gian được giám sát.
+        `INVALID_STATE` khi chưa vào phòng, cuộc họp không `LIVE`, hoặc focus-service chưa nhận `meeting.started`; trường hợp cuối thử lại sau vài giây là được. `NOT_FOUND` khi không được mời hoặc đã bị bỏ khỏi cuộc họp.
       x-use-cases: [UC-FOCUS-02]
       requestBody:
         required: true
@@ -45,7 +46,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/FocusSessionBundle' }
         '200':
-          description: Phiên đang mở của người gọi
+          description: Phiên đang mở, hoặc phiên cũ vừa mở lại
           content:
             application/json:
               schema: { $ref: '#/components/schemas/FocusSessionBundle' }
@@ -70,7 +71,7 @@ paths:
       tags: [Sessions]
       operationId: updateFocusSession
       summary: Báo tín hiệu không chạy được trên máy (mất quyền camera, không đọc được cửa sổ)
-      description: 'Quyền: chủ phiên. Báo cáo ghi "Không có dữ liệu camera" (UC-FOCUS-02 E1, E2).'
+      description: 'Quyền: chủ phiên. Gửi danh sách đầy đủ lúc này, thay cho danh sách cũ; rỗng khi mọi tín hiệu chạy lại được. Báo cáo ghi "Không có dữ liệu camera" (UC-FOCUS-02 E1, E2).'
       x-use-cases: [UC-FOCUS-02]
       requestBody:
         required: true
@@ -89,6 +90,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/FocusSession' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
 
@@ -109,6 +111,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/FocusSession' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/InvalidState' }
@@ -130,6 +133,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/FocusSession' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/InvalidState' }
@@ -151,6 +155,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/FocusSession' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
 
@@ -230,6 +235,7 @@ paths:
       tags: [Disputes]
       operationId: acknowledgeWarning
       summary: Người bị cảnh báo xác nhận (RAISED sang ACKNOWLEDGED)
+      description: 'Quyền: chủ cảnh báo, người khác nhận 404. Cảnh báo đã bị xóa theo BR-FOCUS-05 trả 404, áp dụng cho cả ba API ở nhóm này.'
       x-use-cases: [UC-FOCUS-06]
       responses:
         '200':
@@ -240,7 +246,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/InvalidState' }
-        '410': { $ref: '#/components/responses/ReportExpired' }
 
   /api/v1/focus/warnings/{warningId}/disputes:
     parameters:
@@ -249,7 +254,7 @@ paths:
       tags: [Disputes]
       operationId: disputeWarning
       summary: Giải trình một cảnh báo
-      description: 'Quyền: chủ cảnh báo, trạng thái `RAISED` hoặc `ACKNOWLEDGED`, còn hạn giải trình. Mỗi cảnh báo một lần.'
+      description: 'Quyền: chủ cảnh báo, trạng thái `RAISED` hoặc `ACKNOWLEDGED`, còn hạn giải trình. Mỗi cảnh báo một lần. Phát `focus.warning-disputed`.'
       x-use-cases: [UC-FOCUS-07]
       requestBody:
         required: true
@@ -259,7 +264,7 @@ paths:
               type: object
               required: [reason]
               properties:
-                reason: { type: string, minLength: 10, maxLength: 1000 }
+                reason: { type: string, minLength: 10, maxLength: 1000, description: Đếm sau khi bỏ khoảng trắng hai đầu }
       responses:
         '201':
           description: Cảnh báo `DISPUTED`
@@ -270,11 +275,10 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: '`DISPUTE_WINDOW_CLOSED`, `DISPUTE_ALREADY_EXISTS`, `INVALID_STATE`'
+          description: '`DISPUTE_WINDOW_CLOSED`, `DISPUTE_ALREADY_EXISTS`, `INVALID_STATE` (chưa có báo cáo)'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
-        '410': { $ref: '#/components/responses/ReportExpired' }
 
   /api/v1/focus/warnings/{warningId}/dispute-resolution:
     parameters:
@@ -283,7 +287,7 @@ paths:
       tags: [Disputes]
       operationId: resolveDispute
       summary: Chủ trì giữ hoặc bỏ cảnh báo đã giải trình
-      description: 'Quyền: chủ trì cuộc họp. Phát `focus.dispute-resolved`. Bỏ cảnh báo thì báo cáo của người đó được tính lại.'
+      description: 'Quyền: chủ trì cuộc họp. Người từng được giám sát trong cuộc họp nhận 403, người ngoài nhận 404. Phát `focus.dispute-resolved`. Bỏ cảnh báo thì báo cáo của người đó được tính lại.'
       x-use-cases: [UC-FOCUS-08]
       requestBody:
         required: true
@@ -308,11 +312,10 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: '`DISPUTE_REVIEW_CLOSED`, `INVALID_STATE`'
+          description: '`DISPUTE_REVIEW_CLOSED`, `INVALID_STATE` (cảnh báo không `DISPUTED`)'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
-        '410': { $ref: '#/components/responses/ReportExpired' }
 
   /api/v1/focus/app-catalog:
     get:
@@ -654,7 +657,7 @@ components:
             type: object
             required: [at]
             properties:
-              at: { type: string, format: date-time, description: Thời điểm trên máy khi người dùng bấm }
+              at: { type: string, format: date-time, description: 'Thời điểm trên máy khi người dùng bấm. Đồng hồ máy lệch thì server kéo về khoảng từ lần đổi trạng thái gần nhất tới giờ server, không báo lỗi' }
 
   responses:
     BadRequest:
@@ -755,11 +758,11 @@ components:
       required: [meetingId, clientStartedAt]
       properties:
         meetingId: { type: string, format: uuid }
-        clientStartedAt: { type: string, format: date-time }
+        clientStartedAt: { type: string, format: date-time, description: Giờ trên máy; openedAt lấy giờ server }
         unavailableSignals:
           type: array
           items: { $ref: '#/components/schemas/SignalType' }
-        appVersion: { type: string, example: 0.1.0 }
+        appVersion: { type: string, maxLength: 30, example: 0.1.0 }
     FocusSession:
       type: object
       required: [sessionId, meetingId, userId, status, openedAt]
@@ -895,7 +898,7 @@ components:
           allOf:
             - $ref: '#/components/schemas/ParticipantReport'
           nullable: true
-          description: null khi cuộc họp chưa kết thúc
+          description: null khi chưa có báo cáo, hoặc người này không có khoảng nào được giám sát
         disputeDeadline: { type: string, format: date-time, nullable: true }
         warnings:
           type: array
@@ -913,7 +916,7 @@ components:
               meetingId: { type: string, format: uuid }
               meetingTitle: { type: string }
               endedAt: { type: string, format: date-time, nullable: true }
-              warningCount: { type: integer }
+              warningCount: { type: integer, description: Không tính cảnh báo DISMISSED }
               disputeDeadline: { type: string, format: date-time, nullable: true }
         page:
           type: object

@@ -53,7 +53,7 @@ flowchart LR
 
 | Process | Chạy gì | Không được làm |
 |---|---|---|
-| Main | Tạo cửa sổ, tray, thông báo Windows. Giữ refresh token. Đọc cửa sổ foreground và idle. Mở hộp thoại lưu và chọn file. Nhận `meetmate://`. Kiểm cập nhật | Gọi REST nghiệp vụ thay renderer. Chỉ gọi nhóm `/auth/desktop/*` |
+| Main | Tạo cửa sổ, tray, thông báo Windows. Giữ refresh token. Đọc cửa sổ foreground và idle. Mở hộp thoại lưu và chọn file. Nhận `meetmate://`. Kiểm cập nhật | Gọi REST nghiệp vụ thay renderer. Chỉ gọi nhóm `/auth/desktop/*` và `POST /auth/register` (response có refresh token) |
 | Preload | Công bố `window.meetmate` qua `contextBridge` | Lộ `ipcRenderer` hay module Node.js |
 | Renderer | Giao diện, api client, STOMP, gửi audio, focus engine | Đọc file, giữ refresh token, đọc tên cửa sổ |
 | Web Worker | MediaPipe Face Landmarker | Gửi khung hình ra ngoài worker |
@@ -67,8 +67,8 @@ Renderer gọi REST và mở WebSocket trực tiếp tới Gateway. Main không 
 | `webPreferences` | `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, `webSecurity: true`, `webviewTag: false` |
 | Nguồn giao diện | Bản build: `file://` từ thư mục app trong gói. Dev: dev server Vite `http://localhost:5173` |
 | Điều hướng | `will-navigate` chặn mọi địa chỉ khác nguồn giao diện. `setWindowOpenHandler` trả `deny`; link `https:` mở bằng `shell.openExternal` sau khi kiểm scheme |
-| Quyền thiết bị | `session.setPermissionRequestHandler` chỉ cho `media` (mic, camera) từ nguồn giao diện, từ chối mọi quyền khác |
-| `desktopCapturer` | Chỉ main gọi, qua `setDisplayMediaRequestHandler`, khi cuộc họp là `HOST_LOOPBACK` và máy này gửi audio |
+| Quyền thiết bị | `session.setPermissionRequestHandler` chỉ cho `media` (mic, camera), `clipboard-sanitized-write` (ghi clipboard, ví dụ chép mã mời nhóm) và `display-capture` trong lượt cho phép thu âm hệ thống (dòng dưới), từ nguồn giao diện; từ chối mọi quyền khác, kể cả đọc clipboard |
+| `desktopCapturer` | Chỉ main gọi, trong `setDisplayMediaRequestHandler` (chỉ đăng ký trên Windows, `src/main/platform/win32/loopback.ts`). `capture:loopback-allow` mở một lượt 10 giây cho đúng một lần `getDisplayMedia`. Ngoài lượt, khác nguồn giao diện hoặc không xin audio thì main trả `null` (từ chối). Renderer chỉ gọi kênh này khi cuộc họp là `HOST_LOOPBACK` và máy này gửi audio |
 | Content Security Policy | Xem dưới |
 | IPC | Kiểm `event.senderFrame.url` là nguồn giao diện. Tham số kiểm bằng Zod trong `src/main/ipc/` |
 | Fuses | Tắt `RunAsNode`, `EnableNodeCliInspectArguments`, `EnableNodeOptionsEnvironmentVariable`. Bật `EnableEmbeddedAsarIntegrityValidation`, `OnlyLoadAppFromAsar` |
@@ -79,13 +79,13 @@ default-src 'self';
 script-src 'self' 'wasm-unsafe-eval';
 worker-src 'self' blob:;
 connect-src 'self' <API_BASE_URL> <WS_BASE_URL>;
-img-src 'self' data: blob:;
+img-src 'self' data: blob: <MINIO_PUBLIC_URL>;
 media-src 'self' blob:;
 style-src 'self' 'unsafe-inline';
 object-src 'none'; base-uri 'none'; frame-ancestors 'none'
 ```
 
-`wasm-unsafe-eval` cần cho MediaPipe chạy WebAssembly. `style-src 'unsafe-inline'` cần cho style inline của Radix UI, shadcn/ui. `<API_BASE_URL>`, `<WS_BASE_URL>` được thay lúc build từ biến môi trường.
+`wasm-unsafe-eval` cần cho MediaPipe chạy WebAssembly. `style-src 'unsafe-inline'` cần cho style inline của Radix UI, shadcn/ui. `<API_BASE_URL>`, `<WS_BASE_URL>`, `<MINIO_PUBLIC_URL>` được thay lúc build từ biến môi trường. `<MINIO_PUBLIC_URL>` là địa chỉ MinIO máy desktop với tới: ảnh đại diện là URL MinIO auth-service ký sẵn (UC-AUTH-05), renderer hiện thẳng bằng `<img>`.
 
 ## IPC
 
@@ -93,7 +93,8 @@ Mọi kênh có dạng `<miền>:<việc>`. Kiểu tham số và kết quả kha
 
 | Kênh | Kiểu | Chiều | Tham số, kết quả | Dùng ở |
 |---|---|---|---|---|
-| `auth:login` | invoke | R → M | `{ email, password }` → `{ accessToken, expiresIn, user }` | SCR-01 |
+| `auth:login` | invoke | R → M | `{ email, password, remember }` → `{ accessToken, expiresIn, persisted }` | SCR-01 |
+| `auth:register` | invoke | R → M | `{ verificationToken, fullName, displayName?, password }` → `{ accessToken, expiresIn, persisted }` | SCR-02 |
 | `auth:access-token` | invoke | R → M | Không tham số → `{ accessToken, expiresIn }` hoặc `null` | Khởi động, sau 401 |
 | `auth:logout` | invoke | R → M | Không tham số | Menu tài khoản, tray |
 | `auth:token-refreshed` | event | M → R | `{ accessToken, expiresIn }` | api client, `lib/realtime` |
@@ -103,18 +104,28 @@ Mọi kênh có dạng `<miền>:<việc>`. Kiểu tham số và kết quả kha
 | `focus:foreground` | event | M → R | `ForegroundSample` (focus-engine.md) | Focus engine |
 | `focus:idle` | event | M → R | `{ at, idleSeconds, locked }` | Focus engine |
 | `catalog:update` | invoke | R → M | Danh mục từ `GET /focus/app-catalog` | Khi `catalogVersion` đổi |
-| `capture:loopback-allow` | invoke | R → M | `{ meetingId }` | Ngay trước `getDisplayMedia` ở `HOST_LOOPBACK` |
+| `capture:loopback-allow` | invoke | R → M | `{ meetingId }`. Mở lượt 10 giây cho một lần `getDisplayMedia` | Ngay trước `getDisplayMedia` ở `HOST_LOOPBACK` |
 | `file:save` | invoke | R → M | `{ suggestedName, mimeType, bytes }` → `{ saved: boolean }` | Xuất biên bản (UC-SUM-06) |
 | `file:pick-recording` | invoke | R → M | Không tham số → `{ fileId, name, sizeBytes }` hoặc `null` | SCR-20 |
 | `file:read-part` | invoke | R → M | `{ fileId, offset, length }` → `ArrayBuffer` | Tải từng phần file nhập |
-| `notify:show` | invoke | R → M | `{ title, body, deepLink }` | Thông báo Windows (UC-NOTI-01) |
-| `tray:unread` | invoke | R → M | `{ count }` | Số chưa đọc ở tray |
-| `link:open` | event | M → R | `{ path }` đã kiểm | Deep link |
+| `notify:show` | invoke | R → M | `{ notificationId?, title, body, deepLink?, silent? }` | Thông báo Windows (UC-NOTI-01 bước 4), lời nhắc tập trung (UC-FOCUS-03) |
+| `tray:unread` | invoke | R → M | `{ count }` | Số chưa đọc ở tray và nút taskbar |
+| `link:open` | event | M → R | `{ path, notificationId? }`, `path` đã kiểm | Deep link, bấm thông báo Windows, menu tray |
 | `app:quit-guard` | invoke | R → M | `{ inMeeting: boolean }` | Hỏi lại khi đóng app giữa họp |
+
+Kênh invoke trả `{ ok: true, value }` hoặc `{ ok: false, error: { code, status, ... } }` (kiểu `IpcResult` trong `src/shared/ipc.ts`), vì Electron làm mất các trường riêng của Error khi ném qua IPC. `code` theo OpenAPI, `NETWORK_ERROR` khi main không gọi được server. Bảng trên ghi phần `value`.
+
+`auth:login` nhận `remember` là ô "Giữ đăng nhập trên máy này" (UC-AUTH-02 A2). `persisted` sai khi không giữ đăng nhập hoặc máy không mã hóa được (E4). Kết quả không có hồ sơ người dùng: response đăng nhập của auth-service không có, và main không gọi REST nghiệp vụ. Renderer gọi `GET /me` sau khi có token (UC-AUTH-02 bước 6).
+
+`auth:register` gửi `RegisterRequest` của OpenAPI auth-service tới `POST /auth/register` (UC-AUTH-01 bước 7, 8). Main giữ phiên như `auth:login` với `remember` đúng, vì SCR-02 không có ô "Giữ đăng nhập trên máy này". `persisted` sai khi máy không mã hóa được.
 
 `file:pick-recording` trả `fileId` thay vì đường dẫn. Main giữ bảng `fileId` sang đường dẫn, nên renderer không đọc được file nào ngoài file người dùng vừa chọn. Bảng bị xóa khi tải xong hoặc app đóng.
 
 `file:pick-recording` chỉ cho đuôi mp3, wav, m4a, webm và từ chối file trên 500 MB (V08). Kiểm này để báo lỗi sớm; ai-service vẫn kiểm lại.
+
+`notify:show` chỉ hiện thông báo, renderer quyết định có gọi hay không (mục "Cửa sổ, tray, thông báo"). Main kiểm `deepLink` theo bảng ở mục "Liên kết meetmate://", link sai thì bấm vào mở SCR-18. Bấm thông báo thì main gửi `link:open` kèm `notificationId` để renderer đánh dấu đã đọc (UC-NOTI-01 bước 5). Link từ Windows và mục "Thông báo" của tray không có `notificationId`.
+
+Lời nhắc tập trung gọi `notify:show` không kèm `deepLink`: bấm vào chỉ đưa cửa sổ lên trước, người dùng vẫn ở phòng họp. `silent` đúng thì Windows không phát tiếng chuông (UC-FOCUS-03 A2).
 
 ## Phiên đăng nhập
 
@@ -125,11 +136,13 @@ sequenceDiagram
     participant R as Renderer
     participant M as Main
     participant A as auth-service
-    R->>M: auth:login {email, password}
+    R->>M: auth:login {email, password, remember}
     M->>A: POST /auth/desktop/login
     A-->>M: accessToken, refreshToken, expiresIn
-    M->>M: safeStorage.encryptString(refreshToken), ghi file
-    M-->>R: accessToken, expiresIn, user
+    M->>M: safeStorage.encryptStringAsync(refreshToken), ghi file
+    M-->>R: accessToken, expiresIn, persisted
+    R->>A: GET /me (Bearer accessToken)
+    A-->>R: hồ sơ, vai trò
     Note over M: Còn 60 giây trước khi access token hết hạn
     M->>A: POST /auth/desktop/refresh
     A-->>M: cặp token mới (refresh token cũ hết hiệu lực)
@@ -138,26 +151,28 @@ sequenceDiagram
 
 | Việc | Quy tắc |
 |---|---|
-| Lưu | `safeStorage.encryptString` (DPAPI), ghi file `session.bin` trong `app.getPath('userData')`. `safeStorage.isEncryptionAvailable()` sai thì không lưu, người dùng đăng nhập lại mỗi lần mở app |
+| Lưu | `safeStorage.encryptStringAsync` (DPAPI), ghi file `session.bin` trong `app.getPath('userData')`. `safeStorage.isAsyncEncryptionAvailable()` sai, hoặc người dùng bỏ ô "Giữ đăng nhập", thì refresh token chỉ nằm trong bộ nhớ của main, người dùng đăng nhập lại mỗi lần mở app. Bản đồng bộ `encryptString` đã lỗi thời từ Electron 45 |
 | Khởi động | Có `session.bin` thì main gọi refresh ngay. Thành công thì renderer nhận access token, gọi `GET /me`. `INVALID_REFRESH_TOKEN` thì xóa file, mở SCR-01 |
-| Làm mới | Main tự làm mới trước khi access token hết hạn 60 giây, phát `auth:token-refreshed` |
+| Làm mới | Main tự làm mới trước khi access token hết hạn 60 giây (token sống dưới 2 phút thì ở nửa đời token), phát `auth:token-refreshed`. Renderer thấy token còn dưới 15 giây mà chưa có token mới (máy vừa thức dậy) thì hỏi lại qua `auth:access-token` |
+| Làm mới lỗi | `ACCOUNT_DISABLED` (403): xóa `session.bin`, phát `auth:session-ended { ACCOUNT_DISABLED }`. `INVALID_REFRESH_TOKEN` (401) và lỗi 4xx khác: như trên, lý do `REFRESH_FAILED`. Mất mạng, 429, 5xx: giữ phiên, thử lại sau 5, 10, 20 rồi mỗi 30 giây. Mở app lúc mất mạng thì renderer hiện "Không kết nối được máy chủ" kèm nút thử lại, không về SCR-01 |
 | Một lần làm mới | Nhiều lời gọi `auth:access-token` cùng lúc dùng chung một yêu cầu refresh. Refresh token xoay vòng (BR-AUTH-06), gọi hai lần song song sẽ làm hỏng phiên |
-| Renderer gặp 401 | Gọi `auth:access-token` một lần, gửi lại request một lần. Vẫn 401 thì về SCR-01 |
+| Renderer gặp 401 | Gọi `auth:access-token` một lần, gửi lại request một lần. Vẫn 401 thì gọi `auth:logout` để main xóa phiên, rồi về SCR-01. Riêng 401 mang `INVALID_CREDENTIALS` (sai mật khẩu hiện tại khi đổi mật khẩu, UC-AUTH-05 E3) thì báo lỗi ở form, giữ phiên |
 | Sau khi có token mới | `lib/realtime` gửi `{"type":"token"}` trên `/ws/audio`, ngắt rồi `CONNECT` lại STOMP (OpenAPI ai-service, notification-service) |
-| Đăng xuất | Main gọi `POST /auth/desktop/logout`, xóa `session.bin`. Lỗi mạng vẫn xóa file. Renderer xóa cache TanStack Query |
+| Đăng xuất | Main xóa `session.bin` và refresh token trong bộ nhớ, phát `auth:session-ended { LOGGED_OUT }`, rồi gọi `POST /auth/desktop/logout` (chờ tối đa 5 giây). Lỗi mạng vẫn xóa (UC-AUTH-03 E1). Renderer xóa cache TanStack Query |
 | Log | Không ghi token ra log ở main lẫn renderer (C08) |
 
-Đăng ký, OTP và quên mật khẩu (SCR-02, SCR-03) không cần token, renderer gọi thẳng REST.
+Gửi, kiểm OTP (SCR-02, SCR-03) và đặt lại mật khẩu không cần token, renderer gọi thẳng REST. Bước tạo tài khoản của SCR-02 đi qua `auth:register`, vì response có refresh token.
 
 ## Gọi REST
 
-api client theo mục 17.2 COMMON-ARCHITECTURE, khác ở ba điểm:
+api client (`src/renderer/lib/api/client.ts`) theo mục 17.2 COMMON-ARCHITECTURE, khác ở các điểm:
 
 | Điểm | Bản web | Desktop |
 |---|---|---|
 | Base URL | `NEXT_PUBLIC_API_BASE_URL` | `import.meta.env.VITE_API_BASE_URL` |
 | Làm mới token | `POST /auth/refresh` có cookie | `window.meetmate.auth.accessToken()` qua IPC |
 | `credentials` | `include` | `omit`, không dùng cookie |
+| `X-Client-Version` | Không có | Main gửi trên `/auth/desktop/*`. Renderer chưa gửi: CORS của Gateway chưa cho header này, preflight sẽ bị chặn. Gửi khi Gateway thêm vào danh sách header (NEN-GW-04) |
 
 Route dùng React Router (C10), tổ chức theo `src/renderer/app/`. Các quy tắc còn lại của mục 17 giữ nguyên: `endpoints.ts` khớp OpenAPI, `adapters.ts`, hook TanStack Query, bảng lỗi theo `code`, `Idempotency-Key` sinh một lần cho mỗi thao tác.
 
@@ -174,19 +189,22 @@ Renderer mở hai kết nối, cả hai qua Gateway.
 |---|---|
 | Đăng ký topic | Sau `POST /meetings/{id}/join`, `SUBSCRIBE` các topic trong `JoinResult.topics`. Chủ trì thêm `/topic/meetings/{id}/focus` |
 | Nối lại STOMP | Backoff 1, 2, 4, 8, 16, tối đa 30 giây. Nối được thì gọi lại REST lấy trạng thái cuộc họp, phiên âm từ đoạn cuối đã có, số chưa đọc |
-| Heartbeat họp | `POST /meetings/{id}/heartbeat` mỗi `heartbeatIntervalSeconds` khi `JOINED`. Heartbeat chạy trong renderer, cửa sổ thu nhỏ vẫn chạy vì `backgroundThrottling: false` cho cửa sổ phòng họp |
+| Token sai | Frame `ERROR` `UNAUTHORIZED`: lần nối lại sau lấy token mới qua `auth:access-token`. Không còn token (phiên đã kết thúc) thì dừng, không nối lại |
+| Mất quyền topic | Frame `ERROR` `FORBIDDEN` không ghi subscription nào bị từ chối, nên desktop bỏ mọi subscription `/topic/meetings/**` và báo màn hình đang dùng chúng; `/user/queue/notifications` giữ nguyên. Màn hình gọi REST để biết trạng thái mới. Khi notification-service ghi destination vào frame `ERROR` thì chỉ bỏ subscription đó |
+| Payload | Message chỉ là gợi ý làm mới. Renderer kiểm payload bằng Zod, sai thì bỏ qua, không ghi nội dung ra log |
+| Heartbeat họp | `POST /meetings/{id}/heartbeat` mỗi `heartbeatIntervalSeconds` khi `JOINED`. Heartbeat chạy trong renderer, cửa sổ thu nhỏ vẫn chạy vì `backgroundThrottling: false` cho cửa sổ chính (phòng họp là một trang trong cửa sổ này) |
 | Mã đóng `/ws/audio` | Xử lý theo bảng mã 4401 đến 4503 trong OpenAPI ai-service |
 
 ## Thu âm
 
 ```mermaid
 flowchart LR
-    MIC[getUserMedia mic<br/>echoCancellation, noiseSuppression] --> MIX
-    LB[getDisplayMedia audio<br/>chỉ HOST_LOOPBACK] --> MIX
-    MIX[AudioContext] --> WL[AudioWorklet<br/>hạ về 16 kHz mono, PCM 16 bit]
+    MIC[getUserMedia mic<br/>echoCancellation, noiseSuppression, autoGainControl] --> CTX
+    LB[getDisplayMedia audio<br/>chỉ HOST_LOOPBACK] --> CTX
+    CTX[AudioContext 16 kHz<br/>Chromium đổi tần số mẫu] --> WL[AudioWorklet<br/>trộn mono, PCM 16 bit, cắt khung]
     WL -->|khung 200 ms| BUF[Bộ đệm theo seq]
     BUF --> WS[/ws/audio/]
-    WL --> SPK[SpeechActivity<br/>cho focus engine]
+    WL -->|mức âm lượng| SPK[Thanh mức mic,<br/>SpeechActivity cho focus engine]
 ```
 
 | Chế độ (C02) | Máy gửi audio | Nguồn |
@@ -199,12 +217,20 @@ flowchart LR
 | Việc | Quy tắc |
 |---|---|
 | Khung | 200 ms (`maxFrameMs` trong frame `ready`), header 12 byte, PCM 16 bit little-endian theo OpenAPI ai-service |
-| `capturedAtMs` | Tính từ `startedAt` của cuộc họp theo đồng hồ đã hiệu chỉnh (header `Date` của `POST /join`) |
-| Bộ đệm | Giữ khung chưa được ack, tối đa 60 giây (V09). Đầy thì bỏ khung cũ nhất và hiện "Mất một đoạn audio do mạng" (UC-TRANS-01 A1) |
-| Nối lại | Mở lại `/ws/audio` với `resumeFromSeq` là `lastAckSeq + 1`, gửi lại từ đó |
+| Tần số mẫu | `AudioContext` tạo ở 16 kHz, Chromium tự đổi tần số mẫu của mic và loopback. Worklet chỉ trộn về một kênh, đổi sang PCM 16 bit và cắt khung. Máy không dựng được context 16 kHz với các nguồn thì dùng tần số mặc định, worklet tự hạ mẫu |
+| Định dạng | Frame `ready` khác 16000 Hz, khác 1 kênh hoặc `maxFrameMs` dưới 200 thì desktop đóng kết nối, dừng với `PROTOCOL_MISMATCH`, không gửi khung nào |
+| `seq` | Đếm theo cuộc họp trong một lần mở app (cùng `clientSessionId`), bắt đầu từ 0. Vào lại cùng cuộc họp thì đếm tiếp |
+| `capturedAtMs` | Tính từ `startedAt` của cuộc họp theo đồng hồ máy cộng độ lệch với server. Độ lệch ước từ header `Date` của `POST /join` (`audio/clock.ts`, lệch dưới 1 giây coi là 0). CORS của Gateway chưa cho renderer đọc `Date`, nên tới lúc đó độ lệch là 0 (tin đồng hồ Windows). Khung thu trước `startedAt` bị bỏ |
+| Ack | `ack` là cộng dồn: mọi khung có `seq` không lớn hơn `seq` của ack đã được lưu, desktop xóa khỏi bộ đệm |
+| Bộ đệm | Giữ khung chưa được ack, tối đa 60 giây (V09). Đầy thì bỏ khung cũ nhất và hiện "Mất một phần âm thanh" (UC-TRANS-01 A1) |
+| Nối lại | Mở lại `/ws/audio` với `resumeFromSeq` là `lastAckSeq + 1`, gửi lại khung trong bộ đệm có `seq` lớn hơn `lastAckSeq` của frame `ready`. Vào lại cùng cuộc họp thì `resumeFromSeq` là `seq` kế tiếp: khung chưa ack của lần trước đã bỏ khi rời phòng. Chờ giữa các lần như STOMP; mở được socket mà 10 giây không có `ready` thì mở lại |
+| Mã đóng | 4401: lần mở sau hỏi main token mới. 4403, 4409, 4410, 4429: dừng hẳn, báo phòng họp (`stopped` kèm lý do; 4409 kèm `reason` của server để tải lại trạng thái). 4503 và mất mạng: giữ bộ đệm, nối lại. Không còn phiên đăng nhập thì dừng |
+| Token mới | Main làm mới token thì gửi frame `token` trên kết nối đang mở, không mở lại |
 | Tạm dừng họp | Ngừng gửi khung, xóa khung chụp sau mốc tạm dừng. Mic vẫn mở để người dùng không phải cấp quyền lại |
 | Tắt tiếng | Nút tắt mic trong SCR-11 ngừng gửi khung, không đóng kết nối |
-| Loopback | Main trả nguồn `screen` đầu tiên với `audio: 'loopback'` trong `setDisplayMediaRequestHandler`. Renderer bỏ track video ngay sau khi nhận |
+| Loopback | Renderer gọi `capture:loopback-allow` rồi `getDisplayMedia`. Main trả nguồn `screen` đầu tiên với `audio: 'loopback'` trong `setDisplayMediaRequestHandler`. Renderer bỏ track video ngay sau khi nhận. Mic và âm thanh hệ thống cộng vào một kênh, vì giao thức chỉ có `channels: 1` |
+| Cửa sổ ẩn | `backgroundThrottling: false` cho cửa sổ chính: thu nhỏ hay ẩn xuống tray vẫn gửi đủ khung, nối lại đúng hẹn |
+| Lỗi mic | `CaptureError` mang `MIC_PERMISSION_DENIED`, `MIC_NOT_FOUND`, `MIC_UNAVAILABLE`, `LOOPBACK_UNAVAILABLE`, `AUDIO_UNAVAILABLE`. Người dùng vẫn ở trong phòng, không gửi audio (UC-MEET-05 E5). Mic đã chọn không còn thì báo `MIC_NOT_FOUND`; phòng họp mở lại không kèm `deviceId` để dùng mic mặc định |
 | Tiếng vọng ở `HOST_LOOPBACK` | Loopback có cả tiếng của chính chủ trì phát lại từ ứng dụng họp. Chủ trì nên tắt nghe lại giọng mình trong ứng dụng họp; ai-service xử lý tiếp bằng tách người nói |
 | Kiểm thiết bị | SCR-10 hiện mức âm lượng mic và ô xem trước camera trước khi vào phòng (UC-MEET-04) |
 
@@ -226,11 +252,12 @@ Email và thông báo có link dạng `meetmate://meetings/{meetingId}/minutes` 
 
 | Việc | Quy tắc |
 |---|---|
-| Đăng ký | `app.setAsDefaultProtocolClient('meetmate')` lúc cài, khai báo `protocols` trong `electron-builder.yml` |
+| Đăng ký | Bộ cài NSIS ghi `meetmate://` vào registry theo `protocols` trong `electron-builder.yml`. Bản cài gọi lại `app.setAsDefaultProtocolClient('meetmate')` lúc chạy. Bản dev không ghi registry: thử deep link bằng cách chạy instance thứ hai với link làm tham số, ví dụ `npx electron . meetmate://teams` |
 | Một instance | `app.requestSingleInstanceLock()`. Instance thứ hai chuyển URL cho instance đang chạy qua `second-instance`, rồi thoát |
-| Kiểm | Main parse URL, chỉ nhận các đường dẫn trong danh sách cho phép, mỗi id phải là UUID. Không khớp thì bỏ qua |
+| Kiểm | Main parse URL bằng `src/shared/deep-link.ts`, chỉ nhận các đường dẫn trong danh sách cho phép, mỗi id phải là UUID (đổi về chữ thường). Tên đường dẫn phân biệt hoa thường, bỏ một `/` ở cuối, tối đa 512 ký tự. Không khớp thì bỏ qua, log không ghi link |
 | Đường dẫn cho phép | Các đường dẫn trong bảng dưới. Mỗi `{id}` là UUID |
 | Chưa đăng nhập | Giữ đường dẫn, mở sau khi đăng nhập |
+| Trang chưa tải xong | Main giữ link mới nhất, gửi `link:open` khi trang tải xong (`did-finish-load`). Đổi hash không làm trang mất sẵn sàng, chỉ tải trang mới (`did-navigate`) mới làm |
 
 notification-service ghi `notifications.link` theo bảng này. Thêm loại thông báo mới thì thêm dòng vào đây trước.
 
@@ -254,8 +281,9 @@ Renderer vẫn gọi REST kiểm quyền khi mở màn hình. Link chỉ là đi
 |---|---|
 | Đóng cửa sổ chính | Ẩn xuống tray, app tiếp tục nhận thông báo. Thoát hẳn qua menu tray "Thoát" |
 | Đóng khi đang họp | Hỏi lại qua `app:quit-guard`. Thoát thì gọi rời phòng và đóng phiên giám sát trước, tối đa 3 giây |
-| Thông báo Windows | Theo `notification_preferences` của người dùng. Bấm vào thông báo mở deep link của nó |
-| Số chưa đọc | Badge trên tray icon, lấy từ `GET /notifications/unread-count` và `/user/queue/notifications` |
+| Tray | Bấm trái mở cửa sổ. Bấm phải mở menu "Mở MeetMate", "Thông báo (N)" (SCR-18), "Đăng xuất", "Thoát". Chưa đăng nhập thì không có "Đăng xuất" và "Thông báo" bị mờ. Icon tạm vẽ bằng code (`src/main/tray-icon.ts`), thay khi có icon thiết kế |
+| Thông báo Windows | Renderer gọi `notify:show` khi cửa sổ thu nhỏ hoặc không được chọn (UC-NOTI-01 bước 4), `osNotification` của loại đó bật trong `notification_preferences` (chưa tải được thì vẫn hiện), và khi đang họp chỉ cho thông báo của cuộc họp đó (A3). Bấm vào thông báo mở deep link của nó và đánh dấu đã đọc. Lời nhắc tập trung (UC-FOCUS-03) không theo các điều kiện này: luôn hiện, kèm thông báo trong SCR-11. AppUserModelID là `appId` ở bản cài, đường dẫn `electron.exe` ở bản dev |
+| Số chưa đọc | Tray Windows không có badge số: icon tray thêm chấm đỏ, tooltip ghi số (trên 99 ghi "99+"), nút taskbar có overlay chấm đỏ. Windows chỉ hiện overlay khi bật "Show badges on taskbar apps". Số lấy từ `GET /notifications/unread-count`, cộng theo `/user/queue/notifications`, tải lại khi nối lại STOMP |
 | Khởi động cùng Windows | Tắt mặc định, người dùng bật ở SCR-04 |
 | Ngủ máy | `powerMonitor` `suspend`: ngừng gửi audio, đánh dấu nối lại khi `resume` |
 
@@ -268,6 +296,8 @@ Renderer vẫn gọi REST kiểm quyền khi mở màn hình. Link chỉ là đi
 | Outbox cảnh báo tập trung | `userData/focus-outbox.json` | Phiên giám sát đóng |
 | Phiên tải file dang dở | `localStorage` của renderer | Tải xong hoặc hết 24 giờ |
 | Cài đặt giao diện (theme, ngôn ngữ) | `localStorage` | Người dùng đổi |
+| Mic đã chọn ở SCR-10 (`deviceId` Chromium cấp cho app, không phải tên thiết bị) | `localStorage`, khóa `meetmate.audio.inputDeviceId` | Người dùng chọn mic khác hoặc mic mặc định |
+| Tắt tiếng chuông của lời nhắc tập trung (SCR-04) | `localStorage`, khóa `meetmate.focus.nudgeSound` | Người dùng bật lại |
 | Log | `userData/logs/`, xoay vòng theo ngày, giữ 7 file | Tự xóa file cũ |
 
 Không lưu audio, phiên âm, biên bản ra đĩa ngoài file người dùng chủ động xuất. Cache TanStack Query chỉ ở bộ nhớ.
@@ -280,16 +310,23 @@ Giữ như mục 5.5 SYSTEM-OVERVIEW, chi tiết thêm:
 src/
 ├── main/
 │   ├── index.ts                 # cửa sổ, webPreferences, CSP, single instance
-│   ├── ipc/                     # một file mỗi miền: auth.ts, focus.ts, file.ts, notify.ts
+│   ├── ipc/                     # một file mỗi miền: auth.ts, focus.ts, file.ts, notify.ts, capture.ts
+│   ├── capture/loopback-gate.ts # lượt cho phép getDisplayMedia 10 giây
+│   ├── auth/auth-client.ts      # gọi /auth/desktop/* qua Gateway
 │   ├── auth/token-store.ts      # safeStorage + session.bin
 │   ├── auth/auth-manager.ts     # login, refresh có khóa, logout
 │   ├── monitor/                 # window-watcher, app-classifier, idle-watcher, warning-outbox
-│   ├── platform/win32/          # đọc cửa sổ foreground, loopback (C09)
-│   ├── deep-link.ts
-│   ├── tray.ts, notifications.ts, updater.ts
+│   ├── platform/win32/          # đọc cửa sổ foreground, loopback.ts (C09)
+│   ├── deep-link.ts             # lấy link meetmate:// từ argv
+│   ├── link-relay.ts            # giữ link:open tới khi trang tải xong
+│   ├── tray.ts, tray-icon.ts, notifications.ts, updater.ts
 ├── preload/index.ts             # window.meetmate
-├── shared/ipc.ts                # tên kênh, kiểu, schema Zod
-└── renderer/                    # như mục 5.5
+├── shared/ipc.ts                # tên kênh, kiểu (preload chỉ gói file này)
+├── shared/ipc-schemas.ts        # schema Zod của tham số, main kiểm
+├── shared/deep-link.ts          # bảng đường dẫn meetmate://, main và renderer dùng chung
+└── renderer/                    # như mục 5.5, thêm:
+    ├── audio/                   # thu âm: capture, pcm-worklet, session, devices, clock
+    └── lib/realtime/            # STOMP; audio-stream, audio-frame, audio-buffer cho /ws/audio
 ```
 
 ## Đóng gói và cập nhật
@@ -303,7 +340,7 @@ src/
 | Model MediaPipe | Đóng trong `resources/`, không tải lúc chạy |
 | Module native đọc cửa sổ | Build lại theo phiên bản Electron bằng `@electron/rebuild` |
 | Cập nhật | `electron-updater` với provider GitHub Releases của repo. Kiểm lúc khởi động và mỗi 6 giờ. Tải nền, hỏi người dùng cài khi không ở trong cuộc họp |
-| Phiên bản | SemVer, lấy từ `package.json`. Ghi vào header `X-Client-Version` của mọi request để server log được |
+| Phiên bản | SemVer, lấy từ `package.json`. Ghi vào header `X-Client-Version` để server log được. Hiện main đã gửi; renderer gửi khi CORS của Gateway cho phép (mục "Gọi REST") |
 
 Bản cập nhật chưa ký vẫn tải được nhưng `electron-updater` không kiểm được chữ ký. Khi nhóm có chứng chỉ, bật kiểm `publisherName`.
 
@@ -313,6 +350,7 @@ Bản cập nhật chưa ký vẫn tải được nhưng `electron-updater` khô
 |---|---|---|
 | `VITE_API_BASE_URL` | `http://localhost:8080` | api client, CSP |
 | `VITE_WS_BASE_URL` | `ws://localhost:8080` | STOMP, audio socket, CSP |
+| `VITE_MINIO_PUBLIC_URL` | `http://localhost:9000` | CSP `img-src` cho ảnh đại diện. Phải trùng `MINIO_PUBLIC_ENDPOINT` của auth-service |
 | `MEETMATE_LOG_LEVEL` | `info` | Main |
 | `MEETMATE_DISABLE_UPDATER` | `1` | Main, bản dev và CI |
 | `MEETMATE_PROFILE` | `minh` | Main, chỉ bản dev và `preview`: gọi `app.setPath('userData', ...)` với thư mục `MeetMate-<profile>` trước `requestSingleInstanceLock`, để chạy hai tài khoản trên một máy. Bản cài bỏ qua biến này |

@@ -3,6 +3,10 @@ package vn.meetmate.meeting.service.impl;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -15,18 +19,22 @@ import vn.meetmate.meeting.common.CaptureMode;
 import vn.meetmate.meeting.common.ErrorCode;
 import vn.meetmate.meeting.common.FocusLevel;
 import vn.meetmate.meeting.common.MeetingStatus;
+import vn.meetmate.meeting.common.MinutesStatus;
 import vn.meetmate.meeting.common.ParticipantRole;
 import vn.meetmate.meeting.common.ParticipantStatus;
 import vn.meetmate.meeting.dto.request.CreateMeetingRequest;
 import vn.meetmate.meeting.dto.request.FocusPolicyInput;
+import vn.meetmate.meeting.dto.request.MeetingListRequest;
 import vn.meetmate.meeting.dto.request.UpdateMeetingRequest;
 import vn.meetmate.meeting.dto.response.MeetingDetailResponse;
+import vn.meetmate.meeting.dto.response.MeetingSummaryResponse;
 import vn.meetmate.meeting.entity.AgendaItem;
 import vn.meetmate.meeting.entity.Meeting;
 import vn.meetmate.meeting.entity.MeetingParticipant;
 import vn.meetmate.meeting.exception.BusinessException;
 import vn.meetmate.meeting.messaging.KafkaTopics;
 import vn.meetmate.meeting.messaging.OutboxWriter;
+import vn.meetmate.meeting.repository.MeetingListFilter;
 import vn.meetmate.meeting.repository.MeetingRepository;
 import vn.meetmate.meeting.service.MeetingService;
 
@@ -62,6 +70,13 @@ public class MeetingServiceImpl implements MeetingService {
     static final Duration START_TOLERANCE = Duration.ofMinutes(5);
     static final int DEFAULT_DURATION_MINUTES = 60;
     private static final int DISPLAY_NAME_MAX = 50;
+    /** UC-MEET-03 A4, OpenAPI Size: danh sách cuộc họp tối đa 50 một trang. */
+    static final int MAX_LIST_PAGE_SIZE = 50;
+    /** OpenAPI TitleQuery: maxLength 100. */
+    static final int TITLE_QUERY_MAX = 100;
+    /** OpenAPI listTeamMeetings: sort cho phép scheduledStartAt, createdAt; mặc định scheduledStartAt,asc. */
+    static final List<String> LIST_SORT_PROPERTIES = List.of("scheduledStartAt", "createdAt");
+    static final Sort DEFAULT_LIST_SORT = Sort.by(Sort.Direction.ASC, "scheduledStartAt");
     private static final Pattern UUID_PATTERN = Pattern.compile("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}");
 
     private final MeetingRepository meetings;
@@ -253,6 +268,72 @@ public class MeetingServiceImpl implements MeetingService {
         });
     }
 
+    @Override
+    public Page<MeetingSummaryResponse> listMine(Actor actor, UUID teamId, MeetingListRequest request) {
+        Pageable pageable = listPageable(request);
+        MeetingListFilter filter = listFilter(actor, teamId, false, request);
+        return readTx.execute(status -> meetings.findSummaries(filter, pageable).map(MeetingSummaryResponse::from));
+    }
+
+    @Override
+    public Page<MeetingSummaryResponse> listTeam(Actor actor, UUID teamId, MeetingListRequest request) {
+        Pageable pageable = listPageable(request);
+        // V10: biên bản đã phát hành xem được bởi mọi thành viên nhóm, nên cuộc họp ENDED không được mời vẫn hiện
+        // (MINUTES_ONLY) khi bộ lọc trạng thái để trống hoặc có ENDED.
+        boolean includeMinutesOnly = request.statuses().isEmpty() || request.statuses().contains(MeetingStatus.ENDED);
+        MeetingListFilter filter = listFilter(actor, teamId, includeMinutesOnly, request);
+        // Không là thành viên (kể cả nhóm không tồn tại) thì NOT_FOUND; gọi ngoài transaction.
+        teamClient.getMember(teamId, actor.userId());
+        return readTx.execute(status -> meetings.findSummaries(filter, pageable).map(MeetingSummaryResponse::from));
+    }
+
+    @Override
+    public MeetingDetailResponse get(Actor actor, UUID meetingId) {
+        return readTx.execute(status -> {
+            Meeting meeting = findMeeting(meetingId);
+            MeetingParticipant viewer = requireInvited(meeting, actor);
+            MinutesStatus minutesStatus = meetings.findMinutesStatus(meetingId.toString())
+                    .map(MinutesStatus::valueOf)
+                    .orElse(null);
+            boolean consentRequired = meetings.countCurrentConsents(meetingId.toString(),
+                    actor.userId().toString()) == 0;
+            return MeetingDetailResponse.from(meeting, viewer, consentRequired, minutesStatus);
+        });
+    }
+
+    /** OpenAPI Page, Size, Sort: page từ 0, size 1 đến 50 (UC-MEET-03 A4), sort trong whitelist. */
+    private static Pageable listPageable(MeetingListRequest request) {
+        if (request.page() < 0) {
+            throw new BusinessException(ErrorCode.VALIDATION_ERROR, "page: must be greater than or equal to 0");
+        }
+        if (request.size() < 1 || request.size() > MAX_LIST_PAGE_SIZE) {
+            throw new BusinessException(ErrorCode.VALIDATION_ERROR,
+                    "size: must be between 1 and " + MAX_LIST_PAGE_SIZE);
+        }
+        Sort sort = request.sort().isSorted() ? request.sort() : DEFAULT_LIST_SORT;
+        for (Sort.Order order : sort) {
+            if (!LIST_SORT_PROPERTIES.contains(order.getProperty())) {
+                throw new BusinessException(ErrorCode.VALIDATION_ERROR,
+                        "sort: must be one of " + String.join(", ", LIST_SORT_PROPERTIES));
+            }
+        }
+        return PageRequest.of(request.page(), request.size(), sort);
+    }
+
+    private static MeetingListFilter listFilter(Actor actor, UUID teamId, boolean includeMinutesOnly,
+                                                MeetingListRequest request) {
+        if (request.from() != null && request.to() != null && !request.from().isBefore(request.to())) {
+            throw new BusinessException(ErrorCode.VALIDATION_ERROR, "from: must be before to");
+        }
+        String q = request.q() == null || request.q().isBlank() ? null : request.q().strip();
+        if (q != null && q.length() > TITLE_QUERY_MAX) {
+            throw new BusinessException(ErrorCode.VALIDATION_ERROR,
+                    "q: size must be at most " + TITLE_QUERY_MAX);
+        }
+        return new MeetingListFilter(actor.userId(), teamId, includeMinutesOnly, request.statuses(),
+                request.from(), request.to(), q);
+    }
+
     private Optional<CreateResult> replay(Actor actor, String key, String hash) {
         return readTx.execute(status -> meetings.findByHostIdAndIdempotencyKey(actor.userId(), key).map(meeting -> {
             if (!hash.equals(meeting.getRequestHash())) {
@@ -285,16 +366,14 @@ public class MeetingServiceImpl implements MeetingService {
         return meeting;
     }
 
+    /** UC-MEET-03: chỉ người được mời chưa REMOVED xem được; người khác nhận 404 như cuộc họp không tồn tại. */
+    private static MeetingParticipant requireInvited(Meeting meeting, Actor actor) {
+        return MeetingRules.requireInvited(meeting, actor);
+    }
+
     /** Người không được mời (hoặc đã REMOVED) nhận 404 như cuộc họp không tồn tại; người được mời khác nhận 403. */
     private static MeetingParticipant requireHost(Meeting meeting, Actor actor) {
-        MeetingParticipant participant = activeParticipants(meeting).stream()
-                .filter(p -> p.getUserId().equals(actor.userId()))
-                .findFirst()
-                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "Meeting not found"));
-        if (participant.getRole() != ParticipantRole.HOST) {
-            throw new BusinessException(ErrorCode.FORBIDDEN, "Only the host can change this meeting");
-        }
-        return participant;
+        return MeetingRules.requireHost(meeting, actor);
     }
 
     private static void requireScheduled(Meeting meeting) {
@@ -304,8 +383,7 @@ public class MeetingServiceImpl implements MeetingService {
     }
 
     private static BusinessException invalidState(MeetingStatus current) {
-        return new BusinessException(ErrorCode.INVALID_STATE, "Meeting is " + current,
-                Map.of("currentStatus", current.name()));
+        return MeetingRules.invalidState(current);
     }
 
     private static void requireStartNotInPast(Instant start, Instant now) {
@@ -492,7 +570,7 @@ public class MeetingServiceImpl implements MeetingService {
     }
 
     private static List<MeetingParticipant> activeParticipants(Meeting meeting) {
-        return meeting.getParticipants().stream().filter(p -> p.getStatus() != ParticipantStatus.REMOVED).toList();
+        return MeetingRules.activeParticipants(meeting);
     }
 
     private static List<UUID> inviteeIds(Meeting meeting) {
@@ -554,8 +632,17 @@ public class MeetingServiceImpl implements MeetingService {
         return fields;
     }
 
+    /**
+     * Payload meeting.updated khi hệ thống bỏ một người rời nhóm khỏi cuộc họp SCHEDULED (NEN-MEET-01, UC-TEAM-04):
+     * chỉ đổi inviteeIds, updatedBy null theo docs/kafka/events.md.
+     */
+    static Map<String, Object> inviteeRemovedPayload(Meeting meeting, UUID removedUserId) {
+        return updatedPayload(meeting, List.of("inviteeIds"), null,
+                new InviteeChange(List.of(), List.of(removedUserId)), false, null);
+    }
+
     /** Payload meeting.cancelled. */
-    private static Map<String, Object> cancelledPayload(Meeting meeting) {
+    static Map<String, Object> cancelledPayload(Meeting meeting) {
         Map<String, Object> fields = commonFields(meeting);
         fields.put("scheduledStartAt", meeting.getScheduledStartAt());
         fields.put("inviteeIds", inviteeIds(meeting));

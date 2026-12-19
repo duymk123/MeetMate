@@ -3,6 +3,7 @@ package vn.meetmate.meeting.dto.response;
 import vn.meetmate.meeting.common.CaptureMode;
 import vn.meetmate.meeting.common.EndReason;
 import vn.meetmate.meeting.common.LlmMode;
+import vn.meetmate.meeting.common.MeetingAccess;
 import vn.meetmate.meeting.common.MeetingStatus;
 import vn.meetmate.meeting.common.MinutesStatus;
 import vn.meetmate.meeting.common.ParticipantRole;
@@ -33,7 +34,7 @@ public record MeetingDetailResponse(
         Instant endedAt,
         String timezone,
         PersonRef host,
-        String access,
+        MeetingAccess access,
         boolean consentRequired,
         ProcessingStatus processingStatus,
         MinutesStatus minutesStatus,
@@ -64,12 +65,19 @@ public record MeetingDetailResponse(
             .thenComparing(MeetingParticipant::getDisplayName, String.CASE_INSENSITIVE_ORDER)
             .thenComparing(MeetingParticipant::getUserId);
 
+    /** Cuộc họp chưa có biên bản (SCHEDULED, vừa tạo, vừa sửa, vừa hủy). */
+    public static MeetingDetailResponse from(Meeting meeting, MeetingParticipant viewer, boolean consentRequired) {
+        return from(meeting, viewer, consentRequired, null);
+    }
+
     /**
      * @param meeting         đã nạp agenda và participants
      * @param viewer          participant của người gọi
      * @param consentRequired người gọi chưa đồng ý termsVersion hiện tại
+     * @param minutesStatus   minutes.status, null khi chưa có biên bản
      */
-    public static MeetingDetailResponse from(Meeting meeting, MeetingParticipant viewer, boolean consentRequired) {
+    public static MeetingDetailResponse from(Meeting meeting, MeetingParticipant viewer, boolean consentRequired,
+                                             MinutesStatus minutesStatus) {
         MeetingParticipant host = meeting.getParticipants().stream()
                 .filter(p -> p.getRole() == ParticipantRole.HOST)
                 .findFirst()
@@ -88,10 +96,10 @@ public record MeetingDetailResponse(
                 meeting.getEndedAt(),
                 meeting.getTimezone(),
                 new PersonRef(host.getUserId(), host.getDisplayName(), null),
-                "INVITED",
+                MeetingAccess.INVITED,
                 consentRequired,
                 meeting.getProcessingStatus(),
-                null,
+                minutesStatus,
                 meeting.getDescription(),
                 meeting.getExpectedDurationMinutes(),
                 meeting.getAgenda().stream().map(a -> new AgendaItemResponse(a.getPosition(), a.getTitle())).toList(),
@@ -104,15 +112,16 @@ public record MeetingDetailResponse(
                         List.copyOf(meeting.getFocusAppExceptions())),
                 opensAt,
                 meeting.getAutoEndAt(),
-                List.of(),
+                meeting.getPauses().stream()
+                        .map(p -> new PauseIntervalResponse(p.getPausedAtMs(), p.getResumedAtMs()))
+                        .toList(),
                 meeting.getEndReason(),
                 viewer.getRole(),
                 viewer.getStatus(),
                 meeting.getParticipants().stream()
                         .filter(p -> p.getStatus() != ParticipantStatus.REMOVED)
                         .sorted(INVITEE_ORDER)
-                        .map(p -> new ParticipantResponse(p.getUserId(), p.getDisplayName(), null, p.getRole(),
-                                p.getStatus(), p.getLastJoinedAt(), p.isSendsAudio()))
+                        .map(ParticipantResponse::from)
                         .toList(),
                 meeting.getVersion());
     }

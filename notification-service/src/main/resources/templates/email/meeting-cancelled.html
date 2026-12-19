@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><title th:text="${subject}">Cuộc họp đã bị hủy</title></head>
+<body style="font-family: Arial, sans-serif; color: #1f2937; line-height: 1.5;">
+<p th:if="${!removed}">Cuộc họp <strong th:text="${title}">Cuộc họp</strong> của nhóm <span th:text="${teamName}">Nhóm</span>
+  lúc <span th:text="${startAt}">09:00 ngày 15/12/2026</span> (<span th:text="${timezone}">Asia/Ho_Chi_Minh</span>) đã bị hủy.</p>
+<p th:if="${removed}">Bạn không còn trong danh sách mời của cuộc họp <strong th:text="${title}">Cuộc họp</strong> của nhóm
+  <span th:text="${teamName}">Nhóm</span> lúc <span th:text="${startAt}">09:00 ngày 15/12/2026</span>
+  (<span th:text="${timezone}">Asia/Ho_Chi_Minh</span>).</p>
+<p th:if="${reason != null}">Lý do: <span th:text="${reason}">Lý do</span></p>
+<p>Mở MeetMate: <a th:href="${link}" th:text="${link}">meetmate://meetings</a></p>
+<p style="color: #6b7280; font-size: 13px;">Bạn có thể tắt email loại này trong phần cài đặt thông báo của MeetMate.</p>
+</body>
+</html>

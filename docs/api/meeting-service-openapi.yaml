@@ -1170,7 +1170,7 @@ components:
               items: { $ref: '#/components/schemas/PauseInterval' }
             endReason:
               type: string
-              enum: [HOST_ENDED, MAX_DURATION, IMPORTED]
+              enum: [HOST_ENDED, MAX_DURATION, IMPORTED, HOST_REMOVED]
               nullable: true
             myRole: { $ref: '#/components/schemas/ParticipantRole' }
             myStatus: { $ref: '#/components/schemas/ParticipantStatus' }
@@ -1417,11 +1417,12 @@ components:
           items: { $ref: '#/components/schemas/Participant' }
     InternalParticipant:
       type: object
-      required: [meetingId, userId, role, status, meetingStatus, consentValid, sendsAudio]
+      required: [meetingId, userId, displayName, role, status, meetingStatus, consentValid, sendsAudio]
       properties:
         meetingId: { type: string, format: uuid }
         teamId: { type: string, format: uuid }
         userId: { type: string, format: uuid }
+        displayName: { type: string, description: Tên đã chụp trong cuộc họp; focus-service lưu vào phiên giám sát }
         role: { $ref: '#/components/schemas/ParticipantRole' }
         status: { $ref: '#/components/schemas/ParticipantStatus' }
         meetingStatus: { $ref: '#/components/schemas/MeetingStatus' }

@@ -33,6 +33,20 @@ public interface TeamRepository extends JpaRepository<Team, UUID> {
             """, nativeQuery = true)
     List<MemberRow> visibleMembers(String teamId, String viewerId);
 
+    /** Mọi thành viên cho REST nội bộ (NEN-TEAM-01), cùng thứ tự với visibleMembers. */
+    @Query(value = """
+            SELECT m.user_id AS userId, m.role AS role, m.joined_at AS joinedAt
+            FROM team_members m WHERE m.team_id = :teamId
+            ORDER BY CASE WHEN m.role = 'OWNER' THEN 0 ELSE 1 END, m.joined_at, m.user_id
+            """, nativeQuery = true)
+    List<MemberRow> allMembers(String teamId);
+
+    @Query(value = """
+            SELECT m.user_id AS userId, m.role AS role, m.joined_at AS joinedAt
+            FROM team_members m WHERE m.team_id = :teamId AND m.user_id = :userId
+            """, nativeQuery = true)
+    Optional<MemberRow> member(String teamId, String userId);
+
     @Modifying
     @Query(value = "DELETE FROM team_members WHERE team_id = :teamId AND user_id = :userId AND role = 'MEMBER'",
             nativeQuery = true)

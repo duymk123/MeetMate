@@ -712,6 +712,7 @@ stateDiagram-v2
     [*] --> RAISED: Client gửi cảnh báo
     RAISED --> ACKNOWLEDGED: Người tham gia xác nhận
     RAISED --> DISPUTED: Người tham gia giải trình
+    ACKNOWLEDGED --> DISPUTED: Người tham gia giải trình
     DISPUTED --> UPHELD: Chủ trì giữ cảnh báo
     DISPUTED --> DISMISSED: Chủ trì bỏ cảnh báo
 ```

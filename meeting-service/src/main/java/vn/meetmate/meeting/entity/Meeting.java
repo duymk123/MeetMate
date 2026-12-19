@@ -166,6 +166,11 @@ public class Meeting extends BaseEntity {
     @OneToMany(mappedBy = "meeting", cascade = CascadeType.ALL)
     private List<MeetingParticipant> participants = new ArrayList<>();
 
+    /** Chỉ đọc: khoảng tạm dừng ghi qua MeetingPauseRepository để không đụng version của cuộc họp. */
+    @OneToMany(mappedBy = "meeting")
+    @OrderBy("pausedAtMs")
+    private List<MeetingPause> pauses = new ArrayList<>();
+
     public void addAgendaItem(AgendaItem item) {
         item.setMeeting(this);
         agenda.add(item);

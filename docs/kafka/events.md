@@ -227,7 +227,7 @@ Consumer theo service:
 | Mục | Nội dung |
 |---|---|
 | Producer | team-service, UC-TEAM-04 (trưởng nhóm xóa) và UC-TEAM-05 (thành viên rời) |
-| Consumer | meeting-service: chuyển người đó sang `REMOVED` ở mọi cuộc họp `SCHEDULED`, `LIVE`, `PAUSED` của nhóm, phát `participant.left` lý do `REMOVED` cho cuộc họp đang diễn ra. task-service: bỏ người phụ trách ở các việc `OPEN`, `IN_PROGRESS` của người đó trong nhóm, ghi lịch sử, phát `task.assigned` cho từng việc và một `tasks.unassigned`. notification-service: `TEAM_MEMBER_REMOVED` cho người bị xóa (không gửi khi `reason = LEFT`) |
+| Consumer | meeting-service: chuyển người đó sang `REMOVED` ở mọi cuộc họp `SCHEDULED`, `LIVE`, `PAUSED` của nhóm, phát `participant.left` lý do `REMOVED` cho cuộc họp đang diễn ra. Người đó là chủ trì thì cuộc họp `SCHEDULED` bị hủy (phát `meeting.cancelled`), cuộc họp `LIVE`, `PAUSED` kết thúc với lý do `HOST_REMOVED` (phát `meeting.ended`). task-service: bỏ người phụ trách ở các việc `OPEN`, `IN_PROGRESS` của người đó trong nhóm, ghi lịch sử, phát `task.assigned` cho từng việc và một `tasks.unassigned`. notification-service: `TEAM_MEMBER_REMOVED` cho người bị xóa (không gửi khi `reason = LEFT`) |
 | Key | `teamId` |
 | Điều kiện phát | Bản ghi `team_members` bị xóa |
 
@@ -378,7 +378,7 @@ Trường dùng chung `participants[]` trong `meeting.started` và `meeting.ende
 
 | Mục | Nội dung |
 |---|---|
-| Producer | meeting-service, UC-MEET-02 A1 |
+| Producer | meeting-service, UC-MEET-02 A1; `team.member-removed` khi chủ trì rời nhóm (`cancelledBy` là `removedBy`, `reason` null) |
 | Consumer | notification-service: `MEETING_CANCELLED` và email cho người được mời; hủy lịch nhắc |
 | Điều kiện phát | `SCHEDULED` sang `CANCELLED` |
 
@@ -502,7 +502,7 @@ Trường dùng chung `participants[]` trong `meeting.started` và `meeting.ende
 
 | Mục | Nội dung |
 |---|---|
-| Producer | meeting-service, UC-MEET-09 (chủ trì kết thúc hoặc tự kết thúc theo V07), UC-MEET-10 (tạo cuộc họp nhập) |
+| Producer | meeting-service, UC-MEET-09 (chủ trì kết thúc hoặc tự kết thúc theo V07), UC-MEET-10 (tạo cuộc họp nhập), `team.member-removed` (chủ trì rời nhóm, lý do `HOST_REMOVED`) |
 | Consumer | ai-service: tạo `processing_jobs` theo `meetingId` (đã có thì bỏ qua), chạy UC-SUM-01 và UC-TASK-01. focus-service: đóng phiên và cảnh báo còn mở bằng `endedAt`, tổng hợp báo cáo (bỏ qua nếu `focusPolicy.enabled = false`). notification-service: đẩy trạng thái `ENDED` |
 | Điều kiện phát | `LIVE` hoặc `PAUSED` sang `ENDED`; hoặc tạo cuộc họp `IMPORT` |
 
@@ -513,7 +513,7 @@ Trường dùng chung `participants[]` trong `meeting.started` và `meeting.ende
 | `llmMode` | enum | Có | Giá trị đã chụp (BR-SUM-06) |
 | `startedAt` | date-time | Có | Với `IMPORT` là thời điểm cuộc họp thật diễn ra |
 | `endedAt` | date-time | Có | |
-| `endReason` | enum | Có | `HOST_ENDED`, `MAX_DURATION`, `IMPORTED` |
+| `endReason` | enum | Có | `HOST_ENDED`, `MAX_DURATION`, `IMPORTED`, `HOST_REMOVED` (chủ trì rời nhóm khi cuộc họp đang diễn ra) |
 | `transcriptRetentionDays` | integer | Có | Đã chụp (C13) |
 | `agenda` | string[] | Có | Rỗng nếu không có |
 | `participants` | object[] | Có | Trạng thái sau khi chuyển `JOINED` sang `LEFT` |
@@ -593,7 +593,7 @@ Trường dùng chung `participants[]` trong `meeting.started` và `meeting.ende
 | Mục | Nội dung |
 |---|---|
 | Producer | meeting-service: UC-MEET-05 A3 (rời phòng), A4 (quá 2 phút không heartbeat), `team.member-removed` (bị bỏ khỏi cuộc họp đang diễn ra). Khi cuộc họp kết thúc, meeting-service không phát topic này cho từng người, `meeting.ended` đã đủ |
-| Consumer | ai-service: đóng `/ws/audio` của người đó với mã 4403 khi `reason = REMOVED`. focus-service: đóng phiên giám sát đang mở của người đó, đóng cảnh báo mở bằng `occurredAt`. notification-service: đẩy `/topic/meetings/{id}/state` kind `PARTICIPANT_LEFT` |
+| Consumer | ai-service: đóng `/ws/audio` của người đó với mã 4403 khi `reason = REMOVED`. focus-service: đóng phiên giám sát đang mở của người đó, đóng cảnh báo mở bằng `occurredAt`; bỏ qua khi người đó đã vào lại và mở phiên sau `occurredAt`. notification-service: đẩy `/topic/meetings/{id}/state` kind `PARTICIPANT_LEFT` |
 | Điều kiện phát | `JOINED` sang `LEFT`, hoặc sang `REMOVED` khi cuộc họp chưa kết thúc |
 
 | Trường | Kiểu | Bắt buộc | Mô tả |

@@ -25,6 +25,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 
 class TeamClientTest {
     private static final UUID TEAM = UUID.fromString("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+    private static final UUID MINH = UUID.fromString("22222222-2222-4222-8222-222222222222");
     private static final String BASE = "http://team-service";
 
     private MockRestServiceServer server;
@@ -107,6 +108,38 @@ class TeamClientTest {
                         MediaType.APPLICATION_JSON));
 
         assertThatThrownBy(() -> client.meetingDefaults(TEAM)).isInstanceOfSatisfying(BusinessException.class,
+                error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.TEAM_SERVICE_UNAVAILABLE));
+    }
+
+    @Test
+    void readsMember() {
+        server.expect(requestTo(BASE + "/internal/teams/" + TEAM + "/members/" + MINH))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess("""
+                        {"teamId":"%s","userId":"%s","role":"MEMBER","displayName":"Minh",
+                         "email":"minh@meetmate.local","joinedAt":"2026-12-01T00:00:00Z"}""".formatted(TEAM, MINH),
+                        MediaType.APPLICATION_JSON));
+
+        assertThat(client.getMember(TEAM, MINH).role()).isEqualTo("MEMBER");
+    }
+
+    @Test
+    void notAMemberBecomesNotFound() {
+        server.expect(requestTo(BASE + "/internal/teams/" + TEAM + "/members/" + MINH))
+                .andRespond(withStatus(HttpStatus.NOT_FOUND).contentType(MediaType.APPLICATION_JSON)
+                        .body("{\"code\":\"NOT_A_TEAM_MEMBER\"}"));
+
+        assertThatThrownBy(() -> client.getMember(TEAM, MINH)).isInstanceOfSatisfying(BusinessException.class,
+                error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.NOT_FOUND));
+    }
+
+    @Test
+    void memberResponseForAnotherUserBecomesTeamServiceUnavailable() {
+        server.expect(requestTo(BASE + "/internal/teams/" + TEAM + "/members/" + MINH))
+                .andRespond(withSuccess("{\"teamId\":\"%s\",\"userId\":\"%s\",\"role\":\"MEMBER\"}"
+                        .formatted(TEAM, UUID.randomUUID()), MediaType.APPLICATION_JSON));
+
+        assertThatThrownBy(() -> client.getMember(TEAM, MINH)).isInstanceOfSatisfying(BusinessException.class,
                 error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.TEAM_SERVICE_UNAVAILABLE));
     }
 }

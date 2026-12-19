@@ -46,6 +46,7 @@ Chạy toàn bộ bằng Docker cần nhiều RAM vì có 7 MySQL, Kafka, Keyclo
    | `DIARIZATION_DEVICE` | Không | `cuda`. Đặt `cpu` khi thiếu VRAM |
    | `HF_TOKEN` | Để tách người nói | Token đọc của Hugging Face. Tài khoản cần chấp nhận điều khoản các model pyannote trên trang của model |
    | `VITE_API_BASE_URL`, `VITE_WS_BASE_URL` | Không | `http://localhost:8080`, `ws://localhost:8080` |
+   | `MINIO_PUBLIC_ENDPOINT`, `VITE_MINIO_PUBLIC_URL` | Không | `http://localhost:9000`. Địa chỉ MinIO desktop với tới để hiện ảnh đại diện, hai biến phải trùng nhau |
 
    Không có `HF_TOKEN` thì chế độ `PER_DEVICE` vẫn chạy vì người nói lấy theo tài khoản. Các chế độ `HOST_LOOPBACK`, `ROOM`, `IMPORT` cần pyannote.
 
@@ -250,8 +251,8 @@ Các máy khác chỉ chạy desktop, trỏ tới máy demo:
 
 | Ở đâu | Đổi gì |
 |---|---|
-| `.env` của máy thành viên | `VITE_API_BASE_URL=http://<địa chỉ máy demo>:8080`, `VITE_WS_BASE_URL=ws://<địa chỉ máy demo>:8080` |
-| `.env` của máy demo | `KC_HOSTNAME` và `KEYCLOAK_ISSUER` dùng địa chỉ máy demo thay `localhost`, vì issuer trong token phải trùng với địa chỉ service kiểm token |
+| `.env` của máy thành viên | `VITE_API_BASE_URL=http://<địa chỉ máy demo>:8080`, `VITE_WS_BASE_URL=ws://<địa chỉ máy demo>:8080`, `VITE_MINIO_PUBLIC_URL=http://<địa chỉ máy demo>:9000` |
+| `.env` của máy demo | `KC_HOSTNAME` và `KEYCLOAK_ISSUER` dùng địa chỉ máy demo thay `localhost`, vì issuer trong token phải trùng với địa chỉ service kiểm token. `MINIO_PUBLIC_ENDPOINT=http://<địa chỉ máy demo>:9000` để URL ảnh đại diện mở được từ máy khác |
 | Tường lửa máy demo | Mở cổng 8080 và 8180 cho mạng nhóm. Không mở các cổng hạ tầng khác |
 
 Kết quả đo NFR-01 và NFR-03 lấy trên máy demo (C16).

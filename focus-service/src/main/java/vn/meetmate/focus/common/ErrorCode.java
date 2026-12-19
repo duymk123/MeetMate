@@ -10,14 +10,30 @@ public enum ErrorCode {
     FORBIDDEN(403),
     NOT_FOUND(404),
     METHOD_NOT_ALLOWED(405),
+    /** Trạng thái hiện tại không cho thao tác này. */
+    INVALID_STATE(409),
+    /** Chưa đồng ý điều khoản hiện tại của cuộc họp (UC-FOCUS-02). */
+    CONSENT_REQUIRED(409),
+    /** Cuộc họp tắt giám sát (UC-FOCUS-01). */
+    FOCUS_NOT_ENABLED(409),
+    /** Hết hạn giải trình (UC-FOCUS-07 E1). */
+    DISPUTE_WINDOW_CLOSED(409),
+    /** Cảnh báo đã có giải trình (UC-FOCUS-07 E2). */
+    DISPUTE_ALREADY_EXISTS(409),
+    /** Hết hạn xử lý giải trình (UC-FOCUS-08). */
+    DISPUTE_REVIEW_CLOSED(409),
     /** Cùng Idempotency-Key, nội dung khác. */
     IDEMPOTENCY_KEY_REUSED(409),
     /** Sai version (khóa lạc quan), lock timeout hoặc deadlock; thử lại an toàn. */
     CONCURRENT_UPDATE(409),
+    /** Dữ liệu giám sát từng người đã bị xóa (BR-FOCUS-05). */
+    FOCUS_REPORT_EXPIRED(410),
     RATE_LIMITED(429),
     INTERNAL_ERROR(500),
     /** Service phụ thuộc tạm thời không phản hồi. */
-    SERVICE_UNAVAILABLE(503);
+    SERVICE_UNAVAILABLE(503),
+    /** Không hỏi được meeting-service khi mở phiên. */
+    MEETING_SERVICE_UNAVAILABLE(503);
 
     private final int httpStatus;
 

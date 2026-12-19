@@ -43,6 +43,20 @@ public class TeamClient {
         return members == null ? List.of() : members;
     }
 
+    /**
+     * GET /internal/teams/{teamId}/members/{userId}: kiểm một người là thành viên nhóm. team-service trả 404
+     * (NOT_A_TEAM_MEMBER hoặc nhóm không tồn tại) thành NOT_FOUND, để không lộ nhóm người gọi không thuộc về.
+     */
+    public InternalMember getMember(UUID teamId, UUID userId) {
+        InternalMember member = call(() -> client.get().uri("/internal/teams/{teamId}/members/{userId}", teamId, userId)
+                .retrieve().body(InternalMember.class));
+        if (member == null || !userId.equals(member.userId())) {
+            log.error("Invalid member response from team-service for team {}", teamId);
+            throw unavailable();
+        }
+        return member;
+    }
+
     /** GET /internal/teams/{teamId}/meeting-defaults: giá trị chụp vào cuộc họp lúc tạo (BR-MEET-03). */
     public MeetingDefaults meetingDefaults(UUID teamId) {
         MeetingDefaults defaults = call(() -> client.get().uri("/internal/teams/{teamId}/meeting-defaults", teamId)

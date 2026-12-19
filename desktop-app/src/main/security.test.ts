@@ -67,11 +67,29 @@ describe('shouldGrantPermission', () => {
     expect(shouldGrantPermission('media', 'https://evil.example/', dev)).toBe(false)
   })
 
-  it('từ chối mọi quyền khác media', () => {
-    for (const permission of ['notifications', 'geolocation', 'clipboard-read', 'clipboard-sanitized-write', 'openExternal', 'fullscreen']) {
+  it('cho ghi clipboard từ nguồn giao diện, không cho đọc', () => {
+    expect(shouldGrantPermission('clipboard-sanitized-write', 'http://localhost:5173/#/teams/1', dev)).toBe(true)
+    expect(shouldGrantPermissionCheck('clipboard-sanitized-write', 'file:///', packaged)).toBe(true)
+    expect(shouldGrantPermission('clipboard-sanitized-write', 'https://evil.example/', dev)).toBe(false)
+    expect(shouldGrantPermissionCheck('clipboard-sanitized-write', 'https://evil.example', dev)).toBe(false)
+  })
+
+  it('từ chối mọi quyền khác media và ghi clipboard', () => {
+    for (const permission of ['notifications', 'geolocation', 'clipboard-read', 'openExternal', 'fullscreen']) {
       expect(shouldGrantPermission(permission, 'http://localhost:5173/', dev)).toBe(false)
       expect(shouldGrantPermissionCheck(permission, 'http://localhost:5173', dev)).toBe(false)
     }
+  })
+
+  it('display-capture chỉ cấp trong lượt cho phép thu âm hệ thống, từ nguồn giao diện', () => {
+    expect(shouldGrantPermission('display-capture', 'http://localhost:5173/#/meetings/1', dev)).toBe(false)
+    expect(shouldGrantPermissionCheck('display-capture', 'file:///', packaged)).toBe(false)
+    expect(shouldGrantPermission('display-capture', 'http://localhost:5173/#/meetings/1', dev, true)).toBe(true)
+    expect(shouldGrantPermissionCheck('display-capture', 'file:///', packaged, true)).toBe(true)
+    expect(shouldGrantPermission('display-capture', 'https://evil.example/', dev, true)).toBe(false)
+    expect(shouldGrantPermissionCheck('display-capture', 'https://evil.example', dev, true)).toBe(false)
+    // Lượt cho phép không mở thêm quyền nào khác.
+    expect(shouldGrantPermission('geolocation', 'http://localhost:5173/', dev, true)).toBe(false)
   })
 
   it('lần hỏi lại quyền media theo origin', () => {

@@ -102,3 +102,18 @@ meetmate:
       base-url: ${TASK_SERVICE_URL:http://localhost:8084}
   outbox:
     publish-delay-ms: 1000
+  lifecycle:
+    # C15 V07: cuộc họp dài tối đa 4 giờ từ startedAt; scheduler quét mỗi 30 giây để tự kết thúc (UC-MEET-09 A1).
+    max-duration-minutes: 240
+    auto-end-scan-delay-ms: 30000
+    auto-end-batch-size: 50
+  participation:
+    # UC-MEET-05: desktop gửi heartbeat mỗi 30 giây; quá 2 phút không có thì chuyển LEFT (A4).
+    heartbeat-interval-seconds: 30
+    heartbeat-timeout-seconds: 120
+    timeout-scan-delay-ms: 30000
+    timeout-batch-size: 100
+    # C13, dùng trong nội dung điều khoản (UC-MEET-04). Audio do admin chỉnh ở UC-ADM-04; chưa ghép thì lấy 7.
+    audio-retention-days: ${AUDIO_RETENTION_DAYS:7}
+    dispute-window-days: 7
+    dispute-review-days: 7

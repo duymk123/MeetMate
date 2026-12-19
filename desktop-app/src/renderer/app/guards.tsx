@@ -1,5 +1,5 @@
 import { Navigate, Outlet, useLocation } from 'react-router'
-import { PageLoader } from '@/components/features/shell/page-loader'
+import { SessionPending } from '@/components/features/shell/session-pending'
 import { useSession } from '@/hooks/use-api'
 import { hasRole } from '@/lib/auth/session'
 import type { Role } from '@/types'
@@ -15,7 +15,7 @@ function safeRedirectPath(value: unknown): string {
 export function RequireAuth() {
   const state = useSession()
   const location = useLocation()
-  if (state.status === 'loading') return <PageLoader />
+  if (state.status === 'loading') return <SessionPending error={state.error} />
   if (state.status === 'anonymous') {
     return <Navigate to="/login" replace state={{ from: `${location.pathname}${location.search}` }} />
   }
@@ -26,7 +26,7 @@ export function RequireAuth() {
 export function GuestOnly() {
   const state = useSession()
   const location = useLocation()
-  if (state.status === 'loading') return <PageLoader />
+  if (state.status === 'loading') return <SessionPending error={state.error} />
   if (state.status === 'authenticated') {
     const from: unknown = (location.state as { from?: unknown } | null)?.from
     return <Navigate to={safeRedirectPath(from)} replace />

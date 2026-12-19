@@ -1,4 +1,4 @@
-// Kiểu giao diện. Kiểu DTO đúng như backend đặt ở types/api.ts khi có api client (NEN-DESK-02).
+// Kiểu giao diện. Kiểu DTO đúng như backend đặt cạnh endpoint trong lib/api/<miền>.ts, đổi sang kiểu ở đây qua adapter.
 
 /** Vai trò nghiệp vụ, khớp `UserProfile.roles` trong OpenAPI auth-service. */
 export type Role = 'USER' | 'ADMIN'

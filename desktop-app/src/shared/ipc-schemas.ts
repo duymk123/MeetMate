@@ -1,0 +1,47 @@
+// Schema Zod của tham số IPC, main kiểm trước khi xử lý (DA-2). Kiểu và tên kênh ở ipc.ts.
+
+import { z } from 'zod'
+
+// auth:login. Email, mật khẩu theo LoginRequest của OpenAPI auth-service; `remember` là ô
+// "Giữ đăng nhập trên máy này" của UC-AUTH-02 (A2).
+export const loginParamsSchema = z.strictObject({
+  email: z.email().max(254),
+  password: z.string().max(128),
+  remember: z.boolean(),
+})
+export type LoginParams = z.infer<typeof loginParamsSchema>
+
+// auth:register. Theo RegisterRequest của OpenAPI auth-service (UC-AUTH-01 bước 6). Tên hiển thị để trống thì
+// không gửi, auth-service lấy họ tên. Chính sách mật khẩu V02 do auth-service kiểm (WEAK_PASSWORD).
+export const registerParamsSchema = z.strictObject({
+  verificationToken: z.string().min(1).max(200),
+  fullName: z.string().trim().min(2).max(100),
+  displayName: z.string().trim().min(2).max(50).optional(),
+  password: z.string().min(1).max(128),
+})
+export type RegisterParams = z.infer<typeof registerParamsSchema>
+
+// notify:show. title, body theo Notification của OpenAPI notification-service; deepLink là `Notification.link`,
+// main kiểm lại bằng parseDeepLink trước khi mở. Không có deepLink thì bấm chỉ mở cửa sổ, giữ nguyên trang đang xem
+// (lời nhắc tập trung, UC-FOCUS-03). `silent`: không phát tiếng chuông. Không ghi giá trị ra log (P13).
+export const notifyParamsSchema = z.strictObject({
+  notificationId: z.guid().optional(),
+  title: z.string().min(1).max(200),
+  body: z.string().max(500),
+  deepLink: z.string().max(512).optional(),
+  silent: z.boolean().optional(),
+})
+export type NotifyParams = z.infer<typeof notifyParamsSchema>
+
+// tray:unread. Số thông báo chưa đọc, từ `GET /notifications/unread-count` và `/user/queue/notifications`.
+export const trayUnreadParamsSchema = z.strictObject({
+  count: z.number().int().min(0).max(1_000_000),
+})
+export type TrayUnreadParams = z.infer<typeof trayUnreadParamsSchema>
+
+// capture:loopback-allow. Ngay trước getDisplayMedia ở HOST_LOOPBACK (mục "Thu âm" của desktop.md): main cho phép
+// đúng một lần trong ít giây. Main không biết cuộc họp có phải HOST_LOOPBACK không; `meetingId` chỉ để kiểm dạng.
+export const loopbackAllowParamsSchema = z.strictObject({
+  meetingId: z.guid(),
+})
+export type LoopbackAllowParams = z.infer<typeof loopbackAllowParamsSchema>
