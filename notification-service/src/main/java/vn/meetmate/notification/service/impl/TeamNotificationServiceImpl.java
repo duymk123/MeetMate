@@ -1,10 +1,7 @@
 package vn.meetmate.notification.service.impl;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import vn.meetmate.notification.client.UserProfiles;
 import vn.meetmate.notification.common.NotificationType;
 import vn.meetmate.notification.messaging.ProcessedEventClaimer;
 import vn.meetmate.notification.messaging.event.TeamMemberInvited;
@@ -12,9 +9,10 @@ import vn.meetmate.notification.messaging.event.TeamMemberJoined;
 import vn.meetmate.notification.messaging.event.TeamMemberRemoved;
 import vn.meetmate.notification.repository.EmailDeliveryQueries;
 import vn.meetmate.notification.repository.EmailDeliveryQueries.NewEmail;
-import vn.meetmate.notification.repository.NotificationQueries;
 import vn.meetmate.notification.repository.NotificationQueries.NewNotification;
 import vn.meetmate.notification.repository.UserDirectoryQueries;
+import vn.meetmate.notification.service.NotificationWriter;
+import vn.meetmate.notification.service.RecipientEmails;
 import vn.meetmate.notification.service.TeamNotificationService;
 
 import java.time.Clock;
@@ -23,9 +21,10 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+
+import static vn.meetmate.notification.service.RecipientEmails.limit;
 
 @Service
 public class TeamNotificationServiceImpl implements TeamNotificationService {
@@ -39,22 +38,20 @@ public class TeamNotificationServiceImpl implements TeamNotificationService {
     static final String TEAMS_LINK = "meetmate://teams";
 
     private final ProcessedEventClaimer claimer;
-    private final NotificationQueries notifications;
+    private final NotificationWriter writer;
     private final EmailDeliveryQueries emails;
     private final UserDirectoryQueries directory;
-    private final UserProfiles profiles;
-    private final ObjectMapper json;
+    private final RecipientEmails recipients;
     private final Clock clock;
 
-    public TeamNotificationServiceImpl(ProcessedEventClaimer claimer, NotificationQueries notifications,
+    public TeamNotificationServiceImpl(ProcessedEventClaimer claimer, NotificationWriter writer,
                                        EmailDeliveryQueries emails, UserDirectoryQueries directory,
-                                       UserProfiles profiles, ObjectMapper json, Clock clock) {
+                                       RecipientEmails recipients, Clock clock) {
         this.claimer = claimer;
-        this.notifications = notifications;
+        this.writer = writer;
         this.emails = emails;
         this.directory = directory;
-        this.profiles = profiles;
-        this.json = json;
+        this.recipients = recipients;
         this.clock = clock;
     }
 
@@ -65,12 +62,12 @@ public class TeamNotificationServiceImpl implements TeamNotificationService {
         Instant now = clock.instant();
         String email = event.email().trim().toLowerCase(Locale.ROOT);
         Optional<UUID> user = directory.userIdByEmail(email);
-        UUID notificationId = user.map(id -> notifications.insert(new NewNotification(id, NotificationType.TEAM_INVITED,
-                limit("Lời mời vào nhóm " + event.teamName(), 200),
-                limit(event.invitedByName() + " mời bạn tham gia nhóm " + event.teamName() + ".", 500),
-                TEAMS_LINK, event.teamId(), event.messageId()), now)).orElse(null);
+        UUID notificationId = user.map(id -> writer.create(invitedNotification(id, event.teamName(),
+                event.invitedByName(), event.teamId(), event.messageId()), now)).orElse(null);
         var data = new LinkedHashMap<String, Object>();
         data.put("subject", limit(event.invitedByName() + " mời bạn tham gia nhóm " + event.teamName() + " trên MeetMate", 200));
+        // teamId để consumer user.registered gom lời mời theo nhóm khi người này đăng ký sau (NEN-NOTI-01).
+        data.put("teamId", event.teamId().toString());
         data.put("teamName", event.teamName());
         data.put("invitedByName", event.invitedByName());
         data.put("expiresAt", EMAIL_TIME.format(event.expiresAt()));
@@ -79,7 +76,15 @@ public class TeamNotificationServiceImpl implements TeamNotificationService {
         data.put("link", TEAMS_LINK);
         // Email lời mời không tắt được (UC-NOTI-03); người chưa có tài khoản chỉ có email, user_id NULL.
         emails.enqueue(new NewEmail(notificationId, user.orElse(null), email, NotificationType.TEAM_INVITED,
-                "team-invited", toJson(data), event.messageId()), now);
+                "team-invited", recipients.toJson(data), event.messageId()), now);
+    }
+
+    /** Thông báo TEAM_INVITED, dùng chung cho lời mời mới và lời mời chờ sẵn khi người dùng vừa đăng ký. */
+    static NewNotification invitedNotification(UUID userId, String teamName, String invitedByName, UUID teamId,
+                                               UUID sourceMessageId) {
+        return new NewNotification(userId, NotificationType.TEAM_INVITED, limit("Lời mời vào nhóm " + teamName, 200),
+                limit(invitedByName + " mời bạn tham gia nhóm " + teamName + ".", 500), TEAMS_LINK, teamId,
+                sourceMessageId);
     }
 
     @Override
@@ -89,7 +94,7 @@ public class TeamNotificationServiceImpl implements TeamNotificationService {
         if (!claimer.claim(event) || event.userId().equals(event.ownerId())) return;
         Instant now = clock.instant();
         String link = TEAMS_LINK + "/" + event.teamId();
-        UUID notificationId = notifications.insert(new NewNotification(event.ownerId(),
+        UUID notificationId = writer.create(new NewNotification(event.ownerId(),
                 NotificationType.TEAM_MEMBER_JOINED, limit("Thành viên mới trong nhóm " + event.teamName(), 200),
                 limit(event.displayName() + " đã tham gia nhóm " + event.teamName() + ".", 500), link, event.teamId(),
                 event.messageId()), now);
@@ -98,8 +103,8 @@ public class TeamNotificationServiceImpl implements TeamNotificationService {
         data.put("teamName", event.teamName());
         data.put("displayName", event.displayName());
         data.put("link", link);
-        emailIfEnabled(event.ownerId(), NotificationType.TEAM_MEMBER_JOINED, notificationId, "team-member-joined",
-                data, event.messageId(), now);
+        recipients.enqueueIfEnabled(event.ownerId(), NotificationType.TEAM_MEMBER_JOINED, notificationId,
+                "team-member-joined", data, event.messageId(), now);
     }
 
     @Override
@@ -107,7 +112,7 @@ public class TeamNotificationServiceImpl implements TeamNotificationService {
     public void removed(TeamMemberRemoved event) {
         if (!claimer.claim(event) || event.reason() == TeamMemberRemoved.Reason.LEFT) return;
         Instant now = clock.instant();
-        UUID notificationId = notifications.insert(new NewNotification(event.userId(),
+        UUID notificationId = writer.create(new NewNotification(event.userId(),
                 NotificationType.TEAM_MEMBER_REMOVED, limit("Bạn đã bị xóa khỏi nhóm " + event.teamName(), 200),
                 limit("Trưởng nhóm đã xóa bạn khỏi nhóm " + event.teamName()
                         + ". Bạn không còn xem được dữ liệu của nhóm.", 500),
@@ -116,38 +121,7 @@ public class TeamNotificationServiceImpl implements TeamNotificationService {
         data.put("subject", limit("Bạn đã bị xóa khỏi nhóm " + event.teamName() + " trên MeetMate", 200));
         data.put("teamName", event.teamName());
         data.put("link", TEAMS_LINK);
-        emailIfEnabled(event.userId(), NotificationType.TEAM_MEMBER_REMOVED, notificationId, "team-member-removed",
-                data, event.messageId(), now);
-    }
-
-    private void emailIfEnabled(UUID userId, NotificationType type, UUID notificationId, String template,
-                                Map<String, Object> data, UUID sourceMessageId, Instant now) {
-        if (!notifications.emailPreference(userId, type).orElse(type.emailByDefault())) return;
-        // auth-service không còn người này thì vẫn giữ thông báo trong app, chỉ bỏ email.
-        email(userId, now).ifPresent(address -> emails.enqueue(new NewEmail(notificationId, userId, address, type,
-                template, toJson(data), sourceMessageId), now));
-    }
-
-    /** Email người nhận: user_directory trước, thiếu thì hỏi auth-service rồi lưu lại. */
-    private Optional<String> email(UUID userId, Instant now) {
-        Optional<String> cached = directory.email(userId);
-        if (cached.isPresent()) return cached;
-        return profiles.find(userId).map(profile -> {
-            String address = profile.email().trim().toLowerCase(Locale.ROOT);
-            directory.saveIfAbsent(userId, address, limit(profile.displayName(), 50), now);
-            return address;
-        });
-    }
-
-    private String toJson(Map<String, Object> data) {
-        try {
-            return json.writeValueAsString(data);
-        } catch (JsonProcessingException error) {
-            throw new IllegalStateException("Không ghi được template_data", error);
-        }
-    }
-
-    private static String limit(String text, int max) {
-        return text.length() <= max ? text : text.substring(0, max - 1) + "…";
+        recipients.enqueueIfEnabled(event.userId(), NotificationType.TEAM_MEMBER_REMOVED, notificationId,
+                "team-member-removed", data, event.messageId(), now);
     }
 }

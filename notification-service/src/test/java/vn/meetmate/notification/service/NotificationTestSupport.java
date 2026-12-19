@@ -30,7 +30,7 @@ final class NotificationTestSupport {
 
     static void clear(JdbcTemplate db) {
         for (String table : new String[]{"email_deliveries", "notifications", "notification_preferences",
-                "user_directory", "processed_events"}) {
+                "user_directory", "processed_events", "meeting_reminders"}) {
             db.update("DELETE FROM " + table);
         }
     }

@@ -8,6 +8,7 @@ import vn.meetmate.notification.common.NotificationType;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Map;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -38,6 +39,26 @@ public class EmailDeliveryQueries {
                 .addValue("toEmail", email.toEmail()).addValue("type", email.type().name())
                 .addValue("templateKey", email.templateKey()).addValue("templateData", email.templateData())
                 .addValue("sourceMessageId", email.sourceMessageId().toString()).addValue("at", Timestamp.from(at)));
+    }
+
+    /** Email lời mời nhóm gửi tới người chưa có tài khoản (user_id NULL), mới nhất trước. */
+    public record PendingInvitation(UUID sourceMessageId, String templateData, Instant createdAt) {}
+
+    /** Lời mời nhóm tới email này khi chưa có tài khoản, tạo từ since trở đi (V05: lời mời hiệu lực 7 ngày). */
+    public List<PendingInvitation> pendingInvitations(String email, Instant since) {
+        return jdbc.query("""
+                SELECT source_message_id, template_data, created_at FROM email_deliveries
+                WHERE to_email = :email AND type = 'TEAM_INVITED' AND user_id IS NULL AND created_at >= :since
+                ORDER BY created_at DESC, id
+                """, new MapSqlParameterSource().addValue("email", email).addValue("since", Timestamp.from(since)),
+                (row, index) -> new PendingInvitation(UUID.fromString(row.getString("source_message_id")),
+                        row.getString("template_data"), row.getTimestamp("created_at").toInstant()));
+    }
+
+    /** Dọn email_deliveries tạo trước before (README DB notification: giữ 30 ngày); trả số dòng đã xóa. */
+    public int deleteCreatedBefore(Instant before, int limit) {
+        return jdbc.update("DELETE FROM email_deliveries WHERE created_at < :before LIMIT :limit",
+                new MapSqlParameterSource().addValue("before", Timestamp.from(before)).addValue("limit", limit));
     }
 
     /** Khóa một email PENDING đến hạn; instance khác bỏ qua dòng đang bị khóa. Gọi trong transaction. */

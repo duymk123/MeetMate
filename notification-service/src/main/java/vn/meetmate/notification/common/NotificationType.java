@@ -8,7 +8,13 @@ package vn.meetmate.notification.common;
 public enum NotificationType {
     TEAM_INVITED(true),
     TEAM_MEMBER_JOINED(false),
-    TEAM_MEMBER_REMOVED(true);
+    TEAM_MEMBER_REMOVED(true),
+    MEETING_SCHEDULED(true),
+    /** Chỉ gửi email khi đổi giờ (08-notification.md); tắt email loại này thì không gửi cả khi đổi giờ. */
+    MEETING_UPDATED(true),
+    MEETING_CANCELLED(true),
+    /** Chỉ trong app. */
+    MEETING_REMINDER(false);
 
     private final boolean emailByDefault;
 

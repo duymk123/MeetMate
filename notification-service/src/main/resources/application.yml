@@ -119,6 +119,16 @@ meetmate:
   kafka:
     # Test tắt để không cần broker; chạy thật luôn bật.
     listener-auto-startup: ${MEETMATE_KAFKA_LISTENER_AUTO_STARTUP:true}
+  realtime:
+    # Origin được mở /ws/realtime, cách nhau dấu phẩy, không dùng *. Mặc định là Vite dev của desktop, giống CORS
+    # của gateway. Origin của bản desktop đóng gói chốt lúc đóng gói (docs/architecture/desktop.md).
+    allowed-origins: ${REALTIME_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+  reminders:
+    # Chu kỳ quét meeting_reminders đến hạn (MEETING_REMINDER 15 phút trước giờ họp).
+    scan-delay-ms: ${REMINDER_SCAN_DELAY_MS:30000}
+  cleanup:
+    # Dọn thông báo, email, lịch nhắc hết hạn mỗi ngày, giờ Việt Nam. "-" để tắt.
+    cron: ${CLEANUP_CRON:0 30 3 * * *}
 
 ---
 # Dữ liệu demo cho dev (docs/local-development.md, mục "Tài khoản demo"). Không bật ở môi trường thật.
