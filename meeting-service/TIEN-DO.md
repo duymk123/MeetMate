@@ -16,18 +16,18 @@ Việc nền không có dòng riêng trên file chia việc. Người phụ trá
 
 | Mã | Giai đoạn | Việc | Ưu tiên | Trạng thái |
 |---|---|---|---|---|
-| NEN-MEET-01 | 1 | Xử lý thành viên bị xóa khỏi nhóm | M | Chưa bắt đầu |
-| NEN-MEET-02 | 2 | API nội bộ meetings | M | Chưa bắt đầu |
+| NEN-MEET-01 | 1 | Xử lý thành viên bị xóa khỏi nhóm | M | Chờ review |
+| NEN-MEET-02 | 2 | API nội bộ meetings | M | Chờ review |
 
 ### NEN-MEET-01 Xử lý thành viên bị xóa khỏi nhóm
 
 Consumer `team.member-removed`: bỏ người khỏi cuộc họp chưa kết thúc. Cần bảng `meetings`, `meeting_participants` của UC-MEET-01 trước. Làm sớm ở giai đoạn 1 với message mẫu, ghép với team-service thật ở giai đoạn 2.
 
-- [ ] Consumer nghe topic `team.member-removed`, dedup bằng `processed_events`
-- [ ] Chuyển người đó sang `REMOVED` ở mọi cuộc họp `SCHEDULED`, `LIVE`, `PAUSED` của nhóm
-- [ ] Cuộc họp đang diễn ra thì phát `participant.left` lý do `REMOVED` qua outbox
-- [ ] Payload sai hợp đồng đi thẳng `meeting.dlq`; lỗi tạm thời retry 1, 2, 4 giây rồi vào DLQ (docs/kafka/events.md)
-- [ ] Test bằng [team.member-removed.json](../docs/kafka/samples/team.member-removed.json), gửi lặp cùng message không đổi dữ liệu lần hai
+- [x] Consumer nghe topic `team.member-removed`, dedup bằng `processed_events`
+- [x] Chuyển người đó sang `REMOVED` ở mọi cuộc họp `SCHEDULED`, `LIVE`, `PAUSED` của nhóm
+- [x] Cuộc họp đang diễn ra thì phát `participant.left` lý do `REMOVED` qua outbox
+- [x] Payload sai hợp đồng đi thẳng `meeting.dlq`; lỗi tạm thời retry 1, 2, 4 giây rồi vào DLQ (docs/kafka/events.md)
+- [x] Test bằng [team.member-removed.json](../docs/kafka/samples/team.member-removed.json), gửi lặp cùng message không đổi dữ liệu lần hai
 
 Xong khi test consumer qua và gửi message mẫu vào Kafka thấy dữ liệu đổi đúng. Minh phát sự kiện ở UC-TEAM-04, UC-TEAM-05.
 
@@ -41,9 +41,9 @@ Nam, Trường, Minh gọi các API này. Endpoint và bên được gọi theo 
 | `GET /internal/meetings/{meetingId}/participants/{userId}` | ai-service, focus-service, notification-service |
 | `GET /internal/meetings/viewable` | ai-service |
 
-- [ ] Ba endpoint trả đúng schema trong OpenAPI
-- [ ] Chỉ nhận token `client_credentials` của service có trong `x-allowed-callers`, service khác bị 403
-- [ ] Test controller cho trường hợp đúng, cuộc họp không tồn tại, bên gọi sai
+- [x] Ba endpoint trả đúng schema trong OpenAPI
+- [x] Chỉ nhận token `client_credentials` của service có trong `x-allowed-callers`, service khác bị 403
+- [x] Test controller cho trường hợp đúng, cuộc họp không tồn tại, bên gọi sai
 
 Xong khi `.\mvnw.cmd -pl meeting-service verify` qua và Nam gọi được từ ai-service (hoặc từ mock).
 
@@ -58,9 +58,9 @@ Mã việc lấy theo file chia việc. Cột "Cần nền" là việc nền ph�
 | DUY-03 | UC-MEET-03 | Xem lịch và danh sách cuộc họp | 1 | Đã merge | |
 | DUY-06 | UC-MEET-04 | Đọc và đồng ý điều khoản ghi âm, giám sát | 2 | Đã merge | |
 | DUY-07 | UC-MEET-05 | Tham gia cuộc họp | 2 | Đã merge | |
-| DUY-08 | UC-MEET-06 | Bắt đầu cuộc họp | 2 | Chờ review | |
-| DUY-09 | UC-MEET-07 | Tạm dừng, tiếp tục ghi âm | 2 | Chờ review | |
-| DUY-10 | UC-MEET-09 | Kết thúc cuộc họp | 2 | Chờ review | |
+| DUY-08 | UC-MEET-06 | Bắt đầu cuộc họp | 2 | Đã merge | |
+| DUY-09 | UC-MEET-07 | Tạm dừng, tiếp tục ghi âm | 2 | Đã merge | |
+| DUY-10 | UC-MEET-09 | Kết thúc cuộc họp | 2 | Đã merge | |
 | DUY-13 | UC-MEET-08 | Đánh dấu thời điểm quan trọng | 3 | Chưa bắt đầu | |
 | DUY-14 | UC-SUM-01 | Tự động tạo tóm tắt sau họp | 3 | Chưa bắt đầu | |
 | DUY-15 | UC-SUM-02 | Xem biên bản | 3 | Chưa bắt đầu | |
@@ -91,3 +91,6 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | 2026-12-19 | Duy | DUY-08 | `POST /api/v1/meetings/{id}/start` (`MeetingLifecycleController`, `MeetingLifecycleServiceImpl`): chỉ chủ trì; kiểm SCHEDULED (409 `INVALID_STATE` kèm `currentStatus`), giờ mở V06 (409 `MEETING_NOT_OPEN_YET` kèm `opensAt`), chủ trì đồng ý bản hiện tại (409 `CONSENT_REQUIRED`), chủ trì đang JOINED (409 `HOST_NOT_JOINED`, mã mới); SCHEDULED sang LIVE bằng cập nhật có điều kiện, `started_at`, `auto_end_at` cộng `meetmate.lifecycle.max-duration-minutes` (V07, 240), tăng `version`; outbox `meeting.started` với `participants[]` trừ REMOVED. Kiểm: `.\mvnw.cmd -pl meeting-service clean verify` qua 144 test. Chưa chạy trên MySQL `meeting-db` thật, nên các câu JPQL và native query mới chưa được kiểm lúc khởi động; chưa chạy qua Gateway và Keycloak |
 | 2026-12-19 | Duy | DUY-09 | `POST /pause`, `POST /resume`: chỉ chủ trì, LIVE và PAUSED đổi qua lại bằng cập nhật có điều kiện, tăng `version`; entity `MeetingPause`, mốc `paused_at_ms`, `resumed_at_ms` tính mili giây từ `started_at`; outbox `meeting.paused`, `meeting.resumed` (`meetingVersion`, `offsetMs`, `changedBy`). `pauses` trong MeetingDetail giờ đọc từ `meeting_pauses`. Kiểm và phần chưa chạy như dòng DUY-08 |
 | 2026-12-19 | Duy | DUY-10 | `POST /end`: chỉ chủ trì; LIVE hoặc PAUSED sang ENDED (`HOST_ENDED`), mọi người JOINED sang LEFT không phát `participant.left`, khoảng tạm dừng còn mở giữ `resumed_at_ms` null; outbox `meeting.ended` gồm `agenda`, `participants[]` (trừ người REMOVED trước `started_at`), `bookmarks` đọc thẳng `meeting_bookmarks`, `pauses`, `focusPolicy`, `transcriptRetentionDays`, `recordingId` null. Đã ENDED thì trả 200 trạng thái hiện tại, kể cả khi thua scheduler. `MeetingAutoEndScheduler` mỗi 30 giây kết thúc cuộc họp LIVE, PAUSED có `auto_end_at <= now`, lý do `MAX_DURATION`, mỗi cuộc họp một transaction. Nhắc trước 10 phút do desktop làm theo `autoEndAt`. Chưa tạo dòng `minutes` (để UC-SUM-01). Kiểm và phần chưa chạy như dòng DUY-08 |
+| 2026-12-19 | Duy | DUY-08, DUY-09, DUY-10 | PR #15 đã merge vào `main` |
+| 2026-12-19 | Duy | NEN-MEET-02 | `InternalMeetingController`, `InternalMeetingServiceImpl`: `GET /internal/meetings/{id}` (`InternalMeeting`, `participants` gồm cả REMOVED kèm `status`), `GET /internal/meetings/{id}/participants/{userId}` (`InternalParticipant`, `consentValid` theo `termsVersion` hiện tại, 404 `NOT_A_PARTICIPANT` là mã mới), `GET /internal/meetings/viewable` (ENDED, được mời, chưa REMOVED). Quyền theo `x-allowed-callers` đã có trong `SecurityConfig`, có test 403 cho service sai và cho token người dùng. Kiểm: `.\mvnw.cmd -pl meeting-service clean verify` qua 168 test; native query `findViewableIds` chạy được trên MySQL 8.4 dựng từ `V1__init.sql`. Chưa gọi thử từ ai-service thật |
+| 2026-12-19 | Duy | NEN-MEET-01 | `TeamEventsListener` nghe `team.member-removed` qua `EventDecoder`, `TeamMembershipServiceImpl` claim `processed_events` trong cùng transaction. Khóa từng cuộc họp FOR SHARE theo thứ tự id, chuyển người đó sang REMOVED ở cuộc họp SCHEDULED, LIVE, PAUSED; cuộc họp đang diễn ra phát `participant.left` lý do REMOVED, kể cả cho người chưa vào phòng. Chủ trì rời nhóm (người dùng chọn phương án 1): cuộc họp SCHEDULED bị hủy (`meeting.cancelled`, `cancelledBy` là `removedBy`), LIVE, PAUSED kết thúc với `EndReason` mới `HOST_REMOVED`. Đã sửa OpenAPI, events.md, init.sql, database README, 02-team.md, 03-meeting.md (UC-MEET-09 A3), thêm `V2__end_reason_host_removed.sql`. Kiểm: `clean verify` qua 168 test; V1 rồi V2 chạy được trên MySQL 8.4 trong container tạm. Chưa chạy với Kafka thật; các câu JPQL mới chưa được kiểm lúc khởi động |

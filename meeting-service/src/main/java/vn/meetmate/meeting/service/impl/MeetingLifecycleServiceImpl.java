@@ -192,8 +192,9 @@ public class MeetingLifecycleServiceImpl implements MeetingLifecycleService {
     /**
      * UC-MEET-09 bước 2: LIVE hoặc PAUSED sang ENDED, người JOINED sang LEFT (không phát participant.left), ghi
      * outbox meeting.ended. Khoảng tạm dừng còn mở giữ resumedAtMs null. Trả false khi cuộc họp đã đổi trạng thái.
+     * Phải chạy trong transaction của bên gọi; TeamMembershipServiceImpl dùng khi chủ trì rời nhóm.
      */
-    private boolean endMeeting(UUID meetingId, EndReason reason, Instant now) {
+    boolean endMeeting(UUID meetingId, EndReason reason, Instant now) {
         if (meetings.end(meetingId, now, reason) == 0) {
             return false;
         }

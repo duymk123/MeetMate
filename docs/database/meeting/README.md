@@ -94,6 +94,7 @@ erDiagram
 | `uk_minutes_versions_generation` | `summary.generated` gửi lặp không tạo hai phiên bản |
 | `CHECK (published_version_number <= latest_version_number)` | Phiên bản phát hành phải có thật |
 | `CHECK (reprocess_count BETWEEN 0 AND 5)` | V11. Giá trị nằm cả ở cấu hình; đổi V11 thì cần migration sửa CHECK |
+| `CHECK (end_reason ...)` có `HOST_REMOVED` | Chủ trì rời nhóm khi cuộc họp đang diễn ra (NEN-MEET-01). `init.sql` đã ghi giá trị mới; database tạo từ V1 được `V2__end_reason_host_removed.sql` thay CHECK cũ bằng `chk_meetings_end_reason` |
 
 ## Quy tắc đọc
 

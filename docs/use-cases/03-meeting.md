@@ -348,6 +348,7 @@ Luồng thay thế:
 
 - A1. Tự kết thúc: scheduler của meeting-service tìm cuộc họp `LIVE` hoặc `PAUSED` quá V07, làm bước 2 đến 5 với lý do `MAX_DURATION`. Chủ trì nhận thông báo trước 10 phút.
 - A2. Chủ trì mất kết nối: cuộc họp vẫn `LIVE`. Người tham gia khác vẫn gửi audio. Chủ trì vào lại và kết thúc như luồng chính, hoặc A1 xảy ra.
+- A3. Chủ trì rời nhóm hoặc bị xóa khỏi nhóm (UC-TEAM-04, UC-TEAM-05): meeting-service làm bước 2 đến 5 với lý do `HOST_REMOVED`. Cuộc họp `SCHEDULED` của chủ trì đó bị hủy như UC-MEET-02 A1.
 
 Ngoại lệ:
 
