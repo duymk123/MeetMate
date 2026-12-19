@@ -8,6 +8,7 @@ import org.springframework.stereotype.Repository;
 import vn.meetmate.focus.dto.response.CatalogItem;
 
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -49,6 +50,19 @@ public class AppCatalogQueries {
         return new HashSet<>(jdbc.queryForList(
                 "SELECT item_key FROM app_catalog_items WHERE active = TRUE AND item_key IN (:keys)",
                 Map.of("keys", keys), String.class));
+    }
+
+    /** Tên hiển thị theo khóa, gồm cả mục đã tắt để cảnh báo cũ vẫn hiện được tên. */
+    public Map<String, String> displayNames(Collection<String> keys) {
+        if (keys.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, String> names = new HashMap<>();
+        jdbc.query("SELECT item_key, display_name FROM app_catalog_items WHERE item_key IN (:keys)",
+                Map.of("keys", keys), row -> {
+                    names.put(row.getString("item_key"), row.getString("display_name"));
+                });
+        return names;
     }
 
     private List<String> strings(String value) {

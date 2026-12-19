@@ -230,6 +230,7 @@ paths:
       tags: [Disputes]
       operationId: acknowledgeWarning
       summary: Người bị cảnh báo xác nhận (RAISED sang ACKNOWLEDGED)
+      description: 'Quyền: chủ cảnh báo, người khác nhận 404. Cảnh báo đã bị xóa theo BR-FOCUS-05 trả 404, áp dụng cho cả ba API ở nhóm này.'
       x-use-cases: [UC-FOCUS-06]
       responses:
         '200':
@@ -240,7 +241,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/InvalidState' }
-        '410': { $ref: '#/components/responses/ReportExpired' }
 
   /api/v1/focus/warnings/{warningId}/disputes:
     parameters:
@@ -249,7 +249,7 @@ paths:
       tags: [Disputes]
       operationId: disputeWarning
       summary: Giải trình một cảnh báo
-      description: 'Quyền: chủ cảnh báo, trạng thái `RAISED` hoặc `ACKNOWLEDGED`, còn hạn giải trình. Mỗi cảnh báo một lần.'
+      description: 'Quyền: chủ cảnh báo, trạng thái `RAISED` hoặc `ACKNOWLEDGED`, còn hạn giải trình. Mỗi cảnh báo một lần. Phát `focus.warning-disputed`.'
       x-use-cases: [UC-FOCUS-07]
       requestBody:
         required: true
@@ -259,7 +259,7 @@ paths:
               type: object
               required: [reason]
               properties:
-                reason: { type: string, minLength: 10, maxLength: 1000 }
+                reason: { type: string, minLength: 10, maxLength: 1000, description: Đếm sau khi bỏ khoảng trắng hai đầu }
       responses:
         '201':
           description: Cảnh báo `DISPUTED`
@@ -270,11 +270,10 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: '`DISPUTE_WINDOW_CLOSED`, `DISPUTE_ALREADY_EXISTS`, `INVALID_STATE`'
+          description: '`DISPUTE_WINDOW_CLOSED`, `DISPUTE_ALREADY_EXISTS`, `INVALID_STATE` (chưa có báo cáo)'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
-        '410': { $ref: '#/components/responses/ReportExpired' }
 
   /api/v1/focus/warnings/{warningId}/dispute-resolution:
     parameters:
@@ -283,7 +282,7 @@ paths:
       tags: [Disputes]
       operationId: resolveDispute
       summary: Chủ trì giữ hoặc bỏ cảnh báo đã giải trình
-      description: 'Quyền: chủ trì cuộc họp. Phát `focus.dispute-resolved`. Bỏ cảnh báo thì báo cáo của người đó được tính lại.'
+      description: 'Quyền: chủ trì cuộc họp. Người từng được giám sát trong cuộc họp nhận 403, người ngoài nhận 404. Phát `focus.dispute-resolved`. Bỏ cảnh báo thì báo cáo của người đó được tính lại.'
       x-use-cases: [UC-FOCUS-08]
       requestBody:
         required: true
@@ -308,11 +307,10 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: '`DISPUTE_REVIEW_CLOSED`, `INVALID_STATE`'
+          description: '`DISPUTE_REVIEW_CLOSED`, `INVALID_STATE` (cảnh báo không `DISPUTED`)'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
-        '410': { $ref: '#/components/responses/ReportExpired' }
 
   /api/v1/focus/app-catalog:
     get:
@@ -895,7 +893,7 @@ components:
           allOf:
             - $ref: '#/components/schemas/ParticipantReport'
           nullable: true
-          description: null khi cuộc họp chưa kết thúc
+          description: null khi chưa có báo cáo, hoặc người này không có khoảng nào được giám sát
         disputeDeadline: { type: string, format: date-time, nullable: true }
         warnings:
           type: array
@@ -913,7 +911,7 @@ components:
               meetingId: { type: string, format: uuid }
               meetingTitle: { type: string }
               endedAt: { type: string, format: date-time, nullable: true }
-              warningCount: { type: integer }
+              warningCount: { type: integer, description: Không tính cảnh báo DISMISSED }
               disputeDeadline: { type: string, format: date-time, nullable: true }
         page:
           type: object

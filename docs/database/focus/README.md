@@ -72,7 +72,7 @@ erDiagram
 |---|---|---|
 | `focus_settings` | Ngưỡng theo mức, thời hạn giải trình | Một dòng `global`, seed trong migration với V14 cho `MEDIUM` |
 | `app_catalog_items` | Danh mục ứng dụng | Seed các mục nhóm `MEETING` với `is_system = TRUE` |
-| `meeting_focus_policies` | Chính sách đã khóa của cuộc họp | Tạo khi nhận `meeting.started`; cuộc họp tắt giám sát vẫn có dòng với `enabled = FALSE` để từ chối mở phiên |
+| `meeting_focus_policies` | Chính sách đã khóa của cuộc họp | Tạo khi nhận `meeting.started`; cuộc họp tắt giám sát vẫn có dòng với `enabled = FALSE` để từ chối mở phiên. `meeting_pauses` chép `pauses` của `meeting.ended` để tính lại báo cáo khi bỏ cảnh báo |
 | `focus_sessions` | Phiên giám sát từng người | `monitored_seconds` cộng dồn khi phiên rời `ACTIVE` |
 | `focus_self_pauses` | Khoảng tự tạm dừng | Mỗi phiên tối đa một khoảng mở |
 | `focus_warnings` | Cảnh báo | `duration_sec` là generated column |
@@ -90,10 +90,12 @@ erDiagram
 | Mở phiên | Kiểm `meeting_focus_policies.enabled` và `meeting_status <> 'ENDED'`. Đã có phiên của người này thì mở lại (`CLOSED` sang `ACTIVE`) |
 | Nhận cảnh báo | `INSERT` với `uk_focus_warnings_client_event`; trùng thì trả cảnh báo đã có (200 thay vì 201) |
 | Số liệu trực tiếp | Đếm `focus_sessions` `ACTIVE` và người có cảnh báo `ended_at IS NULL`; tăng `live_sequence` trong cùng transaction rồi ghi outbox |
-| `participant.left`, `meeting.ended` | Đóng phiên, đóng khoảng tự tạm dừng, đặt `ended_at` cho cảnh báo còn mở bằng thời điểm của message |
+| `participant.left`, `meeting.ended` | Đóng phiên, đóng khoảng tự tạm dừng, đặt `ended_at` cho cảnh báo còn mở bằng thời điểm của message. `meeting.ended` ghi thêm `meeting_ended_at` và `meeting_pauses` |
 | Tạo báo cáo | Sau `meeting.ended`: tính `focus_participant_reports` từ phiên, khoảng tự tạm dừng, cảnh báo và `pauses` của message (trừ thời gian cuộc họp `PAUSED`), ghi `focus_reports`, ghi outbox `focus.report-ready`. Công thức ở [focus-engine.md](../../architecture/focus-engine.md#tỉ-lệ-tập-trung) |
-| Chủ trì bỏ cảnh báo (`DISMISS`) | Tính lại dòng `focus_participant_reports` của người đó trong cùng transaction với `warning_disputes` |
+| Chủ trì bỏ cảnh báo (`DISMISS`) | Khóa rồi tính lại dòng `focus_participant_reports` của người đó trong cùng transaction với `warning_disputes`. Transaction dùng `READ COMMITTED`: bỏ hai cảnh báo của một người cùng lúc thì lần sau phải thấy kết quả lần trước |
+| Giải trình khi chưa có dòng `focus_reports` | Từ chối với `INVALID_STATE`: hạn giải trình tính từ khi có báo cáo |
 | Hết `dispute_deadline` | Từ chối giải trình mới (`DISPUTE_WINDOW_CLOSED`) bằng cách so thời gian, không cần job |
+| Hết `review_deadline`, job chưa chạy | Vẫn cho xem. Xử lý giải trình trả `DISPUTE_REVIEW_CLOSED`. Chỉ trả `FOCUS_REPORT_EXPIRED` khi `purged_at` có giá trị |
 | Hết `review_deadline` | Job tính `anonymous_summary` (bỏ cảnh báo `DISMISSED` và `DISPUTED` chưa xử lý), xóa cứng `focus_participant_reports`, `focus_self_pauses`, rồi `focus_sessions` (kéo theo cảnh báo và giải trình), đặt `purged_at` |
 
 ## Ánh xạ

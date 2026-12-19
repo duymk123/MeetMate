@@ -4,6 +4,8 @@ import { LoginPage } from '@/app/auth/login-page'
 import { RegisterPage } from '@/app/auth/register-page'
 import { NotFoundPage } from '@/app/errors/not-found-page'
 import { RouteError } from '@/app/errors/route-error'
+import { MyFocusMeetingPage } from '@/app/focus/my-focus-meeting-page'
+import { MyFocusPage } from '@/app/focus/my-focus-page'
 import { GuestOnly, RequireAuth } from '@/app/guards'
 import { AppLayout } from '@/app/layouts/app-layout'
 import { AuthLayout } from '@/app/layouts/auth-layout'
@@ -45,6 +47,8 @@ export const routes: RouteObject[] = [
               { path: 'teams', element: <TeamsPage /> },
               { path: 'teams/:teamId', element: <TeamDetailPage /> },
               { path: 'teams/:teamId/settings', element: <TeamSettingsPage /> },
+              { path: 'focus/me', element: <MyFocusPage /> },
+              { path: 'focus/me/:meetingId', element: <MyFocusMeetingPage /> },
               { path: 'settings/profile', element: <ProfilePage /> },
             ],
           },

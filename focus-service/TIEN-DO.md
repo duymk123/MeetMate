@@ -39,9 +39,9 @@ Mã việc lấy theo file chia việc. Cột "Cần nền" là việc nền ph�
 | TRUONG-06 | UC-FOCUS-02 | Theo dõi tín hiệu tập trung trên máy | 4 | Chưa bắt đầu | NEN-MEET-02 (meeting-service); NEN-DESK-01 (desktop-app) |
 | TRUONG-08 | UC-FOCUS-04 | Gửi cảnh báo khi vi phạm kéo dài, chủ trì thấy số người mất tập trung | 4 | Chưa bắt đầu | NEN-MEET-02 |
 | TRUONG-09 | UC-FOCUS-05 | Xem báo cáo tập trung của cuộc họp | 4 | Chưa bắt đầu | |
-| TRUONG-10 | UC-FOCUS-06 | Xem dữ liệu giám sát của bản thân | 4 | Chưa bắt đầu | |
-| TRUONG-11 | UC-FOCUS-07 | Giải trình một cảnh báo | 4 | Chưa bắt đầu | |
-| TRUONG-12 | UC-FOCUS-08 | Xử lý giải trình | 4 | Chưa bắt đầu | |
+| TRUONG-10 | UC-FOCUS-06 | Xem dữ liệu giám sát của bản thân | 4 | Chờ review | |
+| TRUONG-11 | UC-FOCUS-07 | Giải trình một cảnh báo | 4 | Chờ review | |
+| TRUONG-12 | UC-FOCUS-08 | Xử lý giải trình | 4 | Chờ review | |
 | TRUONG-15 | UC-ADM-03 | Cấu hình ngưỡng giám sát mặc định và danh mục ứng dụng | 5 | Chưa bắt đầu | |
 | TRUONG-16 | UC-ADM-04 | Cấu hình thời gian lưu dữ liệu | 5 | Chưa bắt đầu | |
 
@@ -57,3 +57,4 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 |---|---|---|---|
 | 2026-12-13 | Trường | | Tạo file tiến độ. Repo mới có khung service, chưa có entity nghiệp vụ |
 | 2026-12-18 | Trường | NEN-FOCUS-01 | `GET /internal/app-catalog/items?keys=`: tối đa 50 khóa (quá thì 400 `VALIDATION_ERROR`), trả `found` và `missing` theo thứ tự gửi, khóa lặp chỉ trả một lần, so khớp đúng chữ hoa thường. Chỉ mục `active = TRUE` tính là có (UC-ADM-03: mục đã xóa thì ngoại lệ tự mất). Chỉ `SVC_TEAM`, service khác và token người dùng 403. Migration `V2__seed_catalog.sql`: dòng `focus_settings` `global` theo mục "Ngưỡng theo mức (V14)" của focus-engine.md, 17 mục danh mục seed của focus-engine.md, 3 mục `MEETING` có `is_system = TRUE`. Làm sớm phần đọc của `GET /api/v1/focus/app-catalog` (TRUONG-06) vì SCR-07 cần cho UC-TEAM-06: trả `catalogVersion` và mục đang dùng, `ETag` theo `catalogVersion`, `If-None-Match` trùng thì 304. Kiểm: `.\mvnw.cmd -pl focus-service verify` qua 9 test (H2 chế độ MySQL, dựng bảng từ V1 và chạy V2). Chưa chạy migration trên MySQL `focus-db` thật vì Docker chưa bật. Tên tiến trình trong seed chép từ tài liệu, chưa kiểm trên máy thật |
+| 2026-12-19 | Trường | TRUONG-10, TRUONG-11, TRUONG-12 | `GET /focus/me/meetings`, `GET /focus/me/meetings/{meetingId}`, `POST /focus/warnings/{id}/acknowledge`, `/disputes`, `/dispute-resolution`. Bỏ cảnh báo thì tính lại số liệu của người đó trong cùng transaction (`FocusReportCalculator`, dùng lại được cho TRUONG-09), khóa dòng báo cáo để hai quyết định song song không đè nhau. Ghi outbox `focus.warning-disputed`, `focus.dispute-resolved`. Migration V3 thêm `meeting_pauses` vào `meeting_focus_policies`. Đã chạy `./mvnw -pl focus-service verify` (29 test) và chạy V1 đến V3 cùng các API trên MySQL 8.4 thật. Chưa có: dữ liệu thật do TRUONG-05, 06, 08, 09 tạo ra (test tự chèn); notification-service chưa nghe hai topic này nên mới kiểm tới dòng outbox |
