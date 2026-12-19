@@ -81,6 +81,17 @@ describe('shouldGrantPermission', () => {
     }
   })
 
+  it('display-capture chỉ cấp trong lượt cho phép thu âm hệ thống, từ nguồn giao diện', () => {
+    expect(shouldGrantPermission('display-capture', 'http://localhost:5173/#/meetings/1', dev)).toBe(false)
+    expect(shouldGrantPermissionCheck('display-capture', 'file:///', packaged)).toBe(false)
+    expect(shouldGrantPermission('display-capture', 'http://localhost:5173/#/meetings/1', dev, true)).toBe(true)
+    expect(shouldGrantPermissionCheck('display-capture', 'file:///', packaged, true)).toBe(true)
+    expect(shouldGrantPermission('display-capture', 'https://evil.example/', dev, true)).toBe(false)
+    expect(shouldGrantPermissionCheck('display-capture', 'https://evil.example', dev, true)).toBe(false)
+    // Lượt cho phép không mở thêm quyền nào khác.
+    expect(shouldGrantPermission('geolocation', 'http://localhost:5173/', dev, true)).toBe(false)
+  })
+
   it('lần hỏi lại quyền media theo origin', () => {
     expect(shouldGrantPermissionCheck('media', 'file:///', packaged)).toBe(true)
     expect(shouldGrantPermissionCheck('media', 'https://evil.example', dev)).toBe(false)

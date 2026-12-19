@@ -36,3 +36,10 @@ export const trayUnreadParamsSchema = z.strictObject({
   count: z.number().int().min(0).max(1_000_000),
 })
 export type TrayUnreadParams = z.infer<typeof trayUnreadParamsSchema>
+
+// capture:loopback-allow. Ngay trước getDisplayMedia ở HOST_LOOPBACK (mục "Thu âm" của desktop.md): main cho phép
+// đúng một lần trong ít giây. Main không biết cuộc họp có phải HOST_LOOPBACK không; `meetingId` chỉ để kiểm dạng.
+export const loopbackAllowParamsSchema = z.strictObject({
+  meetingId: z.guid(),
+})
+export type LoopbackAllowParams = z.infer<typeof loopbackAllowParamsSchema>
