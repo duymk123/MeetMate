@@ -253,6 +253,15 @@ Khi chạy STT:
 - Tắt bớt ứng dụng đang dùng GPU (trình duyệt nhiều tab, ứng dụng chat có tăng tốc phần cứng). Xem cột GPU Memory trong `nvidia-smi`.
 - Lỗi `CUDA out of memory`: đặt `DIARIZATION_DEVICE=cpu` để pyannote chạy CPU, hoặc giảm `STT_MODEL`.
 
+### Xem lại phiên âm và nghe audio (NAM-04)
+
+Mở `/meetings/{meetingId}` trong desktop với tài khoản được mời vào cuộc họp đã kết thúc. Thêm `?segmentId={segmentId}` để cuộn đến đoạn bằng chứng. Nút **Nghe** chỉ xin URL khi bấm. Sau khi URL hết hạn, bấm lại để lấy URL mới.
+
+- `MINIO_ENDPOINT` là địa chỉ ai-service đọc và ghi object trong mạng Docker. `MINIO_PUBLIC_ENDPOINT` là địa chỉ ký URL, mặc định `http://localhost:9000`. Đặt cùng nguồn với `VITE_MINIO_PUBLIC_URL` lúc build desktop. Khi chạy trên máy khác, dùng địa chỉ máy chủ mà desktop truy cập được.
+- Đoạn trực tiếp dùng PCM mono 16 kHz. Nghe lại file nhập cần `ffmpeg` trong PATH của ai-service, image Docker đã có sẵn. File WAV tạm trong `meetmate-audio/playback/` được quét dọn mỗi phút theo mốc hết hạn. Không đưa URL ký vào log hay ảnh chụp lỗi.
+- Trong `ai-service`, chạy `python -m pytest tests/test_playback.py -q`. Để chạy cả bài tích hợp, dùng MySQL thử riêng, đặt `DB_URL` trỏ tới đó rồi chạy `python -m alembic upgrade head`. Đặt `NAM04_TEST_DB_URL` bằng `DB_URL`, `NAM04_TEST_S3` trỏ tới MinIO thử và cấu hình `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`. Bài kiểm tạo bucket tên ngẫu nhiên rồi dọn bucket đó.
+- Từ gốc repo chạy `npm --prefix desktop-app test -- review-page csp.test` để kiểm SCR-12 và chính sách nguồn phát audio.
+
 ### Máy demo
 
 Một trong 4 laptop. Máy này chạy toàn bộ hệ thống với file compose GPU và không dùng để tham gia cuộc họp demo.

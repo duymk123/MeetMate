@@ -46,7 +46,7 @@ describe('buildCsp', () => {
         "worker-src 'self' blob:; " +
         "connect-src 'self' http://localhost:8080 ws://localhost:8080; " +
         "img-src 'self' data: blob: http://localhost:9000; " +
-        "media-src 'self' blob:; " +
+        "media-src 'self' blob: http://localhost:9000; " +
         "style-src 'self' 'unsafe-inline'; " +
         "object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
     )

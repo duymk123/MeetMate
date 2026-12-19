@@ -31,6 +31,7 @@ class Settings(BaseSettings):
     team_service_url: str = "http://localhost:8082"
 
     minio_endpoint: str = "localhost:9000"
+    minio_public_endpoint: str = ""
     minio_access_key: str = "meetmate"
     minio_secret_key: str = "meetmate_dev_password"
     minio_audio_bucket: str = "meetmate-audio"

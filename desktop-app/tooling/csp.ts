@@ -9,7 +9,7 @@ export const DEFAULT_MINIO_PUBLIC_URL = 'http://localhost:9000'
 export interface BackendOrigins {
   apiOrigin: string
   wsOrigin: string
-  /** Nơi tải ảnh đại diện bằng URL ký tạm (UC-AUTH-05), chỉ mở cho img-src. */
+  /** Nguồn MinIO duy nhất cho ảnh đại diện và audio ký tạm. */
   avatarOrigin: string
 }
 
@@ -64,7 +64,7 @@ export function buildCsp({ apiOrigin, wsOrigin, avatarOrigin, devServerOrigin }:
     "worker-src 'self' blob:",
     `connect-src ${connectSrc.join(' ')}`,
     `img-src 'self' data: blob: ${avatarOrigin}`,
-    "media-src 'self' blob:",
+    `media-src 'self' blob: ${avatarOrigin}`,
     "style-src 'self' 'unsafe-inline'",
     "object-src 'none'",
     "base-uri 'none'",

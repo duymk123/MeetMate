@@ -80,12 +80,14 @@ script-src 'self' 'wasm-unsafe-eval';
 worker-src 'self' blob:;
 connect-src 'self' <API_BASE_URL> <WS_BASE_URL>;
 img-src 'self' data: blob: <MINIO_PUBLIC_URL>;
-media-src 'self' blob:;
+media-src 'self' blob: <MINIO_PUBLIC_URL>;
 style-src 'self' 'unsafe-inline';
 object-src 'none'; base-uri 'none'; frame-ancestors 'none'
 ```
 
-`wasm-unsafe-eval` cần cho MediaPipe chạy WebAssembly. `style-src 'unsafe-inline'` cần cho style inline của Radix UI, shadcn/ui. `<API_BASE_URL>`, `<WS_BASE_URL>`, `<MINIO_PUBLIC_URL>` được thay lúc build từ biến môi trường. `<MINIO_PUBLIC_URL>` là địa chỉ MinIO máy desktop với tới: ảnh đại diện là URL MinIO auth-service ký sẵn (UC-AUTH-05), renderer hiện thẳng bằng `<img>`.
+`wasm-unsafe-eval` cần cho MediaPipe chạy WebAssembly. `style-src 'unsafe-inline'` cần cho style inline của Radix UI, shadcn/ui. `<API_BASE_URL>`, `<WS_BASE_URL>`, `<MINIO_PUBLIC_URL>` được thay lúc build từ biến môi trường. `<MINIO_PUBLIC_URL>` là địa chỉ MinIO máy desktop với tới. Renderer dùng URL ký sẵn cho ảnh đại diện (UC-AUTH-05) và nghe từng đoạn WAV qua `<audio>` (UC-TRANS-02). Không lưu URL vào lịch sử điều hướng.
+
+SCR-12 nhận liên kết bằng chứng nội bộ `/meetings/{meetingId}?segmentId={segmentId}`. Khi cuộc họp đã kết thúc, màn hình mở phần phiên âm và cuộn tới đoạn được dẫn.
 
 ## IPC
 
