@@ -87,8 +87,8 @@ class InternalMeetingServiceImplTest {
         InternalParticipantResponse host = service.getParticipant(MEETING, LAN);
         InternalParticipantResponse minh = service.getParticipant(MEETING, MINH);
 
-        assertThat(host).isEqualTo(new InternalParticipantResponse(MEETING, TEAM, LAN, ParticipantRole.HOST,
-                ParticipantStatus.JOINED, MeetingStatus.LIVE, true, true));
+        assertThat(host).isEqualTo(new InternalParticipantResponse(MEETING, TEAM, LAN, "Lan",
+                ParticipantRole.HOST, ParticipantStatus.JOINED, MeetingStatus.LIVE, true, true));
         assertThat(minh.consentValid()).isFalse();
         assertThat(minh.sendsAudio()).isFalse();
     }

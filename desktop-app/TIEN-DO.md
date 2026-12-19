@@ -21,7 +21,7 @@ Việc nền không có dòng riêng trên file chia việc. Người phụ trá
 | NEN-DESK-01 | 1 | Khung desktop-app | M | Đã merge |
 | NEN-DESK-02 | 1 | Phiên đăng nhập và API client | M | Đã merge |
 | NEN-DESK-03 | 2 | Realtime, thông báo, deep link | M | Đã merge |
-| NEN-DESK-04 | 2 | Thu âm và gửi audio | M | Chờ review |
+| NEN-DESK-04 | 2 | Thu âm và gửi audio | M | Đã merge |
 | NEN-DESK-05 | 5 | Đóng gói bộ cài Windows | M | Chưa bắt đầu |
 
 ### NEN-DESK-01 Khung desktop-app
@@ -87,7 +87,7 @@ Mã việc lấy theo file chia việc.
 
 | Mã việc | Use case | Tên | Giai đoạn | Trạng thái | Cần nền |
 |---|---|---|---|---|---|
-| TRUONG-07 | UC-FOCUS-03 | Nhắc riêng người đang làm việc riêng | 4 | Chờ review | NEN-DESK-01 |
+| TRUONG-07 | UC-FOCUS-03 | Nhắc riêng người đang làm việc riêng | 4 | Đã merge | NEN-DESK-01 |
 
 Màn hình của use case khác do người phụ trách use case đó làm, đều cần NEN-DESK-01 và NEN-DESK-02.
 

@@ -593,7 +593,7 @@ Trường dùng chung `participants[]` trong `meeting.started` và `meeting.ende
 | Mục | Nội dung |
 |---|---|
 | Producer | meeting-service: UC-MEET-05 A3 (rời phòng), A4 (quá 2 phút không heartbeat), `team.member-removed` (bị bỏ khỏi cuộc họp đang diễn ra). Khi cuộc họp kết thúc, meeting-service không phát topic này cho từng người, `meeting.ended` đã đủ |
-| Consumer | ai-service: đóng `/ws/audio` của người đó với mã 4403 khi `reason = REMOVED`. focus-service: đóng phiên giám sát đang mở của người đó, đóng cảnh báo mở bằng `occurredAt`. notification-service: đẩy `/topic/meetings/{id}/state` kind `PARTICIPANT_LEFT` |
+| Consumer | ai-service: đóng `/ws/audio` của người đó với mã 4403 khi `reason = REMOVED`. focus-service: đóng phiên giám sát đang mở của người đó, đóng cảnh báo mở bằng `occurredAt`; bỏ qua khi người đó đã vào lại và mở phiên sau `occurredAt`. notification-service: đẩy `/topic/meetings/{id}/state` kind `PARTICIPANT_LEFT` |
 | Điều kiện phát | `JOINED` sang `LEFT`, hoặc sang `REMOVED` khi cuộc họp chưa kết thúc |
 
 | Trường | Kiểu | Bắt buộc | Mô tả |

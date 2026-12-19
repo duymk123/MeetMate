@@ -46,8 +46,9 @@ public class InternalMeetingServiceImpl implements InternalMeetingService {
                             "User is not invited to this meeting"));
             boolean consentValid = consents.findByMeetingIdAndUserIdAndTermsVersion(meetingId, userId,
                     meeting.getTermsVersion()).isPresent();
-            return new InternalParticipantResponse(meetingId, meeting.getTeamId(), userId, participant.getRole(),
-                    participant.getStatus(), meeting.getStatus(), consentValid, participant.isSendsAudio());
+            return new InternalParticipantResponse(meetingId, meeting.getTeamId(), userId,
+                    participant.getDisplayName(), participant.getRole(), participant.getStatus(), meeting.getStatus(),
+                    consentValid, participant.isSendsAudio());
         });
     }
 
