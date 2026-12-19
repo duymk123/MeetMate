@@ -8,9 +8,12 @@ import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 import vn.meetmate.notification.service.NotificationWriter.NotificationCreated;
 
+import java.util.UUID;
+
 /**
- * Đẩy thông báo mới tới /user/queue/notifications sau khi transaction commit (UC-NOTI-01 bước 2). Đẩy lỗi chỉ log:
- * thông báo đã lưu, desktop nạp bù qua REST khi mở app hoặc nối lại. Log không ghi tiêu đề, nội dung (P13).
+ * Đẩy message ra hub /ws/realtime. Thông báo (UC-NOTI-01 bước 2) và trạng thái cuộc họp (MINH-18) đẩy sau khi
+ * transaction commit, nên rollback thì desktop không nhận gì. Phiên âm (MINH-19) không lưu nên đẩy ngay. Đẩy lỗi chỉ
+ * log: desktop nạp bù qua REST khi mở màn hình hoặc nối lại. Log không ghi tiêu đề, nội dung, văn bản phiên âm (P13).
  */
 @Component
 public class RealtimePusher {
@@ -23,12 +26,40 @@ public class RealtimePusher {
         this.messaging = messaging;
     }
 
+    public static String stateTopic(UUID meetingId) {
+        return "/topic/meetings/" + meetingId + "/state";
+    }
+
+    public static String transcriptTopic(UUID meetingId) {
+        return "/topic/meetings/" + meetingId + "/transcript";
+    }
+
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onCreated(NotificationCreated created) {
         try {
             messaging.convertAndSendToUser(created.userId().toString(), QUEUE, created.notification());
         } catch (RuntimeException error) {
             log.warn("Không đẩy được thông báo {}: {}", created.notification().notificationId(),
+                    error.getClass().getSimpleName());
+        }
+    }
+
+    /** Service phát MeetingStateMessage bằng ApplicationEventPublisher trong transaction đã claim message Kafka. */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void onState(MeetingStateMessage state) {
+        try {
+            messaging.convertAndSend(stateTopic(state.meetingId()), state);
+        } catch (RuntimeException error) {
+            log.warn("Không đẩy được trạng thái {} của cuộc họp {}: {}", state.kind(), state.meetingId(),
+                    error.getClass().getSimpleName());
+        }
+    }
+
+    public void pushTranscript(TranscriptSegmentMessage segment) {
+        try {
+            messaging.convertAndSend(transcriptTopic(segment.meetingId()), segment);
+        } catch (RuntimeException error) {
+            log.warn("Không đẩy được đoạn phiên âm {} của cuộc họp {}: {}", segment.segmentId(), segment.meetingId(),
                     error.getClass().getSimpleName());
         }
     }

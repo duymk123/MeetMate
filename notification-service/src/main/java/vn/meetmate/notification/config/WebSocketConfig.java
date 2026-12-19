@@ -14,6 +14,7 @@ import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
 import org.springframework.web.socket.config.annotation.WebSocketTransportRegistration;
 import vn.meetmate.notification.realtime.RealtimeErrorHandler;
+import vn.meetmate.notification.realtime.RevokedTopicInterceptor;
 import vn.meetmate.notification.realtime.StompAuthInterceptor;
 import vn.meetmate.notification.realtime.TokenExpiryInterceptor;
 
@@ -32,15 +33,18 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     private final StompAuthInterceptor authInterceptor;
     private final TokenExpiryInterceptor expiryInterceptor;
+    private final RevokedTopicInterceptor revokedInterceptor;
     private final ObjectMapper json;
     private final TaskScheduler scheduler;
     private final List<String> allowedOrigins;
 
     public WebSocketConfig(StompAuthInterceptor authInterceptor, TokenExpiryInterceptor expiryInterceptor,
+                           RevokedTopicInterceptor revokedInterceptor,
                            ObjectMapper json, @Lazy TaskScheduler messageBrokerTaskScheduler,
                            @Value("${meetmate.realtime.allowed-origins}") List<String> allowedOrigins) {
         this.authInterceptor = authInterceptor;
         this.expiryInterceptor = expiryInterceptor;
+        this.revokedInterceptor = revokedInterceptor;
         this.json = json;
         this.scheduler = messageBrokerTaskScheduler;
         this.allowedOrigins = allowedOrigins.stream().map(String::trim).filter(origin -> !origin.isEmpty()).toList();
@@ -71,7 +75,8 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     @Override
     public void configureClientOutboundChannel(ChannelRegistration registration) {
-        registration.interceptors(expiryInterceptor);
+        // Hết hạn token xét trước: frame đã thành ERROR thì RevokedTopicInterceptor bỏ qua.
+        registration.interceptors(expiryInterceptor, revokedInterceptor);
     }
 
     @Override
