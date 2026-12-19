@@ -27,8 +27,9 @@ import java.util.UUID;
 /**
  * NEN-MEET-01, nghe team.member-removed (docs/kafka/events.md). Người rời nhóm chuyển REMOVED ở mọi cuộc họp
  * SCHEDULED, LIVE, PAUSED của nhóm (BR-MEET-02, UC-TEAM-04 bước 5 và E4). Cuộc họp đang diễn ra phát
- * participant.left lý do REMOVED để ai-service đóng audio, desktop bỏ người đó khỏi danh sách. Chủ trì rời nhóm thì
- * cuộc họp SCHEDULED bị hủy, cuộc họp đang diễn ra kết thúc với lý do HOST_REMOVED.
+ * participant.left lý do REMOVED để ai-service đóng audio, desktop bỏ người đó khỏi danh sách. Cuộc họp SCHEDULED
+ * phát meeting.updated (changedFields inviteeIds, updatedBy null). Chủ trì rời nhóm thì cuộc họp SCHEDULED bị hủy,
+ * cuộc họp đang diễn ra kết thúc với lý do HOST_REMOVED.
  */
 @Service
 public class TeamMembershipServiceImpl implements TeamMembershipService {
@@ -102,8 +103,23 @@ public class TeamMembershipServiceImpl implements TeamMembershipService {
             } else {
                 lifecycle.endMeeting(meetingId, EndReason.HOST_REMOVED, now);
             }
+        } else if (meetingStatus == MeetingStatus.SCHEDULED) {
+            inviteeRemoved(meetingId, event.userId(), now);
         }
         return true;
+    }
+
+    /**
+     * Cuộc họp chưa bắt đầu mất một người được mời: tăng version, phát meeting.updated để notification-service báo
+     * người đó và dời lịch nhắc (docs/kafka/events.md, bên phát meeting.updated).
+     */
+    private void inviteeRemoved(UUID meetingId, UUID userId, Instant now) {
+        if (meetings.touch(meetingId, now, MeetingStatus.SCHEDULED) == 0) {
+            return;
+        }
+        Meeting updated = meetings.findById(meetingId).orElseThrow();
+        outbox.append(KafkaTopics.MEETING_UPDATED, meetingId, now,
+                MeetingServiceImpl.inviteeRemovedPayload(updated, userId));
     }
 
     /** Cuộc họp chưa bắt đầu mất chủ trì: hủy như UC-MEET-02 A1, người hủy là người xóa (bằng chủ trì khi LEFT). */

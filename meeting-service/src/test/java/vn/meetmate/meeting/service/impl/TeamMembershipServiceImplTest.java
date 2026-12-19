@@ -81,6 +81,14 @@ class TeamMembershipServiceImplTest {
                     p.setRemovedAt(call.getArgument(1));
                 })
                 .count() == 1 ? 1 : 0);
+        when(meetings.touch(any(), any(), eq(MeetingStatus.SCHEDULED))).thenAnswer(call -> {
+            Meeting meeting = store.get(call.<UUID>getArgument(0));
+            if (meeting.getStatus() != MeetingStatus.SCHEDULED) {
+                return 0;
+            }
+            meeting.setVersion(meeting.getVersion() + 1);
+            return 1;
+        });
         when(meetings.cancel(any(), any(), any(), any(), eq(MeetingStatus.SCHEDULED), eq(MeetingStatus.CANCELLED)))
                 .thenAnswer(call -> {
                     Meeting meeting = store.get(call.<UUID>getArgument(0));
@@ -96,7 +104,7 @@ class TeamMembershipServiceImplTest {
     }
 
     @Test
-    void scheduledMeetingDropsMemberWithoutEvent() {
+    void scheduledMeetingDropsMemberAndPublishesMeetingUpdated() {
         Meeting meeting = meeting(MeetingStatus.SCHEDULED, LAN);
 
         assertThat(service.memberRemoved(removed(HA, TeamMemberRemoved.Reason.REMOVED_BY_OWNER, LAN))).isEqualTo(1);
@@ -104,7 +112,28 @@ class TeamMembershipServiceImplTest {
         assertThat(participant(meeting, HA).getStatus()).isEqualTo(ParticipantStatus.REMOVED);
         assertThat(participant(meeting, HA).getRemovedAt()).isEqualTo(NOW);
         assertThat(participant(meeting, MINH).getStatus()).isEqualTo(ParticipantStatus.INVITED);
-        verifyNoInteractions(outbox, lifecycle);
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<Map<String, Object>> fields = ArgumentCaptor.forClass(Map.class);
+        verify(outbox).append(eq(KafkaTopics.MEETING_UPDATED), eq(meeting.getId()), eq(NOW), fields.capture());
+        assertThat(fields.getValue()).containsEntry("meetingVersion", 4L)
+                .containsEntry("changedFields", List.of("inviteeIds"))
+                .containsEntry("inviteeIds", List.of(LAN, MINH))
+                .containsEntry("addedInviteeIds", List.of())
+                .containsEntry("removedInviteeIds", List.of(HA))
+                .containsEntry("termsChanged", false)
+                .containsEntry("updatedBy", null);
+        verify(outbox, never()).append(eq(KafkaTopics.PARTICIPANT_LEFT), any(), any(), anyMap());
+        verifyNoInteractions(lifecycle);
+    }
+
+    @Test
+    void scheduledMeetingThatJustStartedPublishesNoUpdate() {
+        Meeting meeting = meeting(MeetingStatus.SCHEDULED, LAN);
+        when(meetings.touch(meeting.getId(), NOW, MeetingStatus.SCHEDULED)).thenReturn(0);
+
+        service.memberRemoved(removed(HA, TeamMemberRemoved.Reason.LEFT, HA));
+
+        verify(outbox, never()).append(eq(KafkaTopics.MEETING_UPDATED), any(), any(), anyMap());
     }
 
     @Test

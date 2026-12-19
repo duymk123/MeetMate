@@ -632,6 +632,15 @@ public class MeetingServiceImpl implements MeetingService {
         return fields;
     }
 
+    /**
+     * Payload meeting.updated khi hệ thống bỏ một người rời nhóm khỏi cuộc họp SCHEDULED (NEN-MEET-01, UC-TEAM-04):
+     * chỉ đổi inviteeIds, updatedBy null theo docs/kafka/events.md.
+     */
+    static Map<String, Object> inviteeRemovedPayload(Meeting meeting, UUID removedUserId) {
+        return updatedPayload(meeting, List.of("inviteeIds"), null,
+                new InviteeChange(List.of(), List.of(removedUserId)), false, null);
+    }
+
     /** Payload meeting.cancelled. */
     static Map<String, Object> cancelledPayload(Meeting meeting) {
         Map<String, Object> fields = commonFields(meeting);

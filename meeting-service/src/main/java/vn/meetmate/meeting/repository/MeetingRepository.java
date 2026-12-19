@@ -42,6 +42,14 @@ public interface MeetingRepository extends JpaRepository<Meeting, UUID>, Meeting
                @Param("scheduled") MeetingStatus scheduled, @Param("cancelled") MeetingStatus cancelled);
 
     /**
+     * NEN-MEET-01: hệ thống bỏ một người được mời khỏi cuộc họp còn ở trạng thái status, tăng version để
+     * meeting.updated mang meetingVersion mới. Trả 0 khi trạng thái đã đổi.
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update Meeting m set m.updatedAt = :at, m.version = m.version + 1 where m.id = :id and m.status = :status")
+    int touch(@Param("id") UUID id, @Param("at") Instant at, @Param("status") MeetingStatus status);
+
+    /**
      * UC-MEET-06: SCHEDULED sang LIVE có điều kiện, lưu started_at và auto_end_at (V07), tăng version. Trả 0 khi
      * cuộc họp đã đổi trạng thái; chỉ bên cập nhật được mới phát meeting.started.
      */

@@ -6,6 +6,8 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -33,6 +35,13 @@ public class UserProfileQueries {
     public Optional<Profile> findById(UUID id) {
         return jdbc.query("SELECT " + COLUMNS + " FROM user_profiles WHERE id = :id",
                 Map.of("id", id.toString()), PROFILE).stream().findFirst();
+    }
+
+    /** Hồ sơ theo danh sách id cho /internal/users/batch; id không có thì không có dòng. */
+    public List<Profile> findAllById(Collection<UUID> ids) {
+        if (ids.isEmpty()) return List.of();
+        return jdbc.query("SELECT " + COLUMNS + " FROM user_profiles WHERE id IN (:ids)",
+                Map.of("ids", ids.stream().map(UUID::toString).toList()), PROFILE);
     }
 
     /** @param email đã chuyển chữ thường */

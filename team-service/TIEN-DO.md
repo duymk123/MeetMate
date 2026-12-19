@@ -16,7 +16,7 @@ Việc nền không có dòng riêng trên file chia việc. Người phụ trá
 
 | Mã | Giai đoạn | Việc | Ưu tiên | Trạng thái |
 |---|---|---|---|---|
-| NEN-TEAM-01 | 1 | API nội bộ teams | M | Chưa bắt đầu |
+| NEN-TEAM-01 | 1 | API nội bộ teams | M | Chờ review |
 
 ### NEN-TEAM-01 API nội bộ teams
 
@@ -28,10 +28,10 @@ Duy, Nam, Trường gọi các API này. Cần bảng `teams`, `team_members`, `
 | `GET /internal/teams/{teamId}/members/{userId}` | meeting-service, task-service, ai-service |
 | `GET /internal/teams/{teamId}/meeting-defaults` | meeting-service |
 
-- [ ] Ba endpoint trả đúng schema trong team-service-openapi.yaml
-- [ ] `/members` có tên hiển thị, email lấy từ auth `/internal/users/batch` (NEN-AUTH-01), có timeout và cache ngắn
-- [ ] Chỉ nhận token `client_credentials` của service có trong `x-allowed-callers`, service khác bị 403
-- [ ] Test controller cho trường hợp đúng, nhóm không tồn tại, người không phải thành viên, bên gọi sai
+- [x] Ba endpoint trả đúng schema trong team-service-openapi.yaml
+- [x] `/members` có tên hiển thị, email lấy từ auth `/internal/users/batch` (NEN-AUTH-01), có timeout và cache ngắn
+- [x] Chỉ nhận token `client_credentials` của service có trong `x-allowed-callers`, service khác bị 403
+- [x] Test controller cho trường hợp đúng, nhóm không tồn tại, người không phải thành viên, bên gọi sai
 
 Xong khi `.\mvnw.cmd -pl team-service verify` qua và meeting-service gọi được (hoặc từ mock).
 
@@ -68,3 +68,4 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | 2026-12-18 | Trường | MINH-10 | Trên `dev/truong`. `POST /api/v1/teams/{teamId}/leave`: khóa dòng `teams` như khi xóa và chuyển quyền, OWNER nhận 409 `OWNER_CANNOT_LEAVE` (mã mới), người ngoài nhóm và nhóm không tồn tại nhận 404. Xóa dòng `team_members` và ghi outbox `team.member-removed` lý do `LEFT`, `removedBy` bằng `userId`, cùng giao dịch. Đã chạy `.\mvnw.cmd -pl team-service clean verify` (30 test, 5 test mới): payload đúng hợp đồng, rời lần hai 404, chuyển quyền xong thì chủ cũ rời được, hoàn tác khi ghi outbox lỗi, rời đúng lúc trưởng nhóm xóa chỉ ra một sự kiện. Dùng H2. Chưa kiểm với MySQL, Kafka thật; meeting-service và task-service chưa nghe topic (NEN-MEET-01, NEN-TASK-01) |
 | 2026-12-18 | Trường | MINH-11 | Trên `dev/truong`. `GET` và `PUT /api/v1/teams/{teamId}/focus-policy`: thành viên xem, chỉ OWNER sửa (403 `FORBIDDEN`, người ngoài nhóm 404). Kiểm `version` trước, rồi gọi `GET /internal/app-catalog/items` của focus-service (NEN-FOCUS-01) cho các khóa ngoại lệ, chỉ tin danh sách `found`; khóa thiếu hoặc sai dạng trả 400 `UNKNOWN_APP_CATEGORY`, danh sách rỗng thì không gọi. Lưu trong giao dịch có khóa dòng `teams`, kiểm lại OWNER, cập nhật có điều kiện `version` (409 `CONCURRENT_UPDATE`) và thay toàn bộ `team_app_exceptions`. focus-service lỗi hoặc trả thiếu dữ liệu thì trả 503 `FOCUS_SERVICE_UNAVAILABLE` (mã mới, cùng `UNKNOWN_APP_CATEGORY`). Đã chạy `.\mvnw.cmd -pl team-service clean verify` (39 test, 9 test mới): giá trị mặc định, lưu và thay ngoại lệ, không gọi focus khi danh sách rỗng, sai version, khóa lạ hoặc sai dạng, focus-service sập, sai dạng request, mất quyền OWNER trong lúc kiểm danh mục; client gọi đúng URL bằng `MockRestServiceServer`. Dùng H2. Chưa kiểm với MySQL và focus-service thật |
 | 2026-12-18 | Trường | MINH-12 | Trên `dev/truong`. `GET` và `PUT /api/v1/teams/{teamId}/settings`: thành viên xem, chỉ OWNER sửa. Thời gian lưu kiểm theo C13 (phiên âm 30, 90, 180, 365; biên bản 180, 365 hoặc `null`), `minutesRetentionDays` phải có mặt trong body, sai thì 400 `VALIDATION_ERROR` trước khi kiểm quyền. Chỉ khi đổi chế độ LLM mới gọi `GET /internal/llm-modes` của ai-service, chế độ phải `enabled` (không xét `healthy`), không thì 409 `LLM_MODE_UNAVAILABLE`; ai-service lỗi thì 503 `AI_SERVICE_UNAVAILABLE` (hai mã mới). Lưu như MINH-11: kiểm version trước, ghi trong giao dịch có khóa dòng `teams`, kiểm lại OWNER, cập nhật có điều kiện `version`. Đã chạy `.\mvnw.cmd -pl team-service clean verify` (48 test, 9 test mới): giá trị mặc định, đổi chế độ và thời gian lưu, giữ chế độ thì không gọi ai-service (kể cả khi ai-service sập), sai version, chế độ chưa bật, giá trị ngoài C13, thiếu trường, mất quyền OWNER trong lúc kiểm chế độ; client đọc `enabled` bằng `MockRestServiceServer`. Dùng H2 và ai-service giả lập: `/internal/llm-modes` chưa có bên ai-service (Nam) |
+| 2026-12-19 | Duy | NEN-TEAM-01 | Làm thay Minh trên `dev/duy`. `InternalTeamController`, `InternalTeamServiceImpl`: `GET /internal/teams/{id}/members` (chủ nhóm đứng đầu), `/members/{userId}`, `/meeting-defaults` (tên, múi giờ nhóm, `team_settings`, `team_focus_policies`). Tên, email lấy qua `MemberDirectory` (timeout 2 giây kết nối, 5 giây đọc), hồ sơ cache 60 giây trong bộ nhớ. Nhóm không có thì 404 `NOT_FOUND`; không phải thành viên thì `NOT_A_TEAM_MEMBER` với HTTP 404 theo OpenAPI, trả ngay ở controller vì mã này ở API người dùng là 400. auth-service không trả lời thì 503 `SERVICE_UNAVAILABLE`. Kiểm: `.\mvnw.cmd -pl team-service verify` qua, 6 test mới trong `InternalTeamApiTest`. Chưa gọi thử từ meeting-service thật |

@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><title th:text="${subject}">Lời mời họp</title></head>
+<body style="font-family: Arial, sans-serif; color: #1f2937; line-height: 1.5;">
+<p th:if="${hostName != null}"><strong th:text="${hostName}">Chủ trì</strong> mời bạn tham gia cuộc họp
+  <strong th:text="${title}">Cuộc họp</strong> của nhóm <span th:text="${teamName}">Nhóm</span>.</p>
+<p th:if="${hostName == null}">Bạn được mời tham gia cuộc họp <strong th:text="${title}">Cuộc họp</strong> của nhóm
+  <span th:text="${teamName}">Nhóm</span>.</p>
+<p>Thời gian: <strong th:text="${startAt}">09:00 ngày 15/12/2026</strong> (<span th:text="${timezone}">Asia/Ho_Chi_Minh</span>)<span
+    th:if="${durationMinutes != null}">, khoảng <span th:text="${durationMinutes}">60</span> phút</span>.</p>
+<p th:if="${externalMeetingUrl != null}">Phòng họp trực tuyến: <a th:href="${externalMeetingUrl}"
+    th:text="${externalMeetingUrl}">https://meet.example.com</a></p>
+<p>Xem chi tiết cuộc họp trong MeetMate: <a th:href="${link}" th:text="${link}">meetmate://meetings</a></p>
+<p style="color: #6b7280; font-size: 13px;">Chưa cài MeetMate? Hãy cài ứng dụng MeetMate cho Windows rồi bấm lại liên kết trên.
+  Bạn có thể tắt email loại này trong phần cài đặt thông báo của MeetMate.</p>
+</body>
+</html>
