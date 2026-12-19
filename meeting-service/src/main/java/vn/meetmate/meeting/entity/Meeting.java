@@ -20,6 +20,7 @@ import vn.meetmate.meeting.common.EndReason;
 import vn.meetmate.meeting.common.FocusLevel;
 import vn.meetmate.meeting.common.LlmMode;
 import vn.meetmate.meeting.common.MeetingStatus;
+import vn.meetmate.meeting.common.ProcessingFailureReason;
 import vn.meetmate.meeting.common.ProcessingStatus;
 
 import java.time.Instant;
@@ -29,8 +30,8 @@ import java.util.UUID;
 
 /**
  * Bảng meetings. Giá trị của nhóm (tên, múi giờ, chế độ LLM, thời gian lưu, chính sách giám sát) được chụp lúc
- * tạo (BR-MEET-03) và không đổi theo cài đặt nhóm sau đó. Cột của cuộc họp nhập và bản sao job AI chưa map: thêm
- * khi làm UC-MEET-10 và luồng xử lý sau họp.
+ * tạo (BR-MEET-03) và không đổi theo cài đặt nhóm sau đó. Cột của cuộc họp nhập và reprocess_count chưa map: thêm
+ * khi làm UC-MEET-10 và UC-SUM-04.
  */
 @Entity
 @Table(name = "meetings")
@@ -145,6 +146,20 @@ public class Meeting extends BaseEntity {
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "processing_status", nullable = false, length = 16)
     private ProcessingStatus processingStatus = ProcessingStatus.NOT_STARTED;
+
+    /** Lý do của processing.failed; xóa khi job chạy lại. */
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(name = "processing_failure_reason", length = 30)
+    private ProcessingFailureReason processingFailureReason;
+
+    /** sequence lớn nhất đã nhận từ ai-service; message có sequence không lớn hơn bị bỏ (docs/kafka/events.md). */
+    @Column(name = "processing_sequence", nullable = false)
+    private int processingSequence;
+
+    /** occurredAt của sự kiện xử lý gần nhất, là ProcessingState.updatedAt. */
+    @Column(name = "processing_updated_at")
+    private Instant processingUpdatedAt;
 
     /** Header Idempotency-Key, UNIQUE theo (host_id, idempotency_key). */
     @Column(name = "idempotency_key", updatable = false, length = 100)
