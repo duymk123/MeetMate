@@ -368,18 +368,12 @@ public class MeetingServiceImpl implements MeetingService {
 
     /** UC-MEET-03: chỉ người được mời chưa REMOVED xem được; người khác nhận 404 như cuộc họp không tồn tại. */
     private static MeetingParticipant requireInvited(Meeting meeting, Actor actor) {
-        return activeParticipants(meeting).stream()
-                .filter(p -> p.getUserId().equals(actor.userId()))
-                .findFirst()
-                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "Meeting not found"));
+        return MeetingRules.requireInvited(meeting, actor);
     }
 
     /** Người không được mời (hoặc đã REMOVED) nhận 404 như cuộc họp không tồn tại; người được mời khác nhận 403. */
     private static MeetingParticipant requireHost(Meeting meeting, Actor actor) {
-        MeetingParticipant participant = activeParticipants(meeting).stream()
-                .filter(p -> p.getUserId().equals(actor.userId()))
-                .findFirst()
-                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "Meeting not found"));
+        MeetingParticipant participant = MeetingRules.requireInvited(meeting, actor);
         if (participant.getRole() != ParticipantRole.HOST) {
             throw new BusinessException(ErrorCode.FORBIDDEN, "Only the host can change this meeting");
         }
@@ -393,8 +387,7 @@ public class MeetingServiceImpl implements MeetingService {
     }
 
     private static BusinessException invalidState(MeetingStatus current) {
-        return new BusinessException(ErrorCode.INVALID_STATE, "Meeting is " + current,
-                Map.of("currentStatus", current.name()));
+        return MeetingRules.invalidState(current);
     }
 
     private static void requireStartNotInPast(Instant start, Instant now) {
@@ -581,7 +574,7 @@ public class MeetingServiceImpl implements MeetingService {
     }
 
     private static List<MeetingParticipant> activeParticipants(Meeting meeting) {
-        return meeting.getParticipants().stream().filter(p -> p.getStatus() != ParticipantStatus.REMOVED).toList();
+        return MeetingRules.activeParticipants(meeting);
     }
 
     private static List<UUID> inviteeIds(Meeting meeting) {

@@ -1,6 +1,8 @@
 package vn.meetmate.meeting.repository;
 
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -12,6 +14,15 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface MeetingRepository extends JpaRepository<Meeting, UUID>, MeetingQueries {
+
+    /**
+     * Đọc cuộc họp với khóa chia sẻ (SELECT ... FOR SHARE) trong transaction đồng ý, vào phòng, rời phòng. Lần sửa
+     * chính sách (termsVersion) hay kết thúc cuộc họp phải chờ transaction này xong, nên không có đồng ý ghi theo
+     * termsVersion vừa bị thay, cũng không có người vào phòng sau khi cuộc họp đã kết thúc.
+     */
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Query("select m from Meeting m where m.id = :id")
+    Optional<Meeting> findByIdForShare(@Param("id") UUID id);
 
     /** Gửi lặp cùng Idempotency-Key (UC-MEET-01 E5); key theo người tạo. */
     Optional<Meeting> findByHostIdAndIdempotencyKey(UUID hostId, String idempotencyKey);

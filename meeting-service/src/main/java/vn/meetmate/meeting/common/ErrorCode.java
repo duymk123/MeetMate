@@ -20,6 +20,12 @@ public enum ErrorCode {
     IDEMPOTENCY_KEY_REUSED(409),
     /** Sai version (khóa lạc quan), lock timeout hoặc deadlock; thử lại an toàn. */
     CONCURRENT_UPDATE(409),
+    /** UC-MEET-04 E1: termsVersion gửi lên khác phiên bản hiện tại (chủ trì vừa sửa chính sách). */
+    TERMS_OUTDATED(409),
+    /** UC-MEET-05 E1: chưa đồng ý termsVersion hiện tại (BR-MEET-06). */
+    CONSENT_REQUIRED(409),
+    /** UC-MEET-05 E3: cuộc họp SCHEDULED chưa tới thời điểm mở theo V06, kèm opensAt. */
+    MEETING_NOT_OPEN_YET(409),
     RATE_LIMITED(429),
     INTERNAL_ERROR(500),
     /** Service phụ thuộc tạm thời không phản hồi. */

@@ -119,8 +119,7 @@ public record MeetingDetailResponse(
                 meeting.getParticipants().stream()
                         .filter(p -> p.getStatus() != ParticipantStatus.REMOVED)
                         .sorted(INVITEE_ORDER)
-                        .map(p -> new ParticipantResponse(p.getUserId(), p.getDisplayName(), null, p.getRole(),
-                                p.getStatus(), p.getLastJoinedAt(), p.isSendsAudio()))
+                        .map(ParticipantResponse::from)
                         .toList(),
                 meeting.getVersion());
     }
