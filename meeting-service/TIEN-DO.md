@@ -61,8 +61,8 @@ Mã việc lấy theo file chia việc. Cột "Cần nền" là việc nền ph�
 | DUY-08 | UC-MEET-06 | Bắt đầu cuộc họp | 2 | Đã merge | |
 | DUY-09 | UC-MEET-07 | Tạm dừng, tiếp tục ghi âm | 2 | Đã merge | |
 | DUY-10 | UC-MEET-09 | Kết thúc cuộc họp | 2 | Đã merge | |
-| DUY-13 | UC-MEET-08 | Đánh dấu thời điểm quan trọng | 3 | Đang làm | |
-| DUY-14 | UC-SUM-01 | Tự động tạo tóm tắt sau họp | 3 | Đang làm | |
+| DUY-13 | UC-MEET-08 | Đánh dấu thời điểm quan trọng | 3 | Chờ review | |
+| DUY-14 | UC-SUM-01 | Tự động tạo tóm tắt sau họp | 3 | Chờ review | |
 | DUY-15 | UC-SUM-02 | Xem biên bản | 3 | Chưa bắt đầu | |
 | DUY-16 | UC-SUM-03 | Chỉnh sửa biên bản | 3 | Chưa bắt đầu | |
 | DUY-17 | UC-SUM-04 | Tạo lại tóm tắt | 3 | Chưa bắt đầu | |
@@ -99,3 +99,4 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | 2026-12-19 | Duy | NEN-MEET-01 | Sửa phần sót của PR #17: bỏ người được mời (không phải chủ trì) khỏi cuộc họp SCHEDULED giờ tăng `version` (`MeetingRepository.touch`) và ghi outbox `meeting.updated` với `changedFields` `["inviteeIds"]`, `removedInviteeIds` là người đó, `updatedBy` null, theo bên phát `meeting.updated` ở events.md. Cuộc họp vừa bắt đầu giữa chừng thì không phát. Kiểm: `.\mvnw.cmd -pl meeting-service verify` qua, `TeamMembershipServiceImplTest` thêm 1 test, sửa 1 test |
 | 2026-12-19 | Duy | DUY-13 | API bookmark `GET`, `POST`, `DELETE /api/v1/meetings/{id}/bookmarks` (`BookmarkController`, `BookmarkServiceImpl`, entity `MeetingBookmark`). POST khóa cuộc họp FOR UPDATE, cần cuộc họp `LIVE`, người gọi `JOINED`, tối đa 100 (`BOOKMARK_LIMIT_REACHED` mới trong `ErrorCode`). `offsetMs` tính từ `startedAt`, note rỗng lưu null. Xóa chỉ bookmark của mình, trước khi cuộc họp kết thúc; bookmark của người khác trả 404. Không thêm khi `PAUSED`, không phát Kafka, không đẩy STOMP. Kiểm: `BookmarkServiceImplTest` 8 test, `BookmarkControllerTest` 7 test |
 | 2026-12-19 | Duy | DUY-14 | `AiEventsListener` nghe `processing.progressed`, `summary.generated`, `processing.failed`; `AiResultServiceImpl` claim `processed_events` trong cùng transaction. Trạng thái job chỉ ghi khi `sequence` lớn hơn `processing_sequence` (`MeetingRepository.updateProcessing`, tăng `version`), map thêm 3 cột `processing_*` vào `Meeting`; không chép `reprocessCount`. `summary.generated`: lần đầu tạo `minutes` DRAFT (`expires_at` theo `minutes_retention_days`), mỗi `generation` thêm một phiên bản AI, giữ nguyên PUBLISHED. `INSUFFICIENT_CONTENT` tạo biên bản rỗng. Cuộc họp không có hoặc chưa ENDED đi DLQ. Kiểm: `AiEventsListenerTest` 2 test với message mẫu, `AiResultServiceImplTest` 8 test; `.\mvnw.cmd -pl meeting-service verify` qua 194 test; jar khởi động được trên MySQL 8.4 trong container tạm (Flyway, schema validate, JPQL mới). Chưa chạy với Kafka thật và ai-service thật, vì ai-service chưa phát các topic này |
+| 2026-12-19 | Duy | DUY-13, DUY-14 | Mở PR #22 vào `main` |
