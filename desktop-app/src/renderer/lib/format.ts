@@ -13,6 +13,13 @@ export function formatClockTime(iso: string): string {
   return new Date(iso).toLocaleTimeString('vi-VN')
 }
 
+const percent = new Intl.NumberFormat('vi-VN', { style: 'percent', maximumFractionDigits: 1 })
+
+/** 0.747 thành "74,7%". */
+export function formatPercent(ratio: number): string {
+  return percent.format(ratio)
+}
+
 /** "45 giây", "4 phút 20 giây", "1 giờ 2 phút". Từ một giờ trở lên thì bỏ giây. */
 export function formatDuration(totalSeconds: number): string {
   const hours = Math.floor(totalSeconds / 3600)

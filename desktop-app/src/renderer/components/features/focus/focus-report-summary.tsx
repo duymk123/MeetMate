@@ -1,20 +1,18 @@
 import type { ParticipantReportDto, SignalType } from '@/lib/api/focus'
-import { SIGNAL_LABELS } from '@/lib/focus/labels'
-import { formatDuration } from '@/lib/format'
+import { hasNoCameraData, SIGNAL_LABELS } from '@/lib/focus/labels'
+import { formatDuration, formatPercent } from '@/lib/format'
 
-const percent = new Intl.NumberFormat('vi-VN', { style: 'percent', maximumFractionDigits: 1 })
 const SIGNALS = Object.keys(SIGNAL_LABELS) as SignalType[]
 
 /** Số liệu báo cáo của một người. Người đó và chủ trì thấy cùng nội dung (UC-FOCUS-06 bước 2). */
 export function FocusReportSummary({ report }: { report: ParticipantReportDto }) {
   const counted = SIGNALS.filter((signal) => report.warningCounts[signal])
-  const noCamera = report.unavailableSignals?.some((signal) => signal === 'S2_ABSENT' || signal === 'S3_NOT_LOOKING')
   return (
     <section aria-label="Báo cáo" className="space-y-4 rounded-lg border p-4">
       <dl className="grid grid-cols-3 gap-4">
         <div>
           <dt className="text-sm text-muted-foreground">Thời gian tập trung</dt>
-          <dd className="text-2xl font-semibold">{percent.format(report.focusRatio)}</dd>
+          <dd className="text-2xl font-semibold">{formatPercent(report.focusRatio)}</dd>
         </div>
         <div>
           <dt className="text-sm text-muted-foreground">Được giám sát</dt>
@@ -45,7 +43,7 @@ export function FocusReportSummary({ report }: { report: ParticipantReportDto })
           </tbody>
         </table>
       )}
-      {noCamera && <p className="text-sm text-muted-foreground">Không có dữ liệu camera.</p>}
+      {hasNoCameraData(report) && <p className="text-sm text-muted-foreground">Không có dữ liệu camera.</p>}
     </section>
   )
 }

@@ -95,7 +95,7 @@ App dùng hash router vì bản build chạy từ `file://`. Viết link bằng 
    ```
 
 2. Client tự gắn access token, gặp 401 thì lấy token mới và gửi lại một lần, vẫn 401 thì về SCR-01. Màn hình không đọc token và không gọi `window.meetmate`.
-3. Lỗi luôn là `ApiError` có `code`, `status`, `retryAfterSeconds`, `remainingAttempts`, `fieldErrors`. `message` là câu tiếng Việt lấy theo `code` từ `lib/api/errors.ts`. Mã lỗi riêng của miền khai trong `errorMessages` của file miền, như `teamErrors` trong `lib/api/teams.ts`.
+3. Lỗi luôn là `ApiError` có `code`, `status`, `retryAfterSeconds`, `remainingAttempts`, `fieldErrors`, `body`. `body` là cả body lỗi, dùng khi một mã lỗi có trường phụ riêng, như `anonymousSummary` trong `lib/api/focus.ts`. `message` là câu tiếng Việt lấy theo `code` từ `lib/api/errors.ts`. Mã lỗi riêng của miền khai trong `errorMessages` của file miền, như `teamErrors` trong `lib/api/teams.ts`.
 4. Endpoint `security: []` (đăng ký, OTP, quên mật khẩu) truyền `auth: false`.
 5. Nút ghi dùng `const { busy, run } = useAction()`: `run` chặn bấm đúp và báo lỗi bằng toast.
 6. Mock fetch trong test như `app/teams/teams-flow.test.tsx`: `vi.stubEnv('VITE_API_BASE_URL', ...)` và `vi.stubGlobal('fetch', ...)`. Cần phiên thật thì dùng `test/fake-auth-bridge.ts`.
@@ -161,6 +161,7 @@ Bộ đếm và ngưỡng theo [focus-engine.md](../docs/architecture/focus-engi
 | Hiện lời nhắc (UC-FOCUS-03) | Đưa mọi sự kiện engine trả về vào `showNudges(events)` của `@/lib/focus/nudges`, kể cả của `stop` và `setUnavailable`. Hàm này hiện thông báo Windows và cập nhật lời nhắc trong app |
 | Lời nhắc trong SCR-11 | `<FocusNudges onListening={() => showNudges(engine.confirmListening(now))} />` từ `components/features/focus/focus-nudges.tsx` |
 | Mục "Cảnh báo của tôi" trong SCR-11 (UC-FOCUS-06 A2) | `<MyWarningsPanel meetingId={...} />` từ `components/features/focus/my-warnings-panel.tsx` |
+| Mở báo cáo của cuộc họp, SCR-16 (UC-FOCUS-05) | Link tới `/meetings/:meetingId/focus-report`, chỉ hiện cho chủ trì sau khi cuộc họp kết thúc. Một người: thêm `/:userId` |
 | Chủ trì xử lý giải trình trong SCR-16 (UC-FOCUS-08) | `<ResolveDisputeForm warning={...} onSettled={...} />` từ `components/features/focus/resolve-dispute-form.tsx`, chỉ cho cảnh báo `DISPUTED`. `onSettled` tải lại báo cáo |
 | Gửi cảnh báo (UC-FOCUS-04) | Sự kiện `WARNING_RAISED`, `WARNING_ENDED` của engine. Phần gửi là TRUONG-08, chưa có |
 

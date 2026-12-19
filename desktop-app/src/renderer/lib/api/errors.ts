@@ -11,6 +11,8 @@ export interface ErrorDetails {
   retryAfterSeconds?: number
   remainingAttempts?: number
   fieldErrors?: { field: string; code: string; message?: string }[]
+  /** Cả body lỗi, cho trường phụ riêng của một mã lỗi. Miền dùng nó tự kiểm kiểu. */
+  body?: Readonly<Record<string, unknown>>
 }
 
 export type ErrorMessage = string | ((error: ErrorDetails) => string)
@@ -79,6 +81,7 @@ export class ApiError extends Error implements ErrorDetails {
   readonly retryAfterSeconds?: number
   readonly remainingAttempts?: number
   readonly fieldErrors?: ErrorDetails['fieldErrors']
+  readonly body?: ErrorDetails['body']
 
   constructor(details: ErrorDetails, overrides?: ErrorMessages) {
     super(messageFor(details, overrides))
@@ -88,6 +91,7 @@ export class ApiError extends Error implements ErrorDetails {
     this.retryAfterSeconds = details.retryAfterSeconds
     this.remainingAttempts = details.remainingAttempts
     this.fieldErrors = details.fieldErrors
+    this.body = details.body
   }
 }
 
@@ -108,6 +112,7 @@ export async function toApiError(response: Response, overrides?: ErrorMessages):
       retryAfterSeconds: numberOrUndefined(problem.retryAfterSeconds),
       remainingAttempts: numberOrUndefined(problem.remainingAttempts),
       fieldErrors,
+      body: problem,
     },
     overrides,
   )
