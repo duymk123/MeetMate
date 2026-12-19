@@ -30,6 +30,8 @@ public enum ErrorCode {
     MEETING_NOT_OPEN_YET(409),
     /** UC-MEET-06: chủ trì phải đang JOINED mới bắt đầu được. */
     HOST_NOT_JOINED(409),
+    /** UC-MEET-08: tối đa 100 bookmark một cuộc họp. */
+    BOOKMARK_LIMIT_REACHED(409),
     RATE_LIMITED(429),
     INTERNAL_ERROR(500),
     /** Service phụ thuộc tạm thời không phản hồi. */
