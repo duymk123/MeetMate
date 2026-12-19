@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AvatarPicker } from '@/components/features/profile/avatar-picker'
 import { ChangePasswordForm } from '@/components/features/profile/change-password-form'
+import { NudgeSoundSwitch } from '@/components/features/profile/nudge-sound-switch'
 import { ProfileForm } from '@/components/features/profile/profile-form'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -44,6 +45,10 @@ export function ProfilePage() {
           </div>
         </>
       )}
+      <div className="space-y-4 rounded-lg border p-4">
+        <h2 className="text-lg font-semibold">Nhắc tập trung</h2>
+        <NudgeSoundSwitch />
+      </div>
     </section>
   )
 }

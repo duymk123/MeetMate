@@ -1,0 +1,215 @@
+import type { AppCategory, SignalType } from '@/lib/api/focus'
+
+// FocusEngine (mục "Tín hiệu", "Bộ đếm và ngưỡng" của focus-engine.md). Nhận đồng hồ và mẫu tín hiệu từ ngoài, trả
+// sự kiện; không đọc cửa sổ, camera, mic, không gọi API, không ghi log. Bên gọi chạy `tick` mỗi giây với mẫu mới nhất
+// của từng nguồn. Mọi mốc là epoch ms theo cùng một đồng hồ đã hiệu chỉnh.
+
+export type ForegroundSample = {
+  at: number
+  kind: 'MEETING' | 'ALLOWED' | 'RESTRICTED' | 'UNLISTED' | 'UNKNOWN'
+  category: AppCategory | null
+  itemKey: string | null
+}
+
+export type IdleSample = { at: number; idleSeconds: number }
+
+export type VisionSample = { at: number; facePresent: boolean; yaw: number; pitch: number }
+
+/** Mẫu mới nhất của từng nguồn; `null` khi nguồn không chạy hoặc chưa có mẫu. */
+export type FocusSamples = {
+  foreground: ForegroundSample | null
+  idle: IdleSample | null
+  vision: VisionSample | null
+  /** Lần nói gần nhất; `null` khi chưa nói hoặc máy không thu mic. */
+  lastSpeechAt: number | null
+}
+
+/** Phần bộ đếm cần trong `LockedPolicy` của OpenAPI focus-service. */
+export type FocusEnginePolicy = {
+  enabledSignals: readonly SignalType[]
+  thresholds: Partial<Record<SignalType, { nudgeAfterSeconds: number; warnAfterSeconds: number }>>
+}
+
+export type FocusEngineEvent =
+  /** Tới ngưỡng nhắc. Chỉ hiện trên máy, không gửi server (FE-3). */
+  | { type: 'NUDGE'; signal: SignalType }
+  /** Tín hiệu đã nhắc kết thúc: bỏ lời nhắc. */
+  | { type: 'NUDGE_CLEARED'; signal: SignalType }
+  /** Tới ngưỡng cảnh báo (UC-FOCUS-04). `appCategory`, `catalogItemKey` chỉ có với S1. */
+  | {
+      type: 'WARNING_RAISED'
+      signal: SignalType
+      clientEventId: string
+      startedAt: number
+      appCategory: AppCategory | null
+      catalogItemKey: string | null
+    }
+  | { type: 'WARNING_ENDED'; signal: SignalType; clientEventId: string; endedAt: number }
+
+export interface FocusEngine {
+  tick(now: number, samples: FocusSamples): FocusEngineEvent[]
+  /** Nút "Tôi đang nghe": đưa bộ đếm S4 về 0, không tác dụng với S1, S2, S3 (UC-FOCUS-03 A1). */
+  confirmListening(at: number): FocusEngineEvent[]
+  /** Danh sách đầy đủ tín hiệu không đọc được, như `unavailableSignals` của phiên giám sát. */
+  setUnavailable(signals: readonly SignalType[], at: number): FocusEngineEvent[]
+  /** Cuộc họp `PAUSED`, tự tạm dừng, rời phòng: kết thúc mọi tín hiệu. `tick` lần sau đếm lại từ đầu. */
+  stop(at: number): FocusEngineEvent[]
+}
+
+const CLEAR_AFTER_MS = 5_000
+/** Mẫu cũ hơn chừng này coi như không biết, không phát tín hiệu (FE-4). */
+const STALE_AFTER_MS = 10_000
+/** Hai nhịp cách nhau quá chừng này là máy vừa ngủ hoặc app bị treo: không tính khoảng đó. */
+const MAX_TICK_GAP_MS = 10_000
+/** `idleSeconds` là số giây nguyên nên mốc thao tác tính ra xê dịch dù người dùng không chạm máy. */
+const ACTIVITY_JITTER_MS = 2_000
+const MAX_YAW_DEGREES = 35
+const MAX_PITCH_DEGREES = 25
+
+const S1 = 'S1_OFF_MEETING_APP'
+const S2 = 'S2_ABSENT'
+const S3 = 'S3_NOT_LOOKING'
+const S4 = 'S4_IDLE_SILENT'
+
+/** Có bản ghi là Counting, có `nudgedAt` là Nudged, có `clientEventId` là Warned; không có bản ghi là Clear. */
+type Counter = {
+  startedAt: number
+  nudgedAt: number | null
+  clientEventId: string | null
+  /** Lúc điều kiện bắt đầu sai; chưa đủ CLEAR_AFTER_MS thì lượt đếm còn giữ. */
+  falseSince: number | null
+}
+
+function fresh<T extends { at: number }>(sample: T | null, now: number): T | null {
+  return sample && now - sample.at <= STALE_AFTER_MS ? sample : null
+}
+
+export function createFocusEngine(policy: FocusEnginePolicy, newEventId: () => string): FocusEngine {
+  const counters = new Map<SignalType, Counter>()
+  let unavailable: ReadonlySet<SignalType> = new Set()
+  let lastTickAt: number | null = null
+  /** Nhịp đầu tiên của lượt chạy này. Im lặng trước mốc này không tính vào S4. */
+  let runningSince: number | null = null
+  let offAppUntil: number | null = null
+  let listeningAt: number | null = null
+
+  const enabled = (signal: SignalType): boolean =>
+    policy.enabledSignals.includes(signal) && !unavailable.has(signal)
+
+  function finish(signal: SignalType, at: number): FocusEngineEvent[] {
+    const counter = counters.get(signal)
+    if (!counter) return []
+    counters.delete(signal)
+    const events: FocusEngineEvent[] = []
+    if (counter.nudgedAt !== null) events.push({ type: 'NUDGE_CLEARED', signal })
+    if (counter.clientEventId !== null) {
+      const endedAt = Math.max(counter.startedAt, counter.falseSince ?? at)
+      events.push({ type: 'WARNING_ENDED', signal, clientEventId: counter.clientEventId, endedAt })
+    }
+    return events
+  }
+
+  function stop(at: number): FocusEngineEvent[] {
+    const events = [...counters.keys()].flatMap((signal) => finish(signal, at))
+    lastTickAt = null
+    runningSince = null
+    offAppUntil = null
+    listeningAt = null
+    return events
+  }
+
+  /** Một nhịp của một tín hiệu. `startAt`: mốc bắt đầu nếu nhịp này mở lượt đếm mới. */
+  function advance(
+    signal: SignalType,
+    active: boolean,
+    startAt: number,
+    now: number,
+    app: ForegroundSample | null = null,
+  ): FocusEngineEvent[] {
+    let counter = counters.get(signal)
+    if (!active) {
+      if (!counter) return []
+      counter.falseSince ??= now
+      return now - counter.falseSince >= CLEAR_AFTER_MS ? finish(signal, counter.falseSince) : []
+    }
+    const threshold = policy.thresholds[signal]
+    if (!threshold) return []
+    if (!counter) {
+      counter = { startedAt: startAt, nudgedAt: null, clientEventId: null, falseSince: null }
+      counters.set(signal, counter)
+    }
+    counter.falseSince = null
+    if (counter.nudgedAt === null) {
+      if (now - counter.startedAt < threshold.nudgeAfterSeconds * 1000) return []
+      counter.nudgedAt = now
+      return [{ type: 'NUDGE', signal }]
+    }
+    if (counter.clientEventId !== null || now - counter.nudgedAt < threshold.warnAfterSeconds * 1000) return []
+    counter.clientEventId = newEventId()
+    return [
+      {
+        type: 'WARNING_RAISED',
+        signal,
+        clientEventId: counter.clientEventId,
+        startedAt: counter.startedAt,
+        appCategory: app?.category ?? null,
+        catalogItemKey: app?.itemKey ?? null,
+      },
+    ]
+  }
+
+  return {
+    stop,
+
+    tick(now, samples) {
+      const events: FocusEngineEvent[] = []
+      if (lastTickAt !== null && (now < lastTickAt || now - lastTickAt > MAX_TICK_GAP_MS)) {
+        events.push(...stop(lastTickAt))
+      }
+      lastTickAt = now
+      runningSince ??= now
+
+      const foreground = fresh(samples.foreground, now)
+      const offApp = enabled(S1) && foreground?.kind === 'RESTRICTED'
+      events.push(...advance(S1, offApp, now, now, foreground))
+      if (offApp) offAppUntil = now
+
+      const vision = fresh(samples.vision, now)
+      const absent = enabled(S2) && vision !== null && !vision.facePresent
+      events.push(...advance(S2, absent, now, now))
+      const turnedAway =
+        enabled(S3) &&
+        vision !== null &&
+        vision.facePresent &&
+        (Math.abs(vision.yaw) > MAX_YAW_DEGREES || Math.abs(vision.pitch) > MAX_PITCH_DEGREES)
+      events.push(...advance(S3, turnedAway, now, now))
+
+      const idle = fresh(samples.idle, now)
+      const lastActivityAt = Math.min(
+        now,
+        Math.max(
+          idle ? idle.at - idle.idleSeconds * 1000 : -Infinity,
+          samples.lastSpeechAt ?? -Infinity,
+          listeningAt ?? -Infinity,
+        ),
+      )
+      // Thao tác hoặc nói là S4 kết thúc ngay, không chờ CLEAR_AFTER_MS: S4 luôn đếm từ lần hoạt động cuối.
+      const silent = counters.get(S4)
+      if (silent && lastActivityAt > silent.startedAt + ACTIVITY_JITTER_MS) events.push(...finish(S4, lastActivityAt))
+      // Khoảng S1 đúng không tính vào S4, để tắt video xong không bị cảnh báo lần hai cho cùng khoảng đó.
+      const silentSince = Math.max(lastActivityAt, runningSince, offAppUntil ?? -Infinity)
+      events.push(...advance(S4, enabled(S4) && idle !== null && !offApp, silentSince, now))
+      return events
+    },
+
+    confirmListening(at) {
+      listeningAt = at
+      return finish(S4, at)
+    },
+
+    setUnavailable(signals, at) {
+      unavailable = new Set(signals)
+      return signals.flatMap((signal) => finish(signal, at))
+    },
+  }
+}

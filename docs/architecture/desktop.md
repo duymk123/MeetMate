@@ -108,7 +108,7 @@ Mọi kênh có dạng `<miền>:<việc>`. Kiểu tham số và kết quả kha
 | `file:save` | invoke | R → M | `{ suggestedName, mimeType, bytes }` → `{ saved: boolean }` | Xuất biên bản (UC-SUM-06) |
 | `file:pick-recording` | invoke | R → M | Không tham số → `{ fileId, name, sizeBytes }` hoặc `null` | SCR-20 |
 | `file:read-part` | invoke | R → M | `{ fileId, offset, length }` → `ArrayBuffer` | Tải từng phần file nhập |
-| `notify:show` | invoke | R → M | `{ notificationId?, title, body, deepLink }` | Thông báo Windows (UC-NOTI-01 bước 4) |
+| `notify:show` | invoke | R → M | `{ notificationId?, title, body, deepLink?, silent? }` | Thông báo Windows (UC-NOTI-01 bước 4), lời nhắc tập trung (UC-FOCUS-03) |
 | `tray:unread` | invoke | R → M | `{ count }` | Số chưa đọc ở tray và nút taskbar |
 | `link:open` | event | M → R | `{ path, notificationId? }`, `path` đã kiểm | Deep link, bấm thông báo Windows, menu tray |
 | `app:quit-guard` | invoke | R → M | `{ inMeeting: boolean }` | Hỏi lại khi đóng app giữa họp |
@@ -124,6 +124,8 @@ Kênh invoke trả `{ ok: true, value }` hoặc `{ ok: false, error: { code, sta
 `file:pick-recording` chỉ cho đuôi mp3, wav, m4a, webm và từ chối file trên 500 MB (V08). Kiểm này để báo lỗi sớm; ai-service vẫn kiểm lại.
 
 `notify:show` chỉ hiện thông báo, renderer quyết định có gọi hay không (mục "Cửa sổ, tray, thông báo"). Main kiểm `deepLink` theo bảng ở mục "Liên kết meetmate://", link sai thì bấm vào mở SCR-18. Bấm thông báo thì main gửi `link:open` kèm `notificationId` để renderer đánh dấu đã đọc (UC-NOTI-01 bước 5). Link từ Windows và mục "Thông báo" của tray không có `notificationId`.
+
+Lời nhắc tập trung gọi `notify:show` không kèm `deepLink`: bấm vào chỉ đưa cửa sổ lên trước, người dùng vẫn ở phòng họp. `silent` đúng thì Windows không phát tiếng chuông (UC-FOCUS-03 A2).
 
 ## Phiên đăng nhập
 
@@ -280,7 +282,7 @@ Renderer vẫn gọi REST kiểm quyền khi mở màn hình. Link chỉ là đi
 | Đóng cửa sổ chính | Ẩn xuống tray, app tiếp tục nhận thông báo. Thoát hẳn qua menu tray "Thoát" |
 | Đóng khi đang họp | Hỏi lại qua `app:quit-guard`. Thoát thì gọi rời phòng và đóng phiên giám sát trước, tối đa 3 giây |
 | Tray | Bấm trái mở cửa sổ. Bấm phải mở menu "Mở MeetMate", "Thông báo (N)" (SCR-18), "Đăng xuất", "Thoát". Chưa đăng nhập thì không có "Đăng xuất" và "Thông báo" bị mờ. Icon tạm vẽ bằng code (`src/main/tray-icon.ts`), thay khi có icon thiết kế |
-| Thông báo Windows | Renderer gọi `notify:show` khi cửa sổ thu nhỏ hoặc không được chọn (UC-NOTI-01 bước 4), `osNotification` của loại đó bật trong `notification_preferences` (chưa tải được thì vẫn hiện), và khi đang họp chỉ cho thông báo của cuộc họp đó (A3). Bấm vào thông báo mở deep link của nó và đánh dấu đã đọc. AppUserModelID là `appId` ở bản cài, đường dẫn `electron.exe` ở bản dev |
+| Thông báo Windows | Renderer gọi `notify:show` khi cửa sổ thu nhỏ hoặc không được chọn (UC-NOTI-01 bước 4), `osNotification` của loại đó bật trong `notification_preferences` (chưa tải được thì vẫn hiện), và khi đang họp chỉ cho thông báo của cuộc họp đó (A3). Bấm vào thông báo mở deep link của nó và đánh dấu đã đọc. Lời nhắc tập trung (UC-FOCUS-03) không theo các điều kiện này: luôn hiện, kèm thông báo trong SCR-11. AppUserModelID là `appId` ở bản cài, đường dẫn `electron.exe` ở bản dev |
 | Số chưa đọc | Tray Windows không có badge số: icon tray thêm chấm đỏ, tooltip ghi số (trên 99 ghi "99+"), nút taskbar có overlay chấm đỏ. Windows chỉ hiện overlay khi bật "Show badges on taskbar apps". Số lấy từ `GET /notifications/unread-count`, cộng theo `/user/queue/notifications`, tải lại khi nối lại STOMP |
 | Khởi động cùng Windows | Tắt mặc định, người dùng bật ở SCR-04 |
 | Ngủ máy | `powerMonitor` `suspend`: ngừng gửi audio, đánh dấu nối lại khi `resume` |
@@ -295,6 +297,7 @@ Renderer vẫn gọi REST kiểm quyền khi mở màn hình. Link chỉ là đi
 | Phiên tải file dang dở | `localStorage` của renderer | Tải xong hoặc hết 24 giờ |
 | Cài đặt giao diện (theme, ngôn ngữ) | `localStorage` | Người dùng đổi |
 | Mic đã chọn ở SCR-10 (`deviceId` Chromium cấp cho app, không phải tên thiết bị) | `localStorage`, khóa `meetmate.audio.inputDeviceId` | Người dùng chọn mic khác hoặc mic mặc định |
+| Tắt tiếng chuông của lời nhắc tập trung (SCR-04) | `localStorage`, khóa `meetmate.focus.nudgeSound` | Người dùng bật lại |
 | Log | `userData/logs/`, xoay vòng theo ngày, giữ 7 file | Tự xóa file cũ |
 
 Không lưu audio, phiên âm, biên bản ra đĩa ngoài file người dùng chủ động xuất. Cache TanStack Query chỉ ở bộ nhớ.

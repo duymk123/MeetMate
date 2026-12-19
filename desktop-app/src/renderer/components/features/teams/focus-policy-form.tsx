@@ -9,9 +9,10 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { useAction } from '@/hooks/use-api'
 import { ApiError } from '@/lib/api/errors'
-import { focusApi, type AppCatalog, type AppCategory, type CatalogItem } from '@/lib/api/focus'
+import { focusApi, type AppCatalog, type CatalogItem } from '@/lib/api/focus'
 import { SAVED_FOR_NEW_MEETINGS, teamSettings, type FocusLevel, type TeamFocusPolicy } from '@/lib/api/team-settings'
 import type { TeamDetail } from '@/lib/api/teams'
+import { APP_CATEGORY_LABELS } from '@/lib/focus/labels'
 
 const MAX_EXCEPTIONS = 50
 
@@ -31,13 +32,8 @@ const LEVELS: { value: FocusLevel; label: string; hint: string }[] = [
 ]
 
 // Nhóm MEETING luôn hợp lệ (BR-FOCUS-06) nên không có trong danh sách chọn.
-const CATEGORIES: { value: Exclude<AppCategory, 'MEETING'>; label: string }[] = [
-  { value: 'WORK', label: 'Công việc' },
-  { value: 'SOCIAL', label: 'Mạng xã hội, nhắn tin' },
-  { value: 'VIDEO', label: 'Video' },
-  { value: 'GAME', label: 'Trò chơi' },
-  { value: 'OTHER', label: 'Khác' },
-]
+const CATEGORIES = (['WORK', 'SOCIAL', 'VIDEO', 'GAME', 'OTHER'] as const)
+  .map((value) => ({ value, label: APP_CATEGORY_LABELS[value] }))
 
 /** UC-TEAM-06, tab "Giám sát" của SCR-07. Thành viên thường chỉ xem. */
 export function FocusPolicyForm({ team }: { team: TeamDetail }) {

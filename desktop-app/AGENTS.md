@@ -35,7 +35,7 @@ desktop-app/
     └── renderer/
         ├── app/                 # routes.tsx, guards.tsx, nav.ts, layouts/, <miền>/<tên>-page.tsx
         ├── components/ui/       # shadcn/ui, sinh bằng CLI
-        ├── components/features/ # component nghiệp vụ theo miền; meeting/mic-level-meter.tsx
+        ├── components/features/ # component nghiệp vụ theo miền; meeting/mic-level-meter.tsx, focus/
         ├── audio/               # thu âm: session.ts (phiên gửi audio), devices.ts (chọn mic, mức mic), clock.ts
         ├── hooks/use-api.ts     # useSession, useHasRole, useAction
         ├── hooks/use-unread-count.ts
@@ -44,6 +44,8 @@ desktop-app/
         ├── lib/realtime/        # realtime.ts (STOMP, nối lại), connection.ts (kết nối dùng chung theo phiên),
         │                        # audio-stream.ts (/ws/audio, bộ đệm V09, nối lại)
         ├── lib/notifications/   # khi nào hiện thông báo Windows, cuộc họp đang mở (A3)
+        ├── lib/focus/           # engine.ts (bộ đếm tín hiệu), nudges.ts (lời nhắc), labels.ts (chữ hiển thị)
+        ├── lib/format.ts        # ngày giờ, thời lượng theo tiếng Việt
         ├── lib/deep-links.ts    # link:open từ main, RootLayout mở
         ├── lib/desktop.ts       # window.meetmate.notify, tray, link, capture
         ├── lib/store.ts
@@ -148,6 +150,19 @@ Phòng họp gửi audio qua `/ws/audio` khi cuộc họp `LIVE` và `JoinResult
 | Lý do `stopped` | `MEETING_ENDED` (4410, UC-TRANS-01 E3), `FORBIDDEN` (4403, rời phòng, E4), `RELOAD_STATE` (4409, `detail` là `CONSENT_REQUIRED`, `INVALID_STATE` hoặc `AUDIO_SOURCE_NOT_ALLOWED`: tải lại trạng thái cuộc họp), `DUPLICATE_STREAM` (4429, đã có luồng khác của người này), `PROTOCOL_MISMATCH` (ai-service đổi định dạng audio), `NO_SESSION` (hết phiên đăng nhập) |
 | `HOST_LOOPBACK` | Phiên tự lấy thêm âm thanh hệ thống qua `capture:loopback-allow`. Màn hình không gọi `getDisplayMedia` |
 | Test | Server `/ws/audio` giả ở `test/fake-audio-server.ts` (`FakeAudioServer`), mẫu dùng ở `audio/session.test.ts`: truyền `deps` thứ hai cho `startAudioSession` với `openCapture` giả |
+
+## Giám sát tập trung
+
+Bộ đếm và ngưỡng theo [focus-engine.md](../docs/architecture/focus-engine.md). Phần đọc cửa sổ, thời gian rảnh tay, camera và mở phiên giám sát là TRUONG-06, chưa có.
+
+| Việc | Gọi |
+|---|---|
+| Chạy bộ đếm | `createFocusEngine(policy, () => crypto.randomUUID())` từ `@/lib/focus/engine`, gọi `tick(now, samples)` mỗi giây. Cuộc họp `PAUSED`, tự tạm dừng hoặc rời phòng thì gọi `stop(at)`; mất quyền camera thì `setUnavailable(signals, at)` |
+| Hiện lời nhắc (UC-FOCUS-03) | Đưa mọi sự kiện engine trả về vào `showNudges(events)` của `@/lib/focus/nudges`, kể cả của `stop` và `setUnavailable`. Hàm này hiện thông báo Windows và cập nhật lời nhắc trong app |
+| Lời nhắc trong SCR-11 | `<FocusNudges onListening={() => showNudges(engine.confirmListening(now))} />` từ `components/features/focus/focus-nudges.tsx` |
+| Mục "Cảnh báo của tôi" trong SCR-11 (UC-FOCUS-06 A2) | `<MyWarningsPanel meetingId={...} />` từ `components/features/focus/my-warnings-panel.tsx` |
+| Chủ trì xử lý giải trình trong SCR-16 (UC-FOCUS-08) | `<ResolveDisputeForm warning={...} onSettled={...} />` từ `components/features/focus/resolve-dispute-form.tsx`, chỉ cho cảnh báo `DISPUTED`. `onSettled` tải lại báo cáo |
+| Gửi cảnh báo (UC-FOCUS-04) | Sự kiện `WARNING_RAISED`, `WARNING_ENDED` của engine. Phần gửi là TRUONG-08, chưa có |
 
 ## Quy tắc
 

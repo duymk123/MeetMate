@@ -265,7 +265,7 @@ function startNotifications(): void {
   const notifier = createNotifier({
     create: (options) => new Notification(options),
     isSupported: () => Notification.isSupported(),
-    onClick: openLink,
+    onClick: (link) => (link ? openLink(link) : showMainWindow()),
   })
   registerNotifyIpc(
     ipcMain,

@@ -147,7 +147,8 @@ Mọi giá trị trong bảng là giá trị khởi đầu để làm, chưa đ�
 |---|---|
 | Mốc hoạt động gần nhất | Giá trị lớn nhất trong: lần thao tác cuối (`now - idleSeconds`), lần nói cuối, lần bấm "Tôi đang nghe" |
 | Điều kiện đúng | Có mốc hoạt động gần nhất và S1 sai |
-| Thời điểm bắt đầu tín hiệu | Mốc hoạt động gần nhất, không phải lúc vượt ngưỡng |
+| Thời điểm bắt đầu tín hiệu | Mốc hoạt động gần nhất, không phải lúc vượt ngưỡng. Không sớm hơn lúc engine bắt đầu chạy hoặc chạy lại sau tạm dừng, và không sớm hơn lúc S1 kết thúc, để khoảng đã tính cho S1 không bị tính lại |
+| Kết thúc | Có thao tác, có nói hoặc bấm "Tôi đang nghe" thì kết thúc ngay ở mốc đó, không chờ `clearAfterSeconds` |
 | Nói | `SpeechActivity` coi là đang nói khi năng lượng khung audio vượt ngưỡng nền liên tục từ 300 ms. Chỉ dùng luồng mic đã mở để thu âm, không mở thêm mic |
 | Máy không gửi audio | Ở `HOST_LOOPBACK`, `ROOM`, máy người tham gia có thể không thu mic. S4 khi đó chỉ dựa vào thao tác, và `confidence` thấp hơn |
 
@@ -176,6 +177,14 @@ stateDiagram-v2
 | `Clear` từ `Warned` | Gửi `endedAt` là lúc điều kiện đúng lần cuối, không phải lúc hết `clearAfterSeconds` |
 
 `clearAfterSeconds` chống việc đổi cửa sổ thoáng qua làm bộ đếm về 0, ví dụ chuyển sang ứng dụng họp 1 giây rồi quay lại YouTube. Giá trị khởi đầu là 5 giây, cấu hình trong engine, chưa đưa vào chính sách cuộc họp. Lời nhắc chỉ hiện một lần mỗi lượt `Counting`.
+
+Engine không đoán khi thiếu dữ liệu (FE-4):
+
+| Trường hợp | Engine làm |
+|---|---|
+| Mẫu mới nhất của một nguồn cũ hơn 10 giây | Coi điều kiện của tín hiệu dùng nguồn đó là sai |
+| Hai nhịp cách nhau quá 10 giây (máy ngủ, app treo) | Kết thúc mọi tín hiệu ở nhịp cuối trước khoảng đó, đếm lại từ đầu |
+| Đổi giữa hai ứng dụng cùng là `RESTRICTED` | Vẫn là một lượt S1. Cảnh báo ghi category và `itemKey` của ứng dụng đang mở lúc tới ngưỡng cảnh báo |
 
 ### Ngưỡng theo mức (V14)
 

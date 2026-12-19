@@ -46,6 +46,7 @@ CREATE TABLE meeting_focus_policies (
   meeting_title VARCHAR(200) NOT NULL,
   meeting_started_at DATETIME(6) NOT NULL,
   meeting_ended_at DATETIME(6) NULL,          -- từ meeting.ended
+  meeting_pauses JSON NULL,                   -- từ meeting.ended: [{"pausedAtMs": .., "resumedAtMs": ..}]; thêm ở V3__meeting_pauses.sql
   meeting_status VARCHAR(10) NOT NULL DEFAULT 'LIVE',  -- LIVE, PAUSED, ENDED; chặn mở phiên khi đã ENDED
   enabled BOOLEAN NOT NULL,
   level VARCHAR(10) NOT NULL,
