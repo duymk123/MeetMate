@@ -112,7 +112,9 @@ public record MeetingDetailResponse(
                         List.copyOf(meeting.getFocusAppExceptions())),
                 opensAt,
                 meeting.getAutoEndAt(),
-                List.of(),
+                meeting.getPauses().stream()
+                        .map(p -> new PauseIntervalResponse(p.getPausedAtMs(), p.getResumedAtMs()))
+                        .toList(),
                 meeting.getEndReason(),
                 viewer.getRole(),
                 viewer.getStatus(),

@@ -45,6 +45,16 @@ public interface MeetingParticipantRepository extends JpaRepository<MeetingParti
     int markTimedOut(@Param("id") UUID id, @Param("cutoff") Instant cutoff, @Param("at") Instant at);
 
     /**
+     * UC-MEET-09 bước 2: mọi người JOINED của cuộc họp sang LEFT khi cuộc họp kết thúc. Không phát participant.left,
+     * meeting.ended đã đủ.
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update MeetingParticipant p set p.status = vn.meetmate.meeting.common.ParticipantStatus.LEFT,"
+            + " p.leftAt = :at, p.updatedAt = :at, p.version = p.version + 1"
+            + " where p.meeting.id = :meetingId and p.status = vn.meetmate.meeting.common.ParticipantStatus.JOINED")
+    int markAllJoinedLeft(@Param("meetingId") UUID meetingId, @Param("at") Instant at);
+
+    /**
      * Ghi heartbeat của người đang JOINED. Không tăng version: heartbeat chạy mỗi 30 giây, tăng version sẽ làm
      * khóa lạc quan của lần sửa cuộc họp (UC-MEET-02) hỏng vô cớ.
      */

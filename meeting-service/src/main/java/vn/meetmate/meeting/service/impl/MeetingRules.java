@@ -3,6 +3,7 @@ package vn.meetmate.meeting.service.impl;
 import vn.meetmate.meeting.common.Actor;
 import vn.meetmate.meeting.common.ErrorCode;
 import vn.meetmate.meeting.common.MeetingStatus;
+import vn.meetmate.meeting.common.ParticipantRole;
 import vn.meetmate.meeting.common.ParticipantStatus;
 import vn.meetmate.meeting.entity.Meeting;
 import vn.meetmate.meeting.entity.MeetingParticipant;
@@ -28,6 +29,15 @@ final class MeetingRules {
                 .filter(p -> p.getUserId().equals(actor.userId()))
                 .findFirst()
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "Meeting not found"));
+    }
+
+    /** Người không được mời (hoặc đã REMOVED) nhận 404; người được mời khác nhận 403. */
+    static MeetingParticipant requireHost(Meeting meeting, Actor actor) {
+        MeetingParticipant participant = requireInvited(meeting, actor);
+        if (participant.getRole() != ParticipantRole.HOST) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "Only the host can change this meeting");
+        }
+        return participant;
     }
 
     /** Cuộc họp đã ENDED hoặc CANCELLED. */

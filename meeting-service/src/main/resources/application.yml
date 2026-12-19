@@ -102,6 +102,11 @@ meetmate:
       base-url: ${TASK_SERVICE_URL:http://localhost:8084}
   outbox:
     publish-delay-ms: 1000
+  lifecycle:
+    # C15 V07: cuộc họp dài tối đa 4 giờ từ startedAt; scheduler quét mỗi 30 giây để tự kết thúc (UC-MEET-09 A1).
+    max-duration-minutes: 240
+    auto-end-scan-delay-ms: 30000
+    auto-end-batch-size: 50
   participation:
     # UC-MEET-05: desktop gửi heartbeat mỗi 30 giây; quá 2 phút không có thì chuyển LEFT (A4).
     heartbeat-interval-seconds: 30

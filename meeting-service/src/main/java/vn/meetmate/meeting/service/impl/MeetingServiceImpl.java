@@ -373,11 +373,7 @@ public class MeetingServiceImpl implements MeetingService {
 
     /** Người không được mời (hoặc đã REMOVED) nhận 404 như cuộc họp không tồn tại; người được mời khác nhận 403. */
     private static MeetingParticipant requireHost(Meeting meeting, Actor actor) {
-        MeetingParticipant participant = MeetingRules.requireInvited(meeting, actor);
-        if (participant.getRole() != ParticipantRole.HOST) {
-            throw new BusinessException(ErrorCode.FORBIDDEN, "Only the host can change this meeting");
-        }
-        return participant;
+        return MeetingRules.requireHost(meeting, actor);
     }
 
     private static void requireScheduled(Meeting meeting) {
