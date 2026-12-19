@@ -242,6 +242,7 @@ Báo cáo hiện `confidence` cho chủ trì cạnh từng cảnh báo. Hệ th�
 | Mất mạng (UC-FOCUS-02 E3) | Engine vẫn chạy và nhắc. `WarningOutbox` giữ yêu cầu gửi cảnh báo và gửi kết thúc theo thứ tự, gửi lại khi có mạng với cùng `clientEventId` |
 | Kết thúc trước khi cảnh báo gửi được | Outbox gửi cảnh báo kèm `endedAt` trong cùng yêu cầu (`RaiseWarningRequest.endedAt`) |
 | Gửi muộn | focus-service nhận cảnh báo có `startedAt` trong khoảng `LIVE`, tới 5 phút sau khi cuộc họp kết thúc (UC-FOCUS-04 A3). Quá hạn đó thì outbox bỏ yêu cầu |
+| Tín hiệu hết lúc mất mạng, phiên bị đóng trước khi gửi được | focus-service đóng cảnh báo bằng mốc đóng phiên. Có mạng lại trong hạn 5 phút trên, `PATCH /focus/warnings/{id}` với mốc sớm hơn được nhận một lần. Lỗi 404, 409 là kết quả cuối, outbox bỏ yêu cầu |
 | Outbox lưu ở đâu | File trong thư mục dữ liệu của app, chỉ chứa trường của `RaiseWarningRequest`, không có tên cửa sổ. Xóa khi phiên đóng |
 
 ## Danh mục ứng dụng

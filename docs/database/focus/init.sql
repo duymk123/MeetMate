@@ -119,6 +119,7 @@ CREATE TABLE focus_warnings (
   catalog_item_key VARCHAR(50) NULL,
   started_at DATETIME(6) NOT NULL,            -- lúc tín hiệu bắt đầu, không phải lúc vượt ngưỡng
   ended_at DATETIME(6) NULL,
+  auto_ended BOOLEAN NOT NULL DEFAULT FALSE,  -- ended_at do server đặt lúc đóng phiên; thêm ở V5__warning_auto_ended.sql
   offset_ms BIGINT NOT NULL,                  -- started_at trừ meeting_started_at
   confidence DECIMAL(4,3) NOT NULL,
   status VARCHAR(12) NOT NULL DEFAULT 'RAISED',
@@ -136,6 +137,7 @@ CREATE TABLE focus_warnings (
   CHECK (status IN ('RAISED','ACKNOWLEDGED','DISPUTED','UPHELD','DISMISSED')),
   CHECK (confidence BETWEEN 0 AND 1),
   CHECK (ended_at IS NULL OR ended_at >= started_at),
+  CONSTRAINT ck_focus_warnings_auto_ended CHECK (auto_ended = FALSE OR ended_at IS NOT NULL),
   CHECK (offset_ms >= 0),
   INDEX idx_focus_warnings_meeting (meeting_id, user_id, started_at),
   INDEX idx_focus_warnings_open (meeting_id, ended_at)

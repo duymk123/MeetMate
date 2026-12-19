@@ -15,7 +15,7 @@ import java.util.UUID;
 
 /**
  * Bảng focus_reports: báo cáo của cuộc họp, tạo sau meeting.ended. Dòng này còn lại sau khi dữ liệu từng người bị
- * xóa. anonymous_summary thêm khi làm UC-FOCUS-05.
+ * xóa.
  */
 @Entity
 @Table(name = "focus_reports")
@@ -39,6 +39,11 @@ public class FocusReport extends BaseEntity {
     /** Từ mốc này chủ trì không xử lý giải trình được nữa, dữ liệu từng người chờ job xóa. */
     @Column(name = "review_deadline", nullable = false, updatable = false)
     private Instant reviewDeadline;
+
+    /** Ghi lúc xóa dữ liệu từng người; null khi chưa xóa. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "anonymous_summary", columnDefinition = "json")
+    private AnonymousSummary anonymousSummary;
 
     /** Lúc đã xóa cảnh báo, giải trình và báo cáo từng người; null khi còn dữ liệu. */
     @Column(name = "purged_at")

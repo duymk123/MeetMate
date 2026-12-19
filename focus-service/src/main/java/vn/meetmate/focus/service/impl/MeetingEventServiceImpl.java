@@ -22,6 +22,7 @@ import vn.meetmate.focus.repository.FocusSessionRepository;
 import vn.meetmate.focus.repository.FocusSettingsRepository;
 import vn.meetmate.focus.repository.MeetingFocusPolicyRepository;
 import vn.meetmate.focus.service.FocusLiveStatus;
+import vn.meetmate.focus.service.FocusReportBuilder;
 import vn.meetmate.focus.service.FocusSessionLifecycle;
 import vn.meetmate.focus.service.MeetingEventService;
 
@@ -45,17 +46,20 @@ public class MeetingEventServiceImpl implements MeetingEventService {
     private final FocusSessionRepository sessions;
     private final FocusSessionLifecycle lifecycle;
     private final FocusLiveStatus liveStatus;
+    private final FocusReportBuilder reports;
     private final Clock clock;
 
     public MeetingEventServiceImpl(ProcessedEventClaimer claimer, MeetingFocusPolicyRepository policies,
                                    FocusSettingsRepository settings, FocusSessionRepository sessions,
-                                   FocusSessionLifecycle lifecycle, FocusLiveStatus liveStatus, Clock clock) {
+                                   FocusSessionLifecycle lifecycle, FocusLiveStatus liveStatus,
+                                   FocusReportBuilder reports, Clock clock) {
         this.claimer = claimer;
         this.policies = policies;
         this.settings = settings;
         this.sessions = sessions;
         this.lifecycle = lifecycle;
         this.liveStatus = liveStatus;
+        this.reports = reports;
         this.clock = clock;
     }
 
@@ -111,6 +115,9 @@ public class MeetingEventServiceImpl implements MeetingEventService {
         policies.save(policy);
         sessions.findByMeetingIdAndStatusNot(event.meetingId(), SessionStatus.CLOSED)
                 .forEach(session -> lifecycle.close(session, endedAt, CloseReason.MEETING_ENDED));
+        if (policy.isEnabled()) {
+            reports.create(policy, micros(clock.instant()));
+        }
         return true;
     }
 

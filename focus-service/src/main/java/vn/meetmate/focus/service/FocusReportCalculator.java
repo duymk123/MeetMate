@@ -24,6 +24,10 @@ public final class FocusReportCalculator {
             return !start.isBefore(end);
         }
 
+        public boolean contains(Instant at) {
+            return !at.isBefore(start) && at.isBefore(end);
+        }
+
         long millis() {
             return Duration.between(start, end).toMillis();
         }
@@ -41,21 +45,34 @@ public final class FocusReportCalculator {
     private FocusReportCalculator() {
     }
 
-    /** Các khoảng được giám sát: khoảng phiên trừ các khoảng tự tạm dừng và khoảng cuộc họp PAUSED. */
-    public static List<Interval> monitored(Interval session, List<Interval> pauses) {
-        List<Interval> result = session.isEmpty() ? List.of() : List.of(session);
-        for (Interval pause : pauses) {
-            if (pause.isEmpty()) {
+    /**
+     * Phần còn lại của span sau khi bỏ các khoảng gaps. Khoảng được giám sát là khoảng phiên bỏ khoảng tự tạm dừng,
+     * rời phòng và khoảng cuộc họp PAUSED.
+     */
+    public static List<Interval> subtract(Interval span, List<Interval> gaps) {
+        List<Interval> result = span.isEmpty() ? List.of() : List.of(span);
+        for (Interval gap : gaps) {
+            if (gap.isEmpty()) {
                 continue;
             }
             List<Interval> next = new ArrayList<>();
             for (Interval part : result) {
-                addIfPresent(next, new Interval(part.start(), min(part.end(), pause.start())));
-                addIfPresent(next, new Interval(max(part.start(), pause.end()), part.end()));
+                addIfPresent(next, new Interval(part.start(), min(part.end(), gap.start())));
+                addIfPresent(next, new Interval(max(part.start(), gap.end()), part.end()));
             }
             result = next;
         }
         return result;
+    }
+
+    /** Phần chung của hai khoảng; rỗng khi chúng không chạm nhau. */
+    public static Interval intersect(Interval a, Interval b) {
+        return new Interval(max(a.start(), b.start()), min(a.end(), b.end()));
+    }
+
+    /** Tổng độ dài các khoảng không chồng nhau, làm tròn xuống giây. */
+    public static int seconds(List<Interval> intervals) {
+        return Math.toIntExact(intervals.stream().mapToLong(Interval::millis).sum() / 1000);
     }
 
     /** @param monitoredSeconds lớn hơn 0: người không có giây nào được giám sát không có dòng báo cáo */
@@ -67,8 +84,7 @@ public final class FocusReportCalculator {
             counts.merge(warning.signal(), 1, Integer::sum);
             long length = 0;
             for (Interval part : monitored) {
-                Interval overlap = new Interval(max(part.start(), warning.interval().start()),
-                        min(part.end(), warning.interval().end()));
+                Interval overlap = intersect(part, warning.interval());
                 if (!overlap.isEmpty()) {
                     distracted.add(overlap);
                     length += overlap.millis();

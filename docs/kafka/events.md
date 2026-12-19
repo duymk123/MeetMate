@@ -1139,7 +1139,7 @@ Payload không có `userId` của người bị cảnh báo (BR-FOCUS-03).
 | Producer | focus-service, UC-FOCUS-05 bước 3 |
 | Consumer | notification-service: `FOCUS_REPORT_READY` cho chủ trì; "Bạn có N cảnh báo, giải trình trước ngày ..." cho từng người trong `participantsWithWarnings` |
 | Key | `meetingId` |
-| Điều kiện phát | Báo cáo được tạo sau `meeting.ended` của cuộc họp có bật giám sát |
+| Điều kiện phát | Báo cáo được tạo sau `meeting.ended` của cuộc họp có bật giám sát. Phát một lần: cảnh báo gửi muộn tới 5 phút sau đó làm tính lại báo cáo nhưng không phát lại, nên `warningCount` có thể thấp hơn báo cáo |
 
 | Trường | Kiểu | Bắt buộc | Mô tả |
 |---|---|---|---|

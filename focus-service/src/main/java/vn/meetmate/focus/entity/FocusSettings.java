@@ -14,7 +14,7 @@ import vn.meetmate.focus.common.SignalType;
 
 import java.util.Map;
 
-/** Bảng focus_settings, một dòng global. Mới map ngưỡng theo mức và chỉ đọc; admin sửa ở UC-ADM-03. */
+/** Bảng focus_settings, một dòng global. Chỉ đọc; admin sửa ở UC-ADM-03, UC-ADM-04. */
 @Entity
 @Immutable
 @Table(name = "focus_settings")
@@ -30,4 +30,12 @@ public class FocusSettings {
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(nullable = false, columnDefinition = "json")
     private Map<FocusLevel, Map<SignalType, Threshold>> levels;
+
+    /** Số ngày được giải trình, tính từ lúc tạo báo cáo (BR-FOCUS-05). */
+    @Column(name = "dispute_window_days", nullable = false)
+    private int disputeWindowDays;
+
+    /** Số ngày chủ trì có thêm để xử lý giải trình. */
+    @Column(name = "review_window_days", nullable = false)
+    private int reviewWindowDays;
 }

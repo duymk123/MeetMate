@@ -16,6 +16,9 @@ public interface MeetingEventService {
     /** Đóng phiên giám sát của người rời phòng (UC-FOCUS-02 A3). */
     boolean participantLeft(ParticipantLeft event);
 
-    /** Đóng mọi phiên và lưu mốc kết thúc, các khoảng tạm dừng của cuộc họp. */
+    /**
+     * Đóng mọi phiên, lưu mốc kết thúc và các khoảng tạm dừng của cuộc họp. Có bật giám sát thì tạo báo cáo và phát
+     * focus.report-ready (UC-FOCUS-05 bước 1 đến 3).
+     */
     boolean meetingEnded(MeetingEnded event);
 }

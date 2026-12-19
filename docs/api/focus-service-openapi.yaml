@@ -167,8 +167,10 @@ paths:
       operationId: raiseWarning
       summary: Gửi cảnh báo khi tín hiệu vượt ngưỡng cảnh báo
       description: |
-        Quyền: chủ phiên. Cùng `clientEventId` trong cùng phiên trả lại cảnh báo đã có (200).
-        Nhận cảnh báo gửi muộn tới 5 phút sau khi cuộc họp kết thúc nếu `startedAt` nằm trong khoảng `LIVE` (UC-FOCUS-04 A3).
+        Quyền: chủ phiên. Cùng `clientEventId` trong cùng phiên trả lại cảnh báo đã có (200); lần gửi lại có `endedAt` mà cảnh báo chưa kết thúc thì `endedAt` được ghi như `PATCH /focus/warnings/{warningId}`.
+        Nhận cảnh báo gửi muộn tới 5 phút sau khi cuộc họp kết thúc nếu `startedAt` nằm trong khoảng `LIVE` (UC-FOCUS-04 A3), dù phiên đã đóng. Ngoài trường hợp đó, phiên đã đóng trả 404.
+        Trong lúc họp, `startedAt` rơi vào khoảng `PAUSED` vẫn được nhận và báo cáo không tính phần đó; sau khi họp kết thúc thì trả 409.
+        `endedAt` muộn hơn giờ server, lúc đóng phiên hoặc lúc cuộc họp kết thúc được kéo về mốc đó. `appCategory`, `catalogItemKey` chỉ nhận với S1; ứng dụng họp và ngoại lệ của nhóm bị từ chối (BR-FOCUS-06).
       x-use-cases: [UC-FOCUS-04]
       requestBody:
         required: true
@@ -202,7 +204,10 @@ paths:
       tags: [Warnings]
       operationId: endWarning
       summary: Báo tín hiệu đã kết thúc
-      description: 'Quyền: chủ cảnh báo. Đặt `endedAt` một lần; gửi lại cùng giá trị trả 200. Phát `focus.live-status`.'
+      description: |
+        Quyền: chủ cảnh báo. Đặt `endedAt` một lần; gửi lại cùng giá trị trả 200. Phát `focus.live-status` khi số người đổi.
+        `endedAt` muộn hơn giờ server, lúc đóng phiên hoặc lúc cuộc họp kết thúc được kéo về mốc đó.
+        Cảnh báo do server tự đóng (đóng phiên, rời phòng, cuộc họp kết thúc) được báo lại một lần với mốc sớm hơn, tới 5 phút sau khi cuộc họp kết thúc, để thời gian đã quay lại cuộc họp lúc mất mạng không bị tính.
       x-use-cases: [UC-FOCUS-04]
       requestBody:
         required: true
@@ -348,7 +353,7 @@ paths:
       tags: [Reports]
       operationId: getLiveStatus
       summary: Số người mất tập trung lúc này
-      description: 'Quyền: chủ trì. Chỉ có số, không có tên (BR-FOCUS-03). Cập nhật tiếp theo qua `/topic/meetings/{id}/focus`.'
+      description: 'Quyền: chủ trì. Chỉ có số, không có tên (BR-FOCUS-03). Cập nhật tiếp theo qua `/topic/meetings/{id}/focus`. Cuộc họp tắt giám sát trả 404.'
       x-use-cases: [UC-FOCUS-04]
       responses:
         '200':
@@ -367,7 +372,7 @@ paths:
       tags: [Reports]
       operationId: getMeetingFocusReport
       summary: Báo cáo tập trung của cả cuộc họp
-      description: 'Quyền: chủ trì, sau khi cuộc họp `ENDED` (BR-FOCUS-04). Hết hạn thì trả 410 kèm số liệu không tên.'
+      description: 'Quyền: chủ trì, sau khi cuộc họp `ENDED` (BR-FOCUS-04). Hết hạn thì trả 410 kèm số liệu không tên. Cuộc họp tắt giám sát trả 404.'
       x-use-cases: [UC-FOCUS-05]
       responses:
         '200':
@@ -400,7 +405,7 @@ paths:
       tags: [Reports]
       operationId: getParticipantFocusDetail
       summary: Chi tiết cảnh báo của một người
-      description: 'Quyền: chủ trì.'
+      description: 'Quyền: chủ trì, sau khi cuộc họp `ENDED` (BR-FOCUS-04). Trong lúc họp trả 409 cho mọi `userId` (C06).'
       x-use-cases: [UC-FOCUS-05]
       responses:
         '200':
@@ -411,6 +416,11 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`REPORT_NOT_READY` (cuộc họp chưa kết thúc hoặc đang tổng hợp)'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
         '410': { $ref: '#/components/responses/ReportExpired' }
 
   /api/v1/focus/me/meetings:
@@ -885,7 +895,7 @@ components:
           items: { $ref: '#/components/schemas/ParticipantReport' }
         timeline:
           type: array
-          description: Cảnh báo trên trục thời gian cuộc họp
+          description: Cảnh báo trên trục thời gian cuộc họp, theo `startedAt`, gồm cả `DISMISSED`
           items: { $ref: '#/components/schemas/Warning' }
     ParticipantFocusDetail:
       type: object
@@ -931,7 +941,7 @@ components:
       description: Số liệu không tên giữ lại sau khi xóa (BR-FOCUS-05)
       properties:
         monitoredParticipants: { type: integer }
-        averageFocusRatio: { type: number }
+        averageFocusRatio: { type: number, description: Trung bình của từng người; không có khi không ai được giám sát }
         warningCounts:
           type: object
           additionalProperties: { type: integer }
