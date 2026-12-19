@@ -77,7 +77,7 @@ type ForegroundSample = {
 
 | Sự kiện | Focus engine làm | API |
 |---|---|---|
-| Người dùng `JOINED` vào cuộc họp `LIVE` có bật giám sát | Mở phiên, nhận chính sách đã khóa và `catalogVersion`. Khác bản cache thì tải danh mục | `POST /focus/sessions`, `GET /focus/app-catalog` |
+| Người dùng `JOINED` vào cuộc họp `LIVE` có bật giám sát, kể cả vào lại | Mở phiên, nhận chính sách đã khóa và `catalogVersion`. Khác bản cache thì tải danh mục. `INVALID_STATE` ngay sau khi cuộc họp bắt đầu thì thử lại sau vài giây: focus-service chưa nhận `meeting.started` | `POST /focus/sessions`, `GET /focus/app-catalog` |
 | Không có quyền camera hoặc không đọc được cửa sổ | Tắt tín hiệu đó, báo server | `PATCH /focus/sessions/{id}` với `unavailableSignals` |
 | Cuộc họp `PAUSED` (nhận qua `/topic/meetings/{id}/state`) | Kết thúc mọi cảnh báo đang mở bằng mốc tạm dừng, xóa bộ đếm, ngừng đọc tín hiệu | `PATCH /focus/warnings/{id}` |
 | Cuộc họp `LIVE` lại | Đọc tín hiệu lại từ đầu | |
@@ -283,9 +283,9 @@ focus-service tính báo cáo sau `meeting.ended` (UC-FOCUS-05). Mọi khoảng 
 
 | Đại lượng | Công thức |
 |---|---|
-| Khoảng được giám sát của một người | Các khoảng phiên `ACTIVE` (từ mở hoặc tiếp tục tới tự tạm dừng hoặc đóng), trừ các khoảng cuộc họp `PAUSED` lấy từ `pauses` của `meeting.ended` |
+| Khoảng được giám sát của một người | Các khoảng phiên `ACTIVE` (từ mở, mở lại hoặc tiếp tục tới tự tạm dừng hoặc đóng), trừ các khoảng cuộc họp `PAUSED` lấy từ `pauses` của `meeting.ended`. Khoảng rời phòng rồi vào lại không tính |
 | `monitoredSeconds` | Tổng độ dài các khoảng được giám sát |
-| `selfPausedSeconds` | Tổng độ dài các khoảng tự tạm dừng, cắt vào khoảng `LIVE` |
+| `selfPausedSeconds` | Tổng độ dài các khoảng tự tạm dừng (`kind = SELF`), cắt vào khoảng `LIVE` |
 | Khoảng mất tập trung của một cảnh báo | Từ `started_at` tới `ended_at` của cảnh báo, cắt vào khoảng được giám sát |
 | `distractedSeconds[s]` | Tổng độ dài khoảng mất tập trung của các cảnh báo loại `s` |
 | `warningCounts[s]` | Số cảnh báo loại `s` |

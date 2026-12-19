@@ -19,9 +19,11 @@ final class FocusTestSchema {
                     .replace(") STORED", ")")
                     .replaceAll("ENGINE=InnoDB.*", ""));
         }
-        for (String migration : new String[]{"V2__seed_catalog.sql", "V3__meeting_pauses.sql"}) {
+        for (String migration : new String[]{"V2__seed_catalog.sql", "V3__meeting_pauses.sql",
+                "V4__self_pause_kind.sql"}) {
             for (String sql : statements(migration)) {
-                db.execute(sql);
+                // H2 lưu chuỗi vào cột JSON thành một chuỗi JSON nếu không ghi rõ FORMAT JSON.
+                db.execute(sql.replaceAll("('\\{\"LIGHT\".*\\}')", "$1 FORMAT JSON"));
             }
         }
     }

@@ -46,7 +46,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** UC-FOCUS-06, 07, 08: chạy qua HTTP, service và schema thật trên H2 với dữ liệu chèn sẵn. */
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:focusdispute;MODE=MySQL;DB_CLOSE_DELAY=-1;TIME ZONE=UTC", "spring.datasource.username=sa",
-        "spring.datasource.password=", "spring.jpa.hibernate.ddl-auto=none", "spring.flyway.enabled=false"})
+        "spring.datasource.password=", "spring.jpa.hibernate.ddl-auto=none", "spring.flyway.enabled=false",
+        "meetmate.kafka.listener-auto-startup=false"})
 @AutoConfigureMockMvc
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class FocusDisputeApiTest {
