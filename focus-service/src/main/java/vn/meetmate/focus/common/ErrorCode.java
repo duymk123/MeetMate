@@ -10,12 +10,16 @@ public enum ErrorCode {
     FORBIDDEN(403),
     NOT_FOUND(404),
     METHOD_NOT_ALLOWED(405),
+    /** Tín hiệu không bật trong chính sách của cuộc họp (UC-FOCUS-04 E2). */
+    SIGNAL_NOT_ENABLED(400),
     /** Trạng thái hiện tại không cho thao tác này. */
     INVALID_STATE(409),
     /** Chưa đồng ý điều khoản hiện tại của cuộc họp (UC-FOCUS-02). */
     CONSENT_REQUIRED(409),
     /** Cuộc họp tắt giám sát (UC-FOCUS-01). */
     FOCUS_NOT_ENABLED(409),
+    /** Cuộc họp chưa kết thúc hoặc báo cáo chưa tạo xong (UC-FOCUS-05). */
+    REPORT_NOT_READY(409),
     /** Hết hạn giải trình (UC-FOCUS-07 E1). */
     DISPUTE_WINDOW_CLOSED(409),
     /** Cảnh báo đã có giải trình (UC-FOCUS-07 E2). */

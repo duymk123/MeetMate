@@ -1,5 +1,5 @@
 import { api } from './client'
-import type { ErrorMessages } from './errors'
+import { ApiError, type ErrorMessages } from './errors'
 
 export type AppCategory = 'MEETING' | 'WORK' | 'SOCIAL' | 'VIDEO' | 'GAME' | 'OTHER'
 
@@ -73,6 +73,24 @@ export type ParticipantFocusDetail = {
   warnings: WarningDto[]
 }
 
+/** Báo cáo cả cuộc họp, chỉ chủ trì (UC-FOCUS-05). */
+export type MeetingFocusReport = {
+  meetingId: string
+  generatedAt: string
+  disputeDeadline: string
+  reviewDeadline: string
+  participants: ParticipantReportDto[]
+  /** Theo thời điểm bắt đầu, gồm cả cảnh báo DISMISSED. */
+  timeline?: WarningDto[]
+}
+
+/** Số liệu không tên còn lại sau khi dữ liệu từng người bị xóa (BR-FOCUS-05). */
+export type AnonymousSummary = {
+  monitoredParticipants?: number
+  averageFocusRatio?: number
+  warningCounts?: Partial<Record<SignalType, number>>
+}
+
 export type MyFocusMeeting = {
   meetingId: string
   meetingTitle: string
@@ -105,15 +123,34 @@ const focusErrors: ErrorMessages = {
   FORBIDDEN: 'Chỉ chủ trì cuộc họp mới xử lý được giải trình.',
 }
 
+const reportErrors: ErrorMessages = {
+  ...focusErrors,
+  NOT_FOUND: 'Không tìm thấy báo cáo tập trung này.',
+  FORBIDDEN: 'Chỉ chủ trì cuộc họp mới xem được báo cáo này.',
+  REPORT_NOT_READY: 'Chưa có báo cáo. Báo cáo được tạo ngay sau khi cuộc họp kết thúc.',
+  FOCUS_REPORT_EXPIRED: 'Đã hết hạn xử lý giải trình nên dữ liệu từng người đã bị xóa.',
+}
+
+/** Số liệu không tên đi kèm lỗi FOCUS_REPORT_EXPIRED của báo cáo cả cuộc họp; null với lỗi khác. */
+export function anonymousSummaryOf(error: unknown): AnonymousSummary | null {
+  const summary = error instanceof ApiError && error.code === 'FOCUS_REPORT_EXPIRED' ? error.body?.anonymousSummary : null
+  return typeof summary === 'object' ? (summary as AnonymousSummary | null) : null
+}
+
 /** Đổi một cảnh báo của tôi xong thì invalidate `mine` để số liệu, hạn và trạng thái khớp với server. */
 export const focusKeys = {
   mine: ['focus', 'me'] as const,
   myMeetings: (page: number) => ['focus', 'me', 'list', page] as const,
   myMeeting: (meetingId: string) => ['focus', 'me', 'detail', meetingId] as const,
+  /** Xử lý một giải trình xong thì invalidate khóa này, gồm cả phần từng người. */
+  report: (meetingId: string) => ['focus', 'report', meetingId] as const,
+  participant: (meetingId: string, userId: string) => ['focus', 'report', meetingId, userId] as const,
 }
 
 const warningPath = (warningId: string, action: string) =>
   `/focus/warnings/${encodeURIComponent(warningId)}/${action}`
+
+const reportPath = (meetingId: string) => `/focus/meetings/${encodeURIComponent(meetingId)}/report`
 
 export const focusApi = {
   /** Danh mục ứng dụng mới nhất (UC-FOCUS-02, UC-TEAM-06). */
@@ -125,6 +162,13 @@ export const focusApi = {
   /** Dùng cả trong lúc họp (`report` là null) và sau họp. */
   myMeeting: (meetingId: string) =>
     api<ParticipantFocusDetail>('/focus/me/meetings/' + encodeURIComponent(meetingId), { errorMessages: focusErrors }),
+  /** UC-FOCUS-05, chỉ chủ trì, sau khi cuộc họp kết thúc. */
+  meetingReport: (meetingId: string) =>
+    api<MeetingFocusReport>(reportPath(meetingId), { errorMessages: reportErrors }),
+  participantReport: (meetingId: string, userId: string) =>
+    api<ParticipantFocusDetail>(`${reportPath(meetingId)}/participants/${encodeURIComponent(userId)}`, {
+      errorMessages: reportErrors,
+    }),
   /** UC-FOCUS-06 A1. */
   acknowledge: (warningId: string) =>
     api<WarningDto>(warningPath(warningId, 'acknowledge'), { method: 'POST', errorMessages: focusErrors }),

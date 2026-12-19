@@ -18,28 +18,20 @@ import vn.meetmate.focus.entity.WarningDispute;
 import vn.meetmate.focus.exception.BusinessException;
 import vn.meetmate.focus.messaging.KafkaTopics;
 import vn.meetmate.focus.messaging.OutboxWriter;
-import vn.meetmate.focus.repository.AppCatalogQueries;
-import vn.meetmate.focus.repository.FocusParticipantReportRepository;
 import vn.meetmate.focus.repository.FocusReportRepository;
-import vn.meetmate.focus.repository.FocusSelfPauseRepository;
 import vn.meetmate.focus.repository.FocusSessionRepository;
 import vn.meetmate.focus.repository.FocusWarningRepository;
 import vn.meetmate.focus.repository.MeetingFocusPolicyRepository;
 import vn.meetmate.focus.repository.WarningDisputeRepository;
-import vn.meetmate.focus.service.FocusReportCalculator;
-import vn.meetmate.focus.service.FocusReportCalculator.Distraction;
-import vn.meetmate.focus.service.FocusReportCalculator.Interval;
-import vn.meetmate.focus.service.FocusReportCalculator.WarningSpan;
+import vn.meetmate.focus.service.FocusReportBuilder;
+import vn.meetmate.focus.service.FocusViews;
 import vn.meetmate.focus.service.WarningDisputeService;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 
 /** Mỗi thao tác khóa dòng cảnh báo trước khi kiểm trạng thái, nên hai request song song chỉ một bên đổi được. */
@@ -48,27 +40,24 @@ public class WarningDisputeServiceImpl implements WarningDisputeService {
     private final FocusWarningRepository warnings;
     private final WarningDisputeRepository disputes;
     private final FocusSessionRepository sessions;
-    private final FocusSelfPauseRepository selfPauses;
     private final MeetingFocusPolicyRepository policies;
     private final FocusReportRepository reports;
-    private final FocusParticipantReportRepository participantReports;
-    private final AppCatalogQueries catalog;
+    private final FocusReportBuilder builder;
+    private final FocusViews views;
     private final OutboxWriter outbox;
     private final Clock clock;
 
     public WarningDisputeServiceImpl(FocusWarningRepository warnings, WarningDisputeRepository disputes,
-                                     FocusSessionRepository sessions, FocusSelfPauseRepository selfPauses,
-                                     MeetingFocusPolicyRepository policies, FocusReportRepository reports,
-                                     FocusParticipantReportRepository participantReports, AppCatalogQueries catalog,
+                                     FocusSessionRepository sessions, MeetingFocusPolicyRepository policies,
+                                     FocusReportRepository reports, FocusReportBuilder builder, FocusViews views,
                                      OutboxWriter outbox, Clock clock) {
         this.warnings = warnings;
         this.disputes = disputes;
         this.sessions = sessions;
-        this.selfPauses = selfPauses;
         this.policies = policies;
         this.reports = reports;
-        this.participantReports = participantReports;
-        this.catalog = catalog;
+        this.builder = builder;
+        this.views = views;
         this.outbox = outbox;
         this.clock = clock;
     }
@@ -82,7 +71,7 @@ public class WarningDisputeServiceImpl implements WarningDisputeService {
         }
         warning.setStatus(WarningStatus.ACKNOWLEDGED);
         warning.setAcknowledgedAt(now());
-        return response(warning, null);
+        return views.warning(warning);
     }
 
     @Override
@@ -119,7 +108,7 @@ public class WarningDisputeServiceImpl implements WarningDisputeService {
         fields.put("meetingTitle", policy.getMeetingTitle());
         fields.put("reviewDeadline", report.getReviewDeadline());
         outbox.append(KafkaTopics.FOCUS_WARNING_DISPUTED, warning.getId(), now, fields);
-        return response(warning, dispute);
+        return views.warning(warning);
     }
 
     /**
@@ -154,7 +143,7 @@ public class WarningDisputeServiceImpl implements WarningDisputeService {
         dispute.setResolvedAt(now);
         warning.setStatus(request.decision().warningStatus());
         if (request.decision() == DisputeDecision.DISMISS) {
-            recalculateReport(warning, policy);
+            builder.recalculate(policy, warning.getUserId());
         }
 
         Map<String, Object> fields = new LinkedHashMap<>();
@@ -165,42 +154,7 @@ public class WarningDisputeServiceImpl implements WarningDisputeService {
         fields.put("decision", warning.getStatus());
         fields.put("resolvedBy", actor.userId());
         outbox.append(KafkaTopics.FOCUS_DISPUTE_RESOLVED, warning.getId(), now, fields);
-        return response(warning, dispute);
-    }
-
-    /**
-     * Tính lại phần của báo cáo phụ thuộc vào cảnh báo. Thời gian được giám sát không đổi khi bỏ cảnh báo nên giữ
-     * giá trị đã có.
-     */
-    private void recalculateReport(FocusWarning dismissed, MeetingFocusPolicy policy) {
-        UUID meetingId = dismissed.getMeetingId();
-        UUID userId = dismissed.getUserId();
-        var found = participantReports.findForUpdate(meetingId, userId);
-        if (found.isEmpty() || found.get().getMonitoredSeconds() == 0) {
-            return;
-        }
-        FocusSession session = session(dismissed);
-        Instant sessionEnd = session.getClosedAt() != null ? session.getClosedAt() : policy.getMeetingEndedAt();
-        List<Interval> pauses = new ArrayList<>(selfPauses.findBySessionId(session.getId()).stream()
-                .map(pause -> new Interval(pause.getPausedAt(), orElse(pause.getResumedAt(), sessionEnd))).toList());
-        if (policy.getMeetingPauses() != null) {
-            Instant start = policy.getMeetingStartedAt();
-            policy.getMeetingPauses().forEach(pause -> pauses.add(new Interval(start.plusMillis(pause.pausedAtMs()),
-                    pause.resumedAtMs() == null ? sessionEnd : start.plusMillis(pause.resumedAtMs()))));
-        }
-        List<WarningSpan> counted = warnings.findByMeetingIdAndUserIdOrderByStartedAtAscIdAsc(meetingId, userId)
-                .stream().filter(warning -> warning.getStatus() != WarningStatus.DISMISSED)
-                .map(warning -> new WarningSpan(warning.getSignalType(),
-                        new Interval(warning.getStartedAt(), orElse(warning.getEndedAt(), sessionEnd))))
-                .toList();
-
-        var report = found.get();
-        Distraction distraction = FocusReportCalculator.distraction(
-                FocusReportCalculator.monitored(new Interval(session.getOpenedAt(), sessionEnd), pauses),
-                report.getMonitoredSeconds(), counted);
-        report.setWarningCounts(distraction.warningCounts());
-        report.setDistractedSeconds(distraction.distractedSeconds());
-        report.setFocusRatio(distraction.focusRatio());
+        return views.warning(warning);
     }
 
     /** Cảnh báo của người khác trả 404 như không tồn tại (UC-FOCUS-07 E3). */
@@ -220,19 +174,9 @@ public class WarningDisputeServiceImpl implements WarningDisputeService {
                 .orElseThrow(() -> new IllegalStateException("Focus warning without session"));
     }
 
-    private WarningResponse response(FocusWarning warning, WarningDispute dispute) {
-        String key = warning.getCatalogItemKey();
-        return WarningResponse.from(warning, dispute,
-                key == null ? null : catalog.displayNames(Set.of(key)).get(key));
-    }
-
     /** Cột DATETIME(6) chỉ giữ tới micro giây: cắt trước để response khớp với dữ liệu đã lưu. */
     private Instant now() {
         return clock.instant().truncatedTo(ChronoUnit.MICROS);
-    }
-
-    private static Instant orElse(Instant value, Instant fallback) {
-        return value != null ? value : fallback;
     }
 
     private static BusinessException notFound() {

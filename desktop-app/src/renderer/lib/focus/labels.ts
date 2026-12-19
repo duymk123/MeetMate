@@ -1,4 +1,5 @@
-import type { AppCategory, SignalType, WarningStatus } from '@/lib/api/focus'
+import type { AppCategory, ParticipantReportDto, SignalType, WarningDto, WarningStatus } from '@/lib/api/focus'
+import { formatClockTime, formatDuration } from '@/lib/format'
 
 // Chữ hiển thị của giám sát tập trung, dùng chung cho SCR-07, SCR-11, SCR-16, SCR-17.
 
@@ -24,4 +25,21 @@ export const WARNING_STATUS_LABELS: Record<WarningStatus, string> = {
   DISPUTED: 'Chờ chủ trì xử lý',
   UPHELD: 'Chủ trì giữ cảnh báo',
   DISMISSED: 'Chủ trì đã bỏ cảnh báo',
+}
+
+/** Cuộc họp tắt camera, hoặc máy người này không đọc được camera. */
+export function hasNoCameraData(report: ParticipantReportDto): boolean {
+  return report.unavailableSignals?.some((signal) => signal === 'S2_ABSENT' || signal === 'S3_NOT_LOOKING') ?? false
+}
+
+/** Ứng dụng của cảnh báo S1. Server chỉ giữ mục danh mục, không có tên cửa sổ hay tên tiến trình (BR-FOCUS-01). */
+export function warningApp({ catalogItemName, appCategory }: WarningDto): string | null {
+  return catalogItemName ?? (appCategory ? APP_CATEGORY_LABELS[appCategory] : null)
+}
+
+/** "10:00:00 đến 10:04:20, kéo dài 4 phút 20 giây". */
+export function warningPeriod({ startedAt, endedAt, durationSeconds }: WarningDto): string {
+  if (!endedAt) return `Từ ${formatClockTime(startedAt)}, chưa kết thúc`
+  const length = durationSeconds == null ? '' : `, kéo dài ${formatDuration(durationSeconds)}`
+  return `${formatClockTime(startedAt)} đến ${formatClockTime(endedAt)}${length}`
 }

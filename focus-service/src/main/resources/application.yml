@@ -95,3 +95,7 @@ meetmate:
       base-url: ${MEETING_SERVICE_URL:http://localhost:8083}
   outbox:
     publish-delay-ms: 1000
+  retention:
+    # Xóa dữ liệu giám sát từng người sau hạn xử lý giải trình (BR-FOCUS-05). Hạn tính bằng ngày nên chạy mỗi giờ.
+    initial-delay-ms: 300000
+    purge-delay-ms: 3600000

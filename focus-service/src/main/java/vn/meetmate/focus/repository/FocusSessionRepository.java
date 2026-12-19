@@ -3,6 +3,7 @@ package vn.meetmate.focus.repository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import vn.meetmate.focus.common.SessionStatus;
@@ -25,7 +26,14 @@ public interface FocusSessionRepository extends JpaRepository<FocusSession, UUID
 
     List<FocusSession> findByMeetingIdAndStatusNot(UUID meetingId, SessionStatus status);
 
+    List<FocusSession> findByMeetingId(UUID meetingId);
+
     long countByMeetingIdAndStatus(UUID meetingId, SessionStatus status);
+
+    /** Cảnh báo và giải trình bị xóa theo (ON DELETE CASCADE). focus_self_pauses phải xóa trước. */
+    @Modifying
+    @Query("delete from FocusSession s where s.meetingId = :meetingId")
+    void deleteOfMeeting(@Param("meetingId") UUID meetingId);
 
     /**
      * UC-FOCUS-06 bước 1: cuộc họp người dùng từng được giám sát còn dữ liệu, cuộc họp mới nhất trước. Job xóa dữ

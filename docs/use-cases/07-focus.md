@@ -150,13 +150,13 @@ Luồng chính:
 
 Luồng thay thế:
 
-- A1. Tín hiệu kết thúc: focus engine gửi thời điểm kết thúc cho cảnh báo đó. focus-service lưu `ended_at`, tính lại số người, ghi outbox `focus.live-status`.
+- A1. Tín hiệu kết thúc: focus engine gửi thời điểm kết thúc cho cảnh báo đó. focus-service lưu `ended_at`, tính lại số người, ghi outbox `focus.live-status`. Cảnh báo do focus-service tự đóng lúc đóng phiên được báo lại một lần với mốc sớm hơn, trong thời hạn của A3.
 - A2. Gửi lặp: cảnh báo cùng `clientEventId` trong cùng phiên được coi là một (UNIQUE), trả lại cảnh báo đã có.
-- A3. Gửi muộn sau khi mất mạng (UC-FOCUS-02, E3): focus-service nhận cảnh báo có thời điểm nằm trong khoảng cuộc họp `LIVE`, kể cả khi cuộc họp vừa kết thúc tối đa 5 phút. Chỉ cập nhật số người nếu cuộc họp còn `LIVE`.
+- A3. Gửi muộn sau khi mất mạng (UC-FOCUS-02, E3): focus-service nhận cảnh báo có thời điểm nằm trong khoảng cuộc họp `LIVE`, kể cả khi cuộc họp vừa kết thúc tối đa 5 phút và phiên giám sát đã đóng theo cuộc họp. Chỉ cập nhật số người nếu cuộc họp còn `LIVE`; cuộc họp đã kết thúc thì tính lại báo cáo của người đó, không gửi lại `focus.report-ready`.
 
 Ngoại lệ:
 
-- E1. Phiên giám sát không thuộc người gửi hoặc đã đóng: `NOT_FOUND` (404).
+- E1. Phiên giám sát không thuộc người gửi hoặc đã đóng (trừ A3): `NOT_FOUND` (404).
 - E2. Tín hiệu không được bật trong chính sách (ví dụ S2 khi tắt camera): `SIGNAL_NOT_ENABLED` (400).
 - E3. Thời điểm nằm ngoài khoảng cuộc họp `LIVE`: `INVALID_STATE` (409).
 

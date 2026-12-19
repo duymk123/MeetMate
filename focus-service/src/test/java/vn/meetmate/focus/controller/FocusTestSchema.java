@@ -13,6 +13,11 @@ final class FocusTestSchema {
     }
 
     static void create(JdbcTemplate db) throws IOException {
+        // Hai lớp test cùng cấu hình dùng chung một context, nên chung một database.
+        if (db.queryForObject("SELECT COUNT(*) FROM information_schema.tables WHERE LOWER(table_name) = 'focus_reports'",
+                Integer.class) > 0) {
+            return;
+        }
         for (String sql : statements("V1__init.sql")) {
             // H2 không có JSON_LENGTH và từ khóa STORED; các ràng buộc còn lại giữ nguyên.
             db.execute(sql.replaceAll("(?m)^\\s*CHECK \\(JSON_LENGTH\\([^\\r\\n]*$", "")
@@ -20,7 +25,7 @@ final class FocusTestSchema {
                     .replaceAll("ENGINE=InnoDB.*", ""));
         }
         for (String migration : new String[]{"V2__seed_catalog.sql", "V3__meeting_pauses.sql",
-                "V4__self_pause_kind.sql"}) {
+                "V4__self_pause_kind.sql", "V5__warning_auto_ended.sql"}) {
             for (String sql : statements(migration)) {
                 // H2 lưu chuỗi vào cột JSON thành một chuỗi JSON nếu không ghi rõ FORMAT JSON.
                 db.execute(sql.replaceAll("('\\{\"LIGHT\".*\\}')", "$1 FORMAT JSON"));
