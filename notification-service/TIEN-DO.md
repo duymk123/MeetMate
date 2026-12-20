@@ -44,7 +44,7 @@ Mã việc lấy theo file chia việc. Cột "Cần nền" là việc nền ph�
 | MINH-19 | UC-TRANS-01 | Phiên âm trực tiếp, hiển thị theo người nói | 2 | Đã merge | NEN-MEET-02 |
 | MINH-22 | UC-SUM-01 | Tự động tạo tóm tắt sau họp | 3 | Đã merge | |
 | MINH-23 | UC-TASK-02 | Duyệt công việc gợi ý | 3 | Đã merge | |
-| MINH-26 | UC-FOCUS-04 | Gửi cảnh báo khi vi phạm kéo dài, chủ trì thấy số người mất tập trung | 4 | Chờ review | |
+| MINH-26 | UC-FOCUS-04 | Gửi cảnh báo khi vi phạm kéo dài, chủ trì thấy số người mất tập trung | 4 | Đã merge | |
 | MINH-32 | UC-TASK-07 | Nhắc hạn và báo quá hạn | 5 | Chưa bắt đầu | |
 | MINH-33 | UC-NOTI-02 | Nhận email lời mời họp, biên bản, nhắc hạn | 5 | Chưa bắt đầu | |
 | MINH-34 | UC-NOTI-03 | Cấu hình kênh nhận thông báo | 5 | Chưa bắt đầu | |
@@ -72,3 +72,4 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | 2026-12-20 | Duy | MINH-22, MINH-23 | PR #28 đã merge vào `main` |
 | 2026-12-20 | Duy | MINH-26 | Làm thay Minh trên `dev/duy`. `FocusEventsListener`: `focus.live-status` đẩy `FocusLiveStatusMessage` (chỉ `meetingId`, hai con số, `updatedAt`) lên `/topic/meetings/{id}/focus` sau commit, bỏ message có `sequence` không mới hơn bản đã đẩy (`FocusLiveSequences` giữ trong bộ nhớ, xóa khi `meeting.ended`, người dùng đồng ý); `focus.report-ready` báo chủ trì (link SCR-16) và từng người có cảnh báo kèm hạn giải trình (link `focus/me`), chủ trì có cảnh báo thì gộp một thông báo; `focus.warning-disputed` báo chủ trì kèm hạn xử lý; `focus.dispute-resolved` báo người giải trình theo `decision`. Hạn theo giờ Việt Nam. Bốn loại mặc định chỉ trong app, email qua `notification-notice` khi người dùng tự bật. Đã sửa desktop.md (bảng link), events.md (`focus.report-ready`), README DB. Kiểm: `FocusEventsConsumerTest` 5; `.\mvnw.cmd -pl notification-service verify` qua 72 test. Chưa chạy với Kafka thật vì Docker Desktop đang tắt |
 | 2026-12-20 | Duy | MINH-26 | Mở PR #29 vào `main` |
+| 2026-12-20 | Duy | MINH-26 | PR #29 đã merge vào `main` |
