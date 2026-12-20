@@ -63,9 +63,9 @@ Mã việc lấy theo file chia việc. Cột "Cần nền" là việc nền ph�
 | DUY-10 | UC-MEET-09 | Kết thúc cuộc họp | 2 | Đã merge | |
 | DUY-13 | UC-MEET-08 | Đánh dấu thời điểm quan trọng | 3 | Đã merge | |
 | DUY-14 | UC-SUM-01 | Tự động tạo tóm tắt sau họp | 3 | Đã merge | |
-| DUY-15 | UC-SUM-02 | Xem biên bản | 3 | Đang làm | |
-| DUY-16 | UC-SUM-03 | Chỉnh sửa biên bản | 3 | Đang làm | |
-| DUY-17 | UC-SUM-04 | Tạo lại tóm tắt | 3 | Đang làm | |
+| DUY-15 | UC-SUM-02 | Xem biên bản | 3 | Chờ review | |
+| DUY-16 | UC-SUM-03 | Chỉnh sửa biên bản | 3 | Chờ review | |
+| DUY-17 | UC-SUM-04 | Tạo lại tóm tắt | 3 | Chờ review | |
 | DUY-18 | UC-SUM-05 | Phát hành biên bản | 3 | Chưa bắt đầu | |
 | DUY-28 | UC-FOCUS-01 | Bật, tắt và cấu hình giám sát cho cuộc họp | 4 | Chưa bắt đầu | |
 | DUY-31 | UC-MEET-10 | Nhập file ghi âm có sẵn để xử lý | 5 | Chưa bắt đầu | |
@@ -104,3 +104,4 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | 2026-12-20 | Duy | DUY-16 | `PUT /minutes`: chủ trì, biên bản `DRAFT`, khóa `minutes` FOR UPDATE, `baseVersionNumber` khác phiên bản mới nhất trả `CONCURRENT_UPDATE` (null khi biên bản rỗng), thêm phiên bản nguồn `HOST`. `POST /minutes/reopen` (UC-SUM-03 A2): `PUBLISHED` về `DRAFT`, giữ `published_version_number` |
 | 2026-12-20 | Duy | DUY-17 | `POST /minutes/regenerate`: khóa cuộc họp FOR UPDATE, kiểm ENDED, V11 (`reprocess_count` map vào `Meeting`), job `COMPLETED` hoặc `FAILED` (NOT_STARTED cũng trả `PROCESSING_IN_PROGRESS`), phiên âm còn. `AiClient` gọi `POST /internal/meetings/{id}/reprocess`; 409, 410 giữ nghĩa, lỗi khác thành `AI_SERVICE_UNAVAILABLE` và không tính vào V11. Thêm 5 mã lỗi. Kiểm: `MinutesServiceImplTest` 16, `MinutesControllerTest` 10, `AiClientTest` 3 test; `.\mvnw.cmd -pl meeting-service verify` qua 223 test. Chưa khởi động jar trên MySQL vì Docker Desktop đang tắt; chưa chạy với ai-service thật vì NAM-10 chưa có `/reprocess` |
 | 2026-12-20 | Duy | DUY-13, DUY-14 | PR #22 đã merge vào `main` |
+| 2026-12-20 | Duy | DUY-15, DUY-16, DUY-17 | Mở PR #25 vào `main` |
