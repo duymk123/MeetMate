@@ -6,13 +6,9 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ApiError } from '@/lib/api/errors'
-import { reviewApi, transcriptPage, type RestLine } from '@/lib/api/transcripts'
-import { formatDateTime } from '@/lib/format'
-
-function clock(ms: number) {
-  const s = Math.floor(ms / 1000)
-  return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(n => String(n).padStart(2, '0')).join(':')
-}
+import { reviewApi, searchApi, transcriptPage, type RestLine } from '@/lib/api/transcripts'
+import { formatDateTime, formatOffset as clock } from '@/lib/format'
+import { Highlight, SearchBox } from './search'
 
 async function loadReview(id: string, signal: AbortSignal) {
   const meeting = await reviewApi.meeting(id, signal)
@@ -84,6 +80,16 @@ export function ReviewPage() {
 function Timeline({ id, data, target }: { id: string; data: Review; target: string | null }) {
   const { lines, speakers, marks, audioEnd, textEnd } = data
   const [selected, select] = useState<string[]>([])
+  const [q, setQuery] = useState('')
+  const [position, move] = useState(0)
+  const search = useQuery({
+    queryKey: ['transcript-search', id, q],
+    queryFn: ({ signal }) => searchApi.meeting(id, q, signal),
+    enabled: !!q, retry: false, gcTime: 0, staleTime: 0,
+  })
+  const hits = (search.data?.matches ?? []).filter(hit => !selected.length || selected.includes(hit.speaker.speakerKey))
+  const matches = new Map(hits.map(hit => [hit.segmentId, hit]))
+  const current = q ? hits[position]?.segmentId : target
   const [playing, play] = useState<{ id: string; url: string } | null>(null)
   const [busy, setBusy] = useState('')
   const [deleted, setDeleted] = useState<string | null>(null)
@@ -92,8 +98,8 @@ function Timeline({ id, data, target }: { id: string; data: Review; target: stri
   const evidence = useRef<HTMLLIElement>(null)
   useEffect(() => () => pending.current?.abort(), [])
   useEffect(() => {
-    if (target) evidence.current?.scrollIntoView?.({ block: 'center' })
-  }, [target, data])
+    if (current) evidence.current?.scrollIntoView?.({ block: 'center' })
+  }, [current, data])
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     const next = [audioEnd, textEnd].map(value => value ? Date.parse(value) : 0).filter(t => t > now)
@@ -142,6 +148,9 @@ function Timeline({ id, data, target }: { id: string; data: Review; target: stri
   }
 
   if (blocked) return <p role="alert">{blocked}</p>
+  if (search.error instanceof ApiError && [401, 403, 404, 410].includes(search.error.status)) {
+    return <p role="alert">{failure(search.error)}</p>
+  }
   if (textEnd && Date.parse(textEnd) <= now) return <p role="alert">Phiên âm đã hết hạn lưu.</p>
   if (!lines.length) return <p>Chưa có đoạn phiên âm.</p>
   const deletedAt = deleted || audioEnd
@@ -155,15 +164,31 @@ function Timeline({ id, data, target }: { id: string; data: Review; target: stri
         : audioEnd && <p>Audio được lưu đến {formatDateTime(audioEnd)}.</p>}
       {textEnd && <p>Phiên âm được lưu đến {formatDateTime(textEnd)}.</p>}
     </div>
+    <div className="sticky top-0 z-10 space-y-2 bg-background py-2">
+      <SearchBox label="Tìm trong cuộc họp này" onSearch={value => { move(0); setQuery(value) }} />
+      {q && search.isPending && <Skeleton className="h-8" aria-label="Đang tìm đoạn" />}
+      {q && search.isError && <div role="alert">Chưa tìm được phiên âm.{' '}
+        <Button size="sm" variant="outline" onClick={() => void search.refetch()}>Thử lại</Button>
+      </div>}
+      {q && search.isSuccess && <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span role="status" className="mr-auto">{hits.length ? (position + 1) + ' / ' + hits.length + ' đoạn khớp'
+          : 'Không tìm thấy đoạn phù hợp.'}</span>
+        {search.data.total > search.data.matches.length &&
+          <span>Hiện tối đa 500 trong {search.data.total} đoạn. Hãy nhập từ khóa cụ thể hơn.</span>}
+        <Button size="sm" variant="outline" disabled={!position} onClick={() => move(position - 1)}>Trước</Button>
+        <Button size="sm" variant="outline" disabled={position + 1 >= hits.length} onClick={() => move(position + 1)}>Sau</Button>
+      </div>}
+    </div>
     <div role="group" aria-label="Lọc theo người nói" className="flex flex-wrap gap-2">
       <Button size="sm" variant={selected.length ? 'outline' : 'default'} aria-pressed={!selected.length}
-        onClick={() => select([])}>Tất cả</Button>
+        onClick={() => { move(0); select([]) }}>Tất cả</Button>
       {[...speakers].map(([key, name]) => <Button size="sm" key={key}
         variant={selected.includes(key) ? 'default' : 'outline'} aria-pressed={selected.includes(key)}
         onClick={() => {
           pending.current?.abort()
           setBusy('')
           play(null)
+          move(0)
           select(keys => keys.includes(key) ? keys.filter(k => k !== key) : [...keys, key])
         }}>{name}</Button>)}
     </div>
@@ -179,14 +204,17 @@ function Timeline({ id, data, target }: { id: string; data: Review; target: stri
         const { line } = entry
         const name = speakers.get(line.speaker.speakerKey)
         const at = clock(line.startMs)
-        const active = target === line.segmentId
+        const active = current === line.segmentId
+        const match = matches.get(line.segmentId)
         return <li key={line.segmentId} ref={active ? evidence : undefined} aria-current={active || undefined}
           className="space-y-2 p-4 aria-current:bg-accent">
           <div className="flex items-start gap-4">
             <span className="pt-0.5 text-sm tabular-nums text-muted-foreground">{at}</span>
             <div className="min-w-0 flex-1">
               <strong className="text-sm">{name}</strong>
-              <p className={line.lowConfidence ? 'text-muted-foreground' : ''}>{line.text}</p>
+              <p className={line.lowConfidence ? 'text-muted-foreground' : ''}>
+                {match ? <Highlight match={match} /> : line.text}
+              </p>
             </div>
             {!unavailable && line.audioAvailable !== false &&
               <Button variant="ghost" size="sm" aria-label={'Nghe ' + name + ' lúc ' + at}

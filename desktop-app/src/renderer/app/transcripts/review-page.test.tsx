@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { Providers } from '@/app/providers'
 import { clearAccessToken, setAccessToken } from '@/lib/auth/access-token'
 import { ReviewPage } from './review-page'
+import { TeamTranscriptSearch } from './search'
 
 const first = {
   segmentId: 's1', startMs: 1000, endMs: 1700, text: 'Câu đầu', confidence: 0.6, lowConfidence: true,
@@ -16,6 +17,17 @@ let status = 'ENDED'
 let issue = ''
 const get = vi.fn(async (url: URL) => {
   const path = url.pathname
+  if (path.endsWith('/search')) {
+    const matches = url.searchParams.get('q') === 'cau' ? [first, second].map(line => ({
+      ...line, highlights: [{ start: 0, end: 3 }],
+    })) : []
+    if (path.endsWith('/m/search')) return Response.json({ total: matches.length, matches })
+    const page = Number(url.searchParams.get('page'))
+    return Response.json({
+      content: [{ meetingId: 'm', title: 'Họp ' + (page + 1), startedAt: '2026-12-19T02:00:00Z', total: 2, matches }],
+      page: { totalElements: 2, totalPages: 2, number: page, size: 1 },
+    })
+  }
   if (path.endsWith('/meetings/m')) return Response.json({ title: 'Họp tuần', status, pauses: [{ pausedAtMs: 2000, resumedAtMs: 2500 }] })
   if (path.endsWith('/bookmarks')) return Response.json([{ bookmarkId: 'b', offsetMs: 500, note: 'Mở đầu' }])
   if (path.endsWith('/speakers')) return Response.json([{ label: 'SPEAKER_1', displayName: 'Hà' }])
@@ -49,6 +61,42 @@ function open() {
     <Routes><Route path="/meetings/:meetingId" element={<ReviewPage />} /></Routes>
   </MemoryRouter></Providers>)
 }
+
+function search(q: string) {
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: q } })
+  fireEvent.click(screen.getByRole('button', { name: 'Tìm' }))
+}
+
+it('tô đậm đúng dấu tiếng Việt, chuyển kết quả và báo rỗng', async () => {
+  open()
+  await screen.findByText('Câu đầu')
+  search('cau')
+  await screen.findByText('1 / 2 đoạn khớp')
+  const marks = screen.getAllByText('Câu', { selector: 'mark' })
+  expect(marks[0]?.closest('li')).toHaveAttribute('aria-current', 'true')
+  fireEvent.click(screen.getByText('Sau'))
+  expect(marks[1]?.closest('li')).toHaveAttribute('aria-current', 'true')
+  fireEvent.click(screen.getByText('Trước'))
+  expect(marks[0]?.closest('li')).toHaveAttribute('aria-current', 'true')
+  search('không khớp')
+  await screen.findByText('Không tìm thấy đoạn phù hợp.')
+  expect(screen.queryByText('Câu', { selector: 'mark' })).toBeNull()
+})
+
+it('kiểm tra độ dài, phân trang theo cuộc họp và mở đúng đoạn từ nhóm', async () => {
+  render(<Providers><MemoryRouter><TeamTranscriptSearch teamId="team" /></MemoryRouter></Providers>)
+  search('a')
+  await screen.findByText('Nhập từ 2 đến 100 ký tự.')
+  expect(get).not.toHaveBeenCalled()
+  search('cau')
+  await screen.findByText('Họp 1')
+  expect(get.mock.calls[0]?.[0].searchParams.get('teamId')).toBe('team')
+  expect(screen.getAllByRole('link')[1]).toHaveAttribute('href', '/meetings/m?segmentId=s2')
+  fireEvent.click(screen.getByText('Trang sau'))
+  await screen.findByText('Họp 2')
+  fireEvent.click(screen.getByLabelText('Xóa tìm kiếm'))
+  expect(screen.queryByText('Họp 2')).toBeNull()
+})
 
 it('đọc cả hai trang, đánh dấu bằng chứng, lọc và chép toàn bộ dù đang lọc', async () => {
   open()

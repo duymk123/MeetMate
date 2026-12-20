@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
+import { TeamTranscriptSearch } from '@/app/transcripts/search'
 import { InvitationPanel } from '@/components/features/teams/invitation-panel'
 import { LeaveTeamButton } from '@/components/features/teams/leave-team-button'
 import { TeamMembersPanel } from '@/components/features/teams/team-members-panel'
@@ -23,6 +24,7 @@ export function TeamDetailPage() {
         <p>{query.data.memberCount}/{query.data.memberLimit} thành viên · {query.data.timezone}</p>
         <p>Vai trò của bạn: {query.data.myRole === 'OWNER' ? 'Trưởng nhóm' : 'Thành viên'}</p>
         <Link to={'/teams/' + encodeURIComponent(teamId) + '/settings'} className="text-sm underline">Cài đặt nhóm</Link>
+        <TeamTranscriptSearch key={'search-' + teamId} teamId={teamId} />
         <TeamMembersPanel key={teamId} team={query.data} />
         {query.data.myRole === 'OWNER' && query.data.memberCount === 1 && <p>Mời thành viên để bắt đầu làm việc cùng nhóm.</p>}
         {query.data.myRole === 'OWNER' && <>
