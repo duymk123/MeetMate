@@ -6,6 +6,7 @@ import vn.meetmate.task.common.TaskStatus;
 import vn.meetmate.task.dto.response.TaskDetailResponse;
 import vn.meetmate.task.dto.response.TaskHistoryResponse;
 import vn.meetmate.task.dto.response.TaskPageResponse;
+import vn.meetmate.task.dto.response.TaskSummaryResponse;
 import vn.meetmate.task.repository.TaskSearch;
 
 import java.util.List;
@@ -31,4 +32,7 @@ public interface TaskQueryService {
 
     /** "Việc của nhóm": thành viên nhóm, không có SUGGESTED, REJECTED. */
     TaskPageResponse listTeam(Actor actor, TeamFilter filter, List<String> sort, int page, int size);
+
+    /** Việc OPEN, IN_PROGRESS, DONE của một cuộc họp theo thứ tự tạo, cho biên bản xuất (NEN-TASK-02). */
+    List<TaskSummaryResponse> meetingTasks(UUID meetingId);
 }

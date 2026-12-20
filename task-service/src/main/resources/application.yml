@@ -99,3 +99,7 @@ meetmate:
       base-url: ${TEAM_SERVICE_URL:http://localhost:8082}
   outbox:
     publish-delay-ms: 1000
+  # UC-TASK-07: quét nhắc hạn mỗi 15 phút.
+  reminders:
+    scan-delay-ms: 900000
+    initial-delay-ms: 60000

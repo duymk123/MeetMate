@@ -17,7 +17,7 @@ Việc nền không có dòng riêng trên file chia việc. Người phụ trá
 | Mã | Giai đoạn | Việc | Ưu tiên | Trạng thái |
 |---|---|---|---|---|
 | NEN-TASK-01 | 3 | Xử lý thành viên bị xóa khỏi nhóm | M | Chưa bắt đầu |
-| NEN-TASK-02 | 3 | API nội bộ tasks | M | Chưa bắt đầu |
+| NEN-TASK-02 | 3 | API nội bộ tasks | M | Đang làm |
 
 ### NEN-TASK-01 Xử lý thành viên bị xóa khỏi nhóm
 
@@ -35,9 +35,9 @@ Xong khi test consumer qua và gửi message mẫu vào Kafka thấy việc mấ
 
 `GET /internal/tasks?meetingId=` trả việc của một cuộc họp. meeting-service gọi khi xuất biên bản (UC-SUM-06).
 
-- [ ] Endpoint trả đúng schema trong task-service-openapi.yaml
-- [ ] Chỉ nhận token `client_credentials` của meeting-service, service khác bị 403
-- [ ] Test controller cho cuộc họp có việc, không có việc, bên gọi sai
+- [x] Endpoint trả đúng schema trong task-service-openapi.yaml
+- [x] Chỉ nhận token `client_credentials` của meeting-service, service khác bị 403
+- [x] Test controller cho cuộc họp có việc, không có việc, bên gọi sai
 
 Xong khi `.\mvnw.cmd -pl task-service verify` qua.
 
@@ -54,8 +54,8 @@ Mã việc lấy theo file chia việc. Cột "Cần nền" là việc nền ph�
 | DUY-23 | UC-TASK-05 | Cập nhật trạng thái công việc | 3 | Đã merge | |
 | DUY-24 | UC-TASK-06 | Xem công việc của tôi và của nhóm | 3 | Đã merge | |
 | DUY-25 | UC-TASK-08 | Xem nguồn gốc công việc | 3 | Đã merge | |
-| DUY-34 | UC-TASK-07 | Nhắc hạn và báo quá hạn | 5 | Chưa bắt đầu | |
-| DUY-35 | UC-ADM-05 | Xem thống kê sử dụng hệ thống | 5 | Chưa bắt đầu | |
+| DUY-34 | UC-TASK-07 | Nhắc hạn và báo quá hạn | 5 | Đang làm | |
+| DUY-35 | UC-ADM-05 | Xem thống kê sử dụng hệ thống | 5 | Đang làm | |
 
 Chi tiết phần việc của từng dòng ở cột "Phần việc cần làm" của file chia việc.
 
@@ -78,3 +78,7 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | 2026-12-20 | Duy | DUY-25 | `GET /tasks/{taskId}` (kèm `source`) và `GET /tasks/{taskId}/history` (mới nhất trước, có tên người đổi). Không có quyền xem trả 404. Ẩn nút mở phiên âm (UC-TASK-08 E1, E2) do desktop dựa vào lỗi 403, 404, 410 của `GET /api/v1/transcripts/{meetingId}/segments`, không thêm trường (người dùng đồng ý). Mọi thao tác trên việc, kể cả xem và duyệt việc gợi ý, yêu cầu đang là thành viên nhóm; sửa lại DUY-20 theo quy tắc này. Kiểm: `TaskLifecycleTest` 9, `TaskQueryServiceImplTest` 5, `TaskSearchRepositoryTest` 5 (H2), `TaskControllerTest` thêm 6, `SuggestionServiceImplTest` thêm 1; `.\mvnw.cmd -pl task-service verify` qua 63 test. Chưa khởi động jar trên MySQL vì Docker Desktop đang tắt |
 | 2026-12-20 | Duy | DUY-22, DUY-23, DUY-24, DUY-25 | Mở PR #27 vào `main` |
 | 2026-12-20 | Duy | DUY-22, DUY-23, DUY-24, DUY-25 | PR #27 đã merge vào `main` |
+| 2026-12-20 | Duy | NEN-TASK-02 | `GET /internal/tasks?meetingId=` (`InternalTaskController`) trả `TaskSummary` của việc `OPEN`, `IN_PROGRESS`, `DONE` theo thứ tự tạo, tên người phụ trách lấy qua auth-service. SecurityConfig đã giới hạn `SVC_MEETING` từ trước. meeting-service gọi khi xuất biên bản (DUY-32) |
+| 2026-12-20 | Duy | DUY-34 | `DueReminderScheduler` mỗi 15 phút (`meetmate.reminders.scan-delay-ms`). Tìm việc còn tối đa 24 giờ hoặc đã quá hạn, có người phụ trách, chưa có cờ, tối đa 200 việc mỗi lượt. Mỗi việc một transaction: đặt cờ bằng cập nhật có điều kiện theo `version` (không tăng `version`), rồi ghi outbox `task.due-soon` hoặc `task.overdue`. Múi giờ lấy từ `meeting-defaults` một lần mỗi nhóm mỗi lượt; nhóm lỗi thì để lượt sau. Đổi hạn đặt lại cờ qua `Task.changeDueAt` đã có từ DUY-22. Ghi chú `taskVersion` vào events.md. Phía notification là MINH-32 |
+| 2026-12-20 | Duy | DUY-35 | `GET /admin/tasks/stats?period=` (`AdminTaskController`, `TaskStatsServiceImpl`), hai câu đếm gom theo trạng thái và nguồn. Cách đếm ghi trong OpenAPI |
+| 2026-12-20 | Duy | NEN-TASK-02, DUY-34, DUY-35 | Kiểm: `DueReminderServiceImplTest` 5 và `TaskStatsServiceImplTest` 2 chạy trên H2 với outbox thật, `InternalAndAdminControllerTest` 5. `.\mvnw.cmd -pl task-service verify` qua 75 test. Chưa chạy với MySQL và Kafka thật vì Docker Desktop đang tắt |

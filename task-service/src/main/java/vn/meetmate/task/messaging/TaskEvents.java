@@ -41,6 +41,14 @@ public final class TaskEvents {
         return fields;
     }
 
+    /** task.due-soon, task.overdue (UC-TASK-07): dueAt luôn có, timezone là múi giờ nhóm để hiện hạn trong email. */
+    public static Map<String, Object> dueReminder(Task task, String timezone) {
+        Map<String, Object> fields = common(task);
+        fields.put("assigneeId", task.getAssigneeId());
+        fields.put("timezone", timezone);
+        return fields;
+    }
+
     /** Trường dùng chung để notification-service chọn người nhận. */
     private static Map<String, Object> common(Task task) {
         Map<String, Object> fields = new LinkedHashMap<>();
