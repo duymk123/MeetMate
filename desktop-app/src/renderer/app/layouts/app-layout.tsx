@@ -1,6 +1,7 @@
 import { cn } from 'cn'
 import { NavLink, Outlet } from 'react-router'
 import { navItems, visibleNavItems } from '@/app/nav'
+import { MonitorIndicator } from '@/components/features/focus/monitor-indicator'
 import { AccountMenu } from '@/components/features/shell/account-menu'
 import { LiveNotifications } from '@/components/features/shell/live-notifications'
 import { useSession } from '@/hooks/use-api'
@@ -42,6 +43,7 @@ export function AppLayout() {
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Hỏi lại khi đang trong cuộc họp LIVE (UC-AUTH-03 A1) thêm khi có phòng họp trực tiếp. */}
         <header className="flex h-14 shrink-0 items-center justify-end gap-3 border-b px-6">
+          {user && <MonitorIndicator />}
           {user && <AccountMenu user={user} />}
         </header>
         <main className="flex-1 overflow-y-auto p-6">

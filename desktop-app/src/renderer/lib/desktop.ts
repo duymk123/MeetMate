@@ -1,8 +1,14 @@
-import type { MeetmateCaptureApi, MeetmateLinkApi, MeetmateNotifyApi, MeetmateTrayApi } from '@shared/ipc'
+import type {
+  MeetmateCaptureApi,
+  MeetmateFocusApi,
+  MeetmateLinkApi,
+  MeetmateNotifyApi,
+  MeetmateTrayApi,
+} from '@shared/ipc'
 
-// Nhóm hàm preload công bố cho thông báo, khay, deep link, thu âm hệ thống (bảng IPC của desktop.md). Không có khi
-// chạy ngoài Electron (test, trình duyệt): bên gọi bỏ qua. Màn hình không gọi trực tiếp, chỉ lib/notifications,
-// lib/deep-links và audio/.
+// Nhóm hàm preload công bố cho thông báo, khay, deep link, thu âm hệ thống, giám sát tập trung (bảng IPC của
+// desktop.md). Không có khi chạy ngoài Electron (test, trình duyệt): bên gọi bỏ qua. Màn hình không gọi trực tiếp, chỉ
+// lib/notifications, lib/deep-links, lib/focus và audio/.
 
 export function notifyBridge(): MeetmateNotifyApi | undefined {
   return window.meetmate?.notify
@@ -18,4 +24,8 @@ export function linkBridge(): MeetmateLinkApi | undefined {
 
 export function captureBridge(): MeetmateCaptureApi | undefined {
   return window.meetmate?.capture
+}
+
+export function focusBridge(): MeetmateFocusApi | undefined {
+  return window.meetmate?.focus
 }

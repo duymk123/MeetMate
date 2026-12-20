@@ -36,18 +36,20 @@ desktop-app/
         ├── app/                 # routes.tsx, guards.tsx, nav.ts, layouts/, <miền>/<tên>-page.tsx
         ├── components/ui/       # shadcn/ui, sinh bằng CLI
         ├── components/features/ # component nghiệp vụ theo miền; meeting/mic-level-meter.tsx, focus/
-        ├── audio/               # thu âm: session.ts (phiên gửi audio), devices.ts (chọn mic, mức mic), clock.ts
+        ├── audio/               # thu âm: session.ts (phiên gửi audio), devices.ts (chọn mic, mức mic), clock.ts;
+        │                        # speech-activity.ts (có đang nói không, cho giám sát tập trung)
         ├── hooks/use-api.ts     # useSession, useHasRole, useAction
         ├── hooks/use-unread-count.ts
         ├── lib/api/             # client.ts, errors.ts, một file mỗi miền (auth.ts, teams.ts...)
         ├── lib/auth/            # session.ts, session-actions.ts (đăng nhập, đăng xuất), access-token.ts
         ├── lib/realtime/        # realtime.ts (STOMP, nối lại), connection.ts (kết nối dùng chung theo phiên),
-        │                        # audio-stream.ts (/ws/audio, bộ đệm V09, nối lại)
+        │                        # audio-stream.ts (/ws/audio, bộ đệm V09, nối lại), meeting-state.ts (kiểm MeetingStateMessage)
         ├── lib/notifications/   # khi nào hiện thông báo Windows, cuộc họp đang mở (A3)
-        ├── lib/focus/           # engine.ts (bộ đếm tín hiệu), nudges.ts (lời nhắc), labels.ts (chữ hiển thị)
+        ├── lib/focus/           # monitor.ts (phiên giám sát), engine.ts (bộ đếm tín hiệu), outbox.ts (gửi cảnh báo),
+        │                        # nudges.ts (lời nhắc), labels.ts (chữ hiển thị)
         ├── lib/format.ts        # ngày giờ, thời lượng theo tiếng Việt
         ├── lib/deep-links.ts    # link:open từ main, RootLayout mở
-        ├── lib/desktop.ts       # window.meetmate.notify, tray, link, capture
+        ├── lib/desktop.ts       # window.meetmate.notify, tray, link, capture, focus
         ├── lib/store.ts
         ├── schemas/forms.ts     # schema Zod của form
         └── types/
@@ -153,17 +155,17 @@ Phòng họp gửi audio qua `/ws/audio` khi cuộc họp `LIVE` và `JoinResult
 
 ## Giám sát tập trung
 
-Bộ đếm và ngưỡng theo [focus-engine.md](../docs/architecture/focus-engine.md). Phần đọc cửa sổ, thời gian rảnh tay, camera và mở phiên giám sát là TRUONG-06, chưa có.
+Theo [focus-engine.md](../docs/architecture/focus-engine.md). `focusMonitor` của `@/lib/focus/monitor` giữ một phiên giám sát cho cả app: tự mở phiên, đọc tín hiệu, nhắc, gửi cảnh báo, tạm dừng theo cuộc họp, và tự ngừng khi cuộc họp kết thúc, rời phòng hoặc đăng xuất. Màn hình không gọi `createFocusEngine`, không gọi `window.meetmate.focus`. Phần camera (S2, S3) chưa có: cuộc họp bật camera thì desktop báo server là máy này không đọc được hai tín hiệu đó.
 
 | Việc | Gọi |
 |---|---|
-| Chạy bộ đếm | `createFocusEngine(policy, () => crypto.randomUUID())` từ `@/lib/focus/engine`, gọi `tick(now, samples)` mỗi giây. Cuộc họp `PAUSED`, tự tạm dừng hoặc rời phòng thì gọi `stop(at)`; mất quyền camera thì `setUnavailable(signals, at)` |
-| Hiện lời nhắc (UC-FOCUS-03) | Đưa mọi sự kiện engine trả về vào `showNudges(events)` của `@/lib/focus/nudges`, kể cả của `stop` và `setUnavailable`. Hàm này hiện thông báo Windows và cập nhật lời nhắc trong app |
-| Lời nhắc trong SCR-11 | `<FocusNudges onListening={() => showNudges(engine.confirmListening(now))} />` từ `components/features/focus/focus-nudges.tsx` |
-| Mục "Cảnh báo của tôi" trong SCR-11 (UC-FOCUS-06 A2) | `<MyWarningsPanel meetingId={...} />` từ `components/features/focus/my-warnings-panel.tsx` |
+| Phần giám sát của SCR-11 (UC-FOCUS-02, 03, UC-FOCUS-06 A2) | `<LiveFocusPanel meetingId={...} />` từ `components/features/focus/live-focus-panel.tsx`: trạng thái, nút tạm dừng, lời nhắc, số người đang mất tập trung (chỉ chủ trì), "Cảnh báo của tôi". Component tự tải cuộc họp và bắt đầu giám sát khi `myStatus` là `JOINED` |
+| Vào phòng, rời phòng | Gọi `join`, `leave` như thường. Component nghe `PARTICIPANT_JOINED`, `PARTICIPANT_LEFT` của chính người dùng trên topic trạng thái. Muốn giám sát chạy ngay sau `join` thì invalidate `focusKeys.meeting(meetingId)` của `@/lib/api/focus` |
+| Biết đang giám sát hay không | `useStore(focusMonitor.state)`: `status`, `meetingId`, `signals`, `unavailable`. Đầu trang đã hiện sẵn bằng `components/features/focus/monitor-indicator.tsx` |
+| S4 biết người dùng đang nói | Tự đọc mức mic của `activeAudioSession()`. Màn hình không làm gì thêm |
 | Mở báo cáo của cuộc họp, SCR-16 (UC-FOCUS-05) | Link tới `/meetings/:meetingId/focus-report`, chỉ hiện cho chủ trì sau khi cuộc họp kết thúc. Một người: thêm `/:userId` |
 | Chủ trì xử lý giải trình trong SCR-16 (UC-FOCUS-08) | `<ResolveDisputeForm warning={...} onSettled={...} />` từ `components/features/focus/resolve-dispute-form.tsx`, chỉ cho cảnh báo `DISPUTED`. `onSettled` tải lại báo cáo |
-| Gửi cảnh báo (UC-FOCUS-04) | Sự kiện `WARNING_RAISED`, `WARNING_ENDED` của engine. Phần gửi là TRUONG-08, chưa có |
+| Test | Giả `window.meetmate.focus` bằng `installFakeAuthBridge` ở `test/fake-auth-bridge.ts` (`emitForeground`, `emitIdle`), mẫu dùng ở `app/live/live-focus.test.tsx` |
 
 ## Quy tắc
 

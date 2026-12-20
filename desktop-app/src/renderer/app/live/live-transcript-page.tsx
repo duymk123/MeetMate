@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
+import { LiveFocusPanel } from '@/components/features/focus/live-focus-panel'
 import { watchTranscript, type Line } from '@/lib/live/transcript'
 import { useSession } from '@/hooks/use-api'
 import { LiveMicrophone } from './live-microphone'
@@ -73,6 +74,9 @@ export function LiveTranscriptPage() {
     <Link className="text-sm underline" to={'/meetings/' + encodeURIComponent(meetingId)}>
       Chi tiết cuộc họp và bản phiên âm
     </Link>
-    <LiveTranscript key={meetingId + '/' + session.user?.userId} meetingId={meetingId} />
+    <div className="grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_17rem] xl:gap-8 xl:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="md:order-last"><LiveFocusPanel key={meetingId} meetingId={meetingId} /></div>
+      <LiveTranscript key={meetingId + '/' + session.user?.userId} meetingId={meetingId} />
+    </div>
   </div>
 }
