@@ -9,6 +9,7 @@ from uuid import UUID, uuid4
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.errors import BusinessError
 from app.messaging import outbox, topics
 from app.summary.backfill import transcribe, persist
 from app.summary.extraction import extract
@@ -45,6 +46,37 @@ async def enqueue(db, event):
         (id,meeting_id,llm_mode,sequence,next_attempt_at,created_at,updated_at)
         VALUES (:id,:meeting_id,:mode,1,UTC_TIMESTAMP(6)+INTERVAL 5 SECOND,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))"""), job)
     await publish(db, job, topics.PROCESSING_PROGRESSED, status="PENDING", sequence=1, reprocessCount=0)
+
+
+async def requeue(db, meeting_id: UUID, requested_by: UUID, reextract_tasks: bool) -> tuple[int, datetime]:
+    """UC-SUM-04. Khóa theo cùng thứ tự với step, giữ kết quả cũ và tăng tiếp sequence."""
+    params = {"m": str(meeting_id)}
+    context = (await db.execute(text("""SELECT host_id,status,transcript_purged_at,transcript_expires_at
+        FROM meeting_contexts WHERE meeting_id=:m FOR UPDATE"""), params)).first()
+    if not context or context.status != "ENDED" or context.host_id != str(requested_by):
+        raise BusinessError(404, "NOT_FOUND", "Không tìm thấy cuộc họp")
+
+    # Dùng cùng đồng hồ MySQL với worker, sau khi đã khóa cuộc họp.
+    job = (await db.execute(text("""SELECT id,meeting_id,status,attempt,sequence,reprocess_count,
+        UTC_TIMESTAMP(6) AS checked_at FROM processing_jobs
+        WHERE meeting_id=:m FOR UPDATE"""), params)).mappings().first()
+    if not job:
+        raise BusinessError(404, "NOT_FOUND", "Không tìm thấy tiến trình xử lý")
+    if job["status"] not in ("COMPLETED", "FAILED"):
+        raise BusinessError(409, "PROCESSING_IN_PROGRESS", "Cuộc họp đang được xử lý")
+    if job["reprocess_count"] >= 5:
+        raise BusinessError(409, "REPROCESS_LIMIT_REACHED", "Đã tạo lại đủ 5 lần")
+    expires_at = context.transcript_expires_at
+    if context.transcript_purged_at or (expires_at and expires_at <= job["checked_at"]):
+        raise BusinessError(410, "TRANSCRIPT_EXPIRED", "Phiên âm đã hết hạn")
+
+    count = job["reprocess_count"] + 1
+    await db.execute(text("""UPDATE processing_jobs SET generation=generation+1,reprocess_count=:count,
+        reextract_tasks=:tasks,started_at=NULL,transcription_progress=NULL WHERE id=:id"""),
+        dict(id=job["id"], count=count, tasks=reextract_tasks))
+    await transition(db, dict(job, reprocess_count=count), "PENDING")
+    updated = await db.scalar(text("SELECT updated_at FROM processing_jobs WHERE meeting_id=:m"), params)
+    return count, updated
 
 
 async def claim(sessions, meeting_id=None):

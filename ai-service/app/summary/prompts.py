@@ -19,7 +19,13 @@ def stamp(ms):
 
 
 def speaker_name(row, names):
-    name = names.get(row.speaker_user_id or row.assigned_user_id) or clean(row.speaker_guest_name or row.guest_name)
+    # UC-TRANS-04 A2: người nói sửa riêng trên đoạn được ưu tiên hơn ánh xạ của nhãn gốc.
+    if row.speaker_kind == "USER":
+        name = names.get(row.speaker_user_id)
+    elif row.speaker_kind == "GUEST":
+        name = clean(row.speaker_guest_name)
+    else:
+        name = names.get(row.assigned_user_id) or clean(row.guest_name)
     return name or "Người nói " + (row.speaker_label or "SPEAKER_?")[8:]
 
 

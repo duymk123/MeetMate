@@ -341,3 +341,28 @@ Dùng migration `0003_summary` của NAM-08 và chạy cùng bản task-service 
 Khi chủ trì chọn tạo lại kèm trích xuất, meeting-service gọi `POST /internal/meetings/{meetingId}/reprocess` với `reextractTasks=true`. Worker dùng token dịch vụ gọi `GET /internal/tasks?meetingId=` để lấy tiêu đề và trạng thái các việc đã xử lý. Nếu không lấy được, worker không phát danh sách thay thế. Sau lỗi `EXTRACTION_FAILED` biên bản vẫn còn. Với `reextractTasks=false` chỉ tạo lại tóm tắt.
 
 Trong `ai-service`, đặt `DB_URL` và `NAM09_TEST_DB_URL` cùng trỏ tới một MySQL riêng đã migrate. Chạy `python -m pytest -q tests/test_extraction.py tests/test_reprocess.py`. Test Kafka của NAM-08 đã kiểm cả `actionitems.extracted` và trạng thái `COMPLETED`. Chỉ chạy test đó với broker và DB riêng như mục trên.
+
+## Tạo lại tóm tắt (NAM-10, UC-SUM-04)
+
+Chủ trì gọi `POST /api/v1/meetings/{meetingId}/minutes/regenerate` trên meeting-service. Bỏ qua body hoặc gửi `{"reextractTasks":false}` để chỉ tạo lại tóm tắt. Chỉ meeting-service được gọi `POST /internal/meetings/{meetingId}/reprocess` với JWT dịch vụ, `requestedBy` và `reextractTasks`.
+
+### Kiểm thử tự động
+
+Trong `ai-service`, kích hoạt môi trường Python và đặt `NAM10_TEST_DB_URL` trỏ tới MySQL riêng cho test theo định dạng `mysql+aiomysql://...`. Chạy trong một cửa sổ PowerShell dành cho test.
+
+```powershell
+if (-not $env:NAM10_TEST_DB_URL) { throw 'Cần đặt NAM10_TEST_DB_URL trước' }
+$env:DB_URL = $env:NAM10_TEST_DB_URL
+$env:NAM09_TEST_DB_URL = $env:NAM10_TEST_DB_URL
+python -m alembic upgrade head
+python -m pytest -q tests/test_regenerate.py tests/test_reprocess.py -rs
+```
+
+Các test dùng phản hồi LLM giả lập. Kiểm tra kết quả để chắc chắn các ca dùng MySQL đã chạy. Hai yêu cầu đồng thời chỉ được nhận một lần. Nếu ghi outbox thất bại, giao dịch phải hoàn tác cả việc tăng `generation` và `reprocess_count`.
+
+### Kiểm tra với meeting-service và Kafka
+
+1. Dùng cuộc họp mẫu `ENDED` còn phiên âm, job đã `COMPLETED` và biên bản đã phát hành phiên bản 1. Gọi API tạo lại bằng tài khoản chủ trì.
+2. Kiểm tra phản hồi `202` với `PENDING`. Worker dùng đoạn `FINAL` hiện tại, tên đã gán và chế độ LLM của cuộc họp. Worker bỏ qua STT kể cả với `ROOM`.
+3. Sau `summary.generated`, kiểm tra `ai_results` có kết quả `SUMMARY` với `generation=2`. Khi chỉ tạo tóm tắt, lần này không phát `actionitems.extracted`. Trong DB của meeting-service, `minutes.latest_version_number` lên 2, `published_version_number` vẫn là 1 và trạng thái vẫn là `PUBLISHED`.
+4. Kiểm tra khi job đang chạy (`409 PROCESSING_IN_PROGRESS`), hết 5 lượt (`409 REPROCESS_LIMIT_REACHED`) hoặc phiên âm hết hạn (`410 TRANSCRIPT_EXPIRED`). Khi không kết nối được ai-service, meeting-service trả `503 AI_SERVICE_UNAVAILABLE` và không trừ lượt.
