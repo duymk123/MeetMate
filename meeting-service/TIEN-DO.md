@@ -16,7 +16,7 @@ Việc nền không có dòng riêng trên file chia việc. Người phụ trá
 
 | Mã | Giai đoạn | Việc | Ưu tiên | Trạng thái |
 |---|---|---|---|---|
-| NEN-MEET-01 | 1 | Xử lý thành viên bị xóa khỏi nhóm | M | Chờ review |
+| NEN-MEET-01 | 1 | Xử lý thành viên bị xóa khỏi nhóm | M | Đã merge |
 | NEN-MEET-02 | 2 | API nội bộ meetings | M | Đã merge |
 
 ### NEN-MEET-01 Xử lý thành viên bị xóa khỏi nhóm
@@ -105,3 +105,4 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | 2026-12-20 | Duy | DUY-17 | `POST /minutes/regenerate`: khóa cuộc họp FOR UPDATE, kiểm ENDED, V11 (`reprocess_count` map vào `Meeting`), job `COMPLETED` hoặc `FAILED` (NOT_STARTED cũng trả `PROCESSING_IN_PROGRESS`), phiên âm còn. `AiClient` gọi `POST /internal/meetings/{id}/reprocess`; 409, 410 giữ nghĩa, lỗi khác thành `AI_SERVICE_UNAVAILABLE` và không tính vào V11. Thêm 5 mã lỗi. Kiểm: `MinutesServiceImplTest` 16, `MinutesControllerTest` 10, `AiClientTest` 3 test; `.\mvnw.cmd -pl meeting-service verify` qua 223 test. Chưa khởi động jar trên MySQL vì Docker Desktop đang tắt; chưa chạy với ai-service thật vì NAM-10 chưa có `/reprocess` |
 | 2026-12-20 | Duy | DUY-13, DUY-14 | PR #22 đã merge vào `main` |
 | 2026-12-20 | Duy | DUY-15, DUY-16, DUY-17 | Mở PR #25 vào `main` |
+| 2026-12-20 | Duy | NEN-MEET-01 | Phần sửa phát `meeting.updated` trong PR #19 đã merge vào `main` |

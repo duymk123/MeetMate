@@ -16,7 +16,7 @@ Việc nền không có dòng riêng trên file chia việc. Người phụ trá
 
 | Mã | Giai đoạn | Việc | Ưu tiên | Trạng thái |
 |---|---|---|---|---|
-| NEN-NOTI-01 | 1 | Danh bạ người dùng | M | Chờ review |
+| NEN-NOTI-01 | 1 | Danh bạ người dùng | M | Đã merge |
 
 ### NEN-NOTI-01 Danh bạ người dùng
 
@@ -39,9 +39,9 @@ Mã việc lấy theo file chia việc. Cột "Cần nền" là việc nền ph�
 |---|---|---|---|---|---|
 | MINH-13 | UC-TEAM-02 | Mời thành viên qua email hoặc mã mời | 1 | Đã merge | NEN-NOTI-01 |
 | MINH-16 | UC-NOTI-01 | Nhận thông báo trong ứng dụng và thông báo hệ điều hành | 2 | Đang làm | NEN-MEET-02 (kiểm quyền SUBSCRIBE), NEN-DESK-03 (desktop-app) |
-| MINH-17 | UC-MEET-01 | Lên lịch cuộc họp | 2 | Chờ review | NEN-TEAM-01 (team-service) |
-| MINH-18 | UC-MEET-06 | Bắt đầu cuộc họp | 2 | Chờ review | |
-| MINH-19 | UC-TRANS-01 | Phiên âm trực tiếp, hiển thị theo người nói | 2 | Chờ review | NEN-MEET-02 |
+| MINH-17 | UC-MEET-01 | Lên lịch cuộc họp | 2 | Đã merge | NEN-TEAM-01 (team-service) |
+| MINH-18 | UC-MEET-06 | Bắt đầu cuộc họp | 2 | Đã merge | |
+| MINH-19 | UC-TRANS-01 | Phiên âm trực tiếp, hiển thị theo người nói | 2 | Đã merge | NEN-MEET-02 |
 | MINH-22 | UC-SUM-01 | Tự động tạo tóm tắt sau họp | 3 | Chưa bắt đầu | |
 | MINH-23 | UC-TASK-02 | Duyệt công việc gợi ý | 3 | Chưa bắt đầu | |
 | MINH-26 | UC-FOCUS-04 | Gửi cảnh báo khi vi phạm kéo dài, chủ trì thấy số người mất tập trung | 4 | Chưa bắt đầu | |
@@ -64,3 +64,5 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | 2026-12-19 | Duy | MINH-17 | Làm thay Minh trên `dev/duy`. `MeetingEventsListener` nghe `meeting.scheduled`, `meeting.updated`, `meeting.cancelled`, `meeting.started`. scheduled: `MEETING_SCHEDULED` và email mời cho người được mời trừ chủ trì, giờ theo múi giờ của cuộc họp; đặt `meeting_reminders` trừ khi họp ngay. updated: người mới thêm nhận `MEETING_SCHEDULED`, người bị bỏ nhận `MEETING_CANCELLED`, người còn lại (trừ chủ trì, người sửa) nhận `MEETING_UPDATED`, email chỉ khi đổi giờ, nhắc đồng ý lại khi `termsChanged`; chỉ đổi `inviteeIds` thì người còn lại không bị báo. Lịch nhắc chỉ ghi khi `meetingVersion` lớn hơn, đổi giờ thì về PENDING. cancelled: báo mọi người trừ `cancelledBy`, hủy lịch nhắc. started: hủy lời nhắc chưa gửi (người dùng đồng ý làm phần này trước MINH-18; thông báo `MEETING_STARTED` vẫn để MINH-18). `MeetingReminderScheduler` 30 giây một lần, `FOR UPDATE SKIP LOCKED`, `MEETING_REMINDER` chỉ trong app cho mọi người được mời, quá giờ họp thì SKIPPED. Thêm template meeting-scheduled, meeting-updated, meeting-cancelled. Tách `RecipientEmails` dùng chung với consumer nhóm. Kiểm: `MeetingEventsConsumerTest` 12 test; `.\mvnw.cmd -pl notification-service verify` qua 44 test; các câu SQL mới chạy được trên MySQL 8.4 dựng từ `V1__init.sql`. Chưa chạy với Kafka thật |
 | 2026-12-19 | Duy | MINH-18 | Làm thay Minh trên `dev/duy`. `MeetingEventsListener` nghe thêm `meeting.paused`, `meeting.resumed`, `meeting.ended`, `participant.joined`, `participant.left`; `MeetingStateServiceImpl` claim `processed_events` rồi đẩy `MeetingStateMessage` lên `/topic/meetings/{id}/state` sau commit (`RealtimePusher.onState`). started: `STATUS_CHANGED` LIVE kèm `autoEndAt`, `offsetMs` 0; paused, resumed: `STATUS_CHANGED` PAUSED, LIVE kèm `offsetMs`; ended: ENDED; participant.*: `PARTICIPANT_JOINED`, `PARTICIPANT_LEFT` kèm `userId`, `status` là trạng thái cuộc họp. Trường rỗng bỏ khỏi JSON. Người dùng đồng ý thêm: `meeting.cancelled` đẩy `STATUS_CHANGED` CANCELLED, `meeting.updated` có `termsChanged` đẩy `POLICY_UPDATED` kèm `termsVersion` (`MeetingUpdated` nhận thêm `termsVersion`). `MEETING_STARTED` cho người được mời `INVITED` hoặc `LEFT`, trừ chủ trì; email mặc định tắt, template `meeting-started`. Người bị bỏ (`participant.left` REMOVED, `removedInviteeIds`) mất quyền ngay: `MeetingAccessRevoker` xóa cache quyền, `RevokedTopicInterceptor` đổi frame kế tiếp của topic cuộc họp thành ERROR `FORBIDDEN`; được mời lại thì gỡ đánh dấu. Chỉ đúng khi chạy một instance, như simple broker. Đã ghi vào notification OpenAPI. Kiểm: `MeetingStateConsumerTest` 7 test, `RealtimeHubTest` thêm 1 test qua hub thật |
 | 2026-12-19 | Duy | MINH-19 | Làm thay Minh trên `dev/duy`. `TranscriptEventsListener` nghe `transcript.segment-finalized`, kiểm hợp đồng (độ tin cậy 0 đến 1, mốc không âm), đẩy nguyên đoạn `TranscriptSegmentMessage` lên `/topic/meetings/{id}/transcript`, không lưu. Người dùng đồng ý không claim `processed_events` vì topic có lưu lượng cao nhất; desktop bỏ đoạn trùng theo `segmentId`, đã ghi vào notification OpenAPI. Không log văn bản: `toString` của event và message không in `text`, `speakerName`; lỗi giải mã không mang nội dung (có test). Kiểm: `.\mvnw.cmd -pl notification-service verify` qua 52 test. ai-service chưa phát topic này (NAM-03), test dùng `docs/kafka/samples/transcript.segment-finalized.json`; chưa chạy với Kafka thật |
+| 2026-12-20 | Duy | NEN-NOTI-01, MINH-16, MINH-17 | PR #19 đã merge vào `main`. MINH-16 giữ `Đang làm` vì phần desktop chưa làm |
+| 2026-12-20 | Duy | MINH-18, MINH-19 | PR #21 đã merge vào `main` |
