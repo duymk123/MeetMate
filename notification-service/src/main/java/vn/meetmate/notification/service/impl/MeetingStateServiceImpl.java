@@ -9,6 +9,7 @@ import vn.meetmate.notification.messaging.event.MeetingEnded;
 import vn.meetmate.notification.messaging.event.MeetingPauseChanged;
 import vn.meetmate.notification.messaging.event.ParticipantJoined;
 import vn.meetmate.notification.messaging.event.ParticipantLeft;
+import vn.meetmate.notification.realtime.FocusLiveSequences;
 import vn.meetmate.notification.realtime.MeetingAccessRevoker;
 import vn.meetmate.notification.realtime.MeetingStateMessage;
 import vn.meetmate.notification.service.MeetingStateService;
@@ -25,12 +26,14 @@ public class MeetingStateServiceImpl implements MeetingStateService {
     private final ProcessedEventClaimer claimer;
     private final ApplicationEventPublisher events;
     private final MeetingAccessRevoker access;
+    private final FocusLiveSequences focusSequences;
 
     public MeetingStateServiceImpl(ProcessedEventClaimer claimer, ApplicationEventPublisher events,
-                                   MeetingAccessRevoker access) {
+                                   MeetingAccessRevoker access, FocusLiveSequences focusSequences) {
         this.claimer = claimer;
         this.events = events;
         this.access = access;
+        this.focusSequences = focusSequences;
     }
 
     @Override
@@ -50,6 +53,8 @@ public class MeetingStateServiceImpl implements MeetingStateService {
     @Override
     @Transactional
     public void ended(MeetingEnded event) {
+        // Cuộc họp kết thúc thì focus-service không phát focus.live-status nữa (docs/kafka/events.md).
+        focusSequences.forget(event.meetingId());
         push(event, MeetingStateMessage.status(event.meetingId(), "ENDED", null, null, event.occurredAt()));
     }
 

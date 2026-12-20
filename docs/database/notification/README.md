@@ -67,7 +67,7 @@ Template email nằm trong `resources/templates/email` của service, không lư
 
 ## Giờ trong email
 
-Payload `team.member-invited`, `team.member-joined`, `team.member-removed` không có múi giờ của nhóm. Email của ba loại này định dạng giờ theo `Asia/Ho_Chi_Minh` (ví dụ hạn lời mời `09:10 ngày 20/12/2026`) và ghi rõ là giờ Việt Nam. Payload các topic của task-service (`task.assigned`, `task.status-changed`, `tasks.unassigned`) cũng không có múi giờ nhóm, nên hạn việc trong thông báo và email định dạng theo `Asia/Ho_Chi_Minh`, kèm chữ "(giờ Việt Nam)". Các loại khác định dạng theo múi giờ nhóm như UC-NOTI-02.
+Payload `team.member-invited`, `team.member-joined`, `team.member-removed` không có múi giờ của nhóm. Email của ba loại này định dạng giờ theo `Asia/Ho_Chi_Minh` (ví dụ hạn lời mời `09:10 ngày 20/12/2026`) và ghi rõ là giờ Việt Nam. Payload các topic của task-service (`task.assigned`, `task.status-changed`, `tasks.unassigned`) cũng không có múi giờ nhóm, nên hạn việc trong thông báo và email định dạng theo `Asia/Ho_Chi_Minh`, kèm chữ "(giờ Việt Nam)". Payload các topic của focus-service (`focus.report-ready`, `focus.warning-disputed`) cũng vậy: hạn giải trình và hạn xử lý theo giờ Việt Nam. Các loại khác định dạng theo múi giờ nhóm như UC-NOTI-02.
 
 ## Ánh xạ
 
