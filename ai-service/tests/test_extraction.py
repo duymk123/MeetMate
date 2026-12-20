@@ -30,7 +30,8 @@ def inputs():
     job = dict(title=context["variables"]["meetingTitle"], timezone=context["variables"]["timezone"],
                started_at=utc(context["startedAt"]), host_id=context["participants"][0]["userId"],
                participants=json.dumps(context["participants"]), bookmarks="[]", agenda="[]")
-    rows = [SimpleNamespace(id=s["segmentId"], text=s["text"], speaker_user_id=s["speakerUserId"],
+    rows = [SimpleNamespace(id=s["segmentId"], text=s["text"], speaker_kind="USER",
+                            speaker_user_id=s["speakerUserId"],
                             start_ms=s["startMs"], end_ms=s["startMs"] + 1000) for s in context["segments"]]
     files = DOCS / "ai/prompts"
     prompts = {k: (files / f"extraction-v1.{k}.txt").read_text(encoding="utf8") for k in ("user", "system")}
