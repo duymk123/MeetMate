@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import vn.meetmate.meeting.common.Actor;
+import vn.meetmate.meeting.dto.request.PublishMinutesRequest;
 import vn.meetmate.meeting.dto.request.RegenerateMinutesRequest;
 import vn.meetmate.meeting.dto.request.SaveMinutesRequest;
 import vn.meetmate.meeting.dto.response.MinutesVersionResponse;
@@ -26,7 +27,7 @@ import java.util.UUID;
 
 /**
  * Biên bản (docs/api/meeting-service-openapi.yaml, tag Minutes). Xem theo V10; sửa, mở lại, tạo lại: chủ trì.
- * Phát hành (UC-SUM-05) và xuất file (UC-SUM-06) thuộc việc khác.
+ * Xuất file (UC-SUM-06) thuộc việc khác.
  */
 @RestController
 @RequestMapping("/api/v1/meetings/{meetingId}/minutes")
@@ -76,6 +77,18 @@ public class MinutesController {
     public MinutesVersionResponse version(@AuthenticationPrincipal Actor actor, @PathVariable UUID meetingId,
                                           @PathVariable @Min(1) int versionNumber) {
         return minutes.version(actor, meetingId, versionNumber);
+    }
+
+    /**
+     * POST /api/v1/meetings/{meetingId}/minutes/publish
+     * Mục đích: Phát hành phiên bản mới nhất, phát minutes.published (UC-SUM-05). Desktop tự kiểm việc SUGGESTED
+     * qua task-service trước khi gọi. Lỗi: 400 MINUTES_EMPTY, 403 FORBIDDEN, 404 NOT_FOUND, 409 INVALID_STATE,
+     * CONCURRENT_UPDATE (versionNumber khác phiên bản mới nhất), 410 MINUTES_EXPIRED.
+     */
+    @PostMapping("/publish")
+    public MinutesViewResponse publish(@AuthenticationPrincipal Actor actor, @PathVariable UUID meetingId,
+                                       @Valid @RequestBody PublishMinutesRequest request) {
+        return minutes.publish(actor, meetingId, request.versionNumber());
     }
 
     /**

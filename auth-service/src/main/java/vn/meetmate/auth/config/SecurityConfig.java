@@ -96,7 +96,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/admin/users", "/api/v1/admin/users/**").hasRole(ADMIN)
                         .requestMatchers("/api/v1/me", "/api/v1/me/**").hasAnyRole(USER, ADMIN)
                         .requestMatchers(HttpMethod.POST, "/internal/users/batch")
-                        .hasAnyRole("SVC_TEAM", "SVC_NOTIFICATION")
+                        .hasAnyRole("SVC_TEAM", "SVC_NOTIFICATION", "SVC_TASK")
                         .anyRequest().denyAll())
                 .exceptionHandling(errors -> errors.authenticationEntryPoint(entryPoint).accessDeniedHandler(deniedHandler))
                 .oauth2ResourceServer(resource -> resource

@@ -6,6 +6,8 @@ package vn.meetmate.meeting.common;
  */
 public enum ErrorCode {
     VALIDATION_ERROR(400),
+    /** UC-SUM-05 E3: biên bản chưa có phiên bản hoặc mọi phần đều trống. */
+    MINUTES_EMPTY(400),
     /** UC-MEET-01 E2: có người được mời không là thành viên nhóm, kèm userIds. */
     INVITEE_NOT_TEAM_MEMBER(400),
     /** UC-MEET-01 E3: nhóm không cho bật camera (UC-TEAM-06). */

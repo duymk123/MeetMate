@@ -75,6 +75,8 @@ class InternalUserApiTest {
     @Test
     void notificationServiceIsAllowedAndDuplicateIdsReturnOneRow() throws Exception {
         batch(service("SVC_NOTIFICATION"), lan, lan).andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(1)));
+        // task-service lấy tên người phụ trách, người tạo việc (DUY-19 đến DUY-21).
+        batch(service("SVC_TASK"), lan).andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(1)));
     }
 
     @Test

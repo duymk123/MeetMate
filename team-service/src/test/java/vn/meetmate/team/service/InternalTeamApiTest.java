@@ -108,6 +108,9 @@ class InternalTeamApiTest {
 
     @Test
     void meetingDefaultsCarrySettingsAndFocusPolicy() throws Exception {
+        // task-service chụp tên nhóm vào việc (DUY-19, DUY-21).
+        call(service("SVC_TASK"), "/meeting-defaults").andExpect(status().isOk())
+                .andExpect(jsonPath("$.teamName").value("Nhóm đồ án"));
         call(service("SVC_MEETING"), "/meeting-defaults").andExpect(status().isOk())
                 .andExpect(jsonPath("$.teamId").value(team.toString()))
                 .andExpect(jsonPath("$.teamName").value("Nhóm đồ án"))
