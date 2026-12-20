@@ -18,6 +18,8 @@ public enum ErrorCode {
     CONCURRENT_UPDATE(409),
     /** UC-TASK-02 E3: việc không còn ở trạng thái cần cho thao tác. */
     INVALID_STATE(409),
+    /** UC-TASK-05 E2: chuyển không có trong máy trạng thái (mục 9.4), kèm currentStatus. */
+    INVALID_TRANSITION(409),
     RATE_LIMITED(429),
     INTERNAL_ERROR(500),
     /** Service phụ thuộc tạm thời không phản hồi. */

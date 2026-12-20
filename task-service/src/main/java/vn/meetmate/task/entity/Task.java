@@ -20,8 +20,8 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Bảng tasks. Tên nhóm và cuộc họp nguồn được chụp lúc tạo, không tra lại (database/task README). Cột nhắc hạn
- * (due_soon_notified_at, overdue_notified_at) và mốc chuyển trạng thái sau OPEN chưa map: thêm ở UC-TASK-05, UC-TASK-07.
+ * Bảng tasks. Tên nhóm và cuộc họp nguồn được chụp lúc tạo, không tra lại (database/task README). Đổi due_at thì
+ * đặt lại hai cờ nhắc hạn (V13) qua {@link #changeDueAt}.
  */
 @Entity
 @Table(name = "tasks")
@@ -102,6 +102,22 @@ public class Task extends BaseEntity {
     @Column(name = "reviewed_at")
     private Instant reviewedAt;
 
+    @Column(name = "started_at")
+    private Instant startedAt;
+
+    @Column(name = "completed_at")
+    private Instant completedAt;
+
+    @Column(name = "cancelled_at")
+    private Instant cancelledAt;
+
+    /** UC-TASK-07 đặt khi đã nhắc gần hạn; null khi chưa nhắc với hạn hiện tại. */
+    @Column(name = "due_soon_notified_at")
+    private Instant dueSoonNotifiedAt;
+
+    @Column(name = "overdue_notified_at")
+    private Instant overdueNotifiedAt;
+
     @Column(name = "idempotency_key", updatable = false, length = 100)
     private String idempotencyKey;
 
@@ -119,5 +135,12 @@ public class Task extends BaseEntity {
         this.meetingTitle = title;
         this.meetingStartedAt = startedAt;
         this.meetingHostId = hostId;
+    }
+
+    /** Đổi hạn và đặt lại cờ nhắc hạn để UC-TASK-07 nhắc theo hạn mới (UC-TASK-04 bước 3, V13). */
+    public void changeDueAt(Instant dueAt) {
+        this.dueAt = dueAt;
+        this.dueSoonNotifiedAt = null;
+        this.overdueNotifiedAt = null;
     }
 }

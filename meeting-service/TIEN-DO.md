@@ -66,7 +66,7 @@ Mã việc lấy theo file chia việc. Cột "Cần nền" là việc nền ph�
 | DUY-15 | UC-SUM-02 | Xem biên bản | 3 | Đã merge | |
 | DUY-16 | UC-SUM-03 | Chỉnh sửa biên bản | 3 | Đã merge | |
 | DUY-17 | UC-SUM-04 | Tạo lại tóm tắt | 3 | Đã merge | |
-| DUY-18 | UC-SUM-05 | Phát hành biên bản | 3 | Chờ review | |
+| DUY-18 | UC-SUM-05 | Phát hành biên bản | 3 | Đã merge | |
 | DUY-28 | UC-FOCUS-01 | Bật, tắt và cấu hình giám sát cho cuộc họp | 4 | Chưa bắt đầu | |
 | DUY-31 | UC-MEET-10 | Nhập file ghi âm có sẵn để xử lý | 5 | Chưa bắt đầu | |
 | DUY-32 | UC-SUM-06 | Xuất biên bản ra Markdown, DOCX, PDF | 5 | Chưa bắt đầu | NEN-TASK-02 (task-service) |
@@ -109,3 +109,4 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | 2026-12-20 | Duy | DUY-15, DUY-16, DUY-17 | PR #25 đã merge vào `main` |
 | 2026-12-20 | Duy | DUY-18 | `POST /minutes/publish`: chủ trì, khóa `minutes` FOR UPDATE, phải `DRAFT` (đã `PUBLISHED` trả `INVALID_STATE`), `versionNumber` khác phiên bản mới nhất trả `CONCURRENT_UPDATE`, chưa có phiên bản hoặc mọi phần trống trả 400 `MINUTES_EMPTY` (mã mới). Ghi `published_*` và outbox `minutes.published`: `republished` true khi đã từng phát hành, `decisions` là nội dung quyết định không kèm bằng chứng, `aiGenerated` theo nguồn phiên bản. Phát hành lại sau khi mở lại không cần phiên bản mới (mục 9.3, người dùng đồng ý). Kiểm: thêm 3 test `MinutesServiceImplTest`, 1 test `MinutesControllerTest`; `.\mvnw.cmd -pl meeting-service verify` qua 227 test. Chưa khởi động jar trên MySQL vì Docker Desktop đang tắt |
 | 2026-12-20 | Duy | DUY-18 | Mở PR #26 vào `main` |
+| 2026-12-20 | Duy | DUY-18 | PR #26 đã merge vào `main` |

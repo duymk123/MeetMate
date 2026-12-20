@@ -7,9 +7,12 @@ import vn.meetmate.task.common.TaskOrigin;
 import vn.meetmate.task.common.TaskStatus;
 import vn.meetmate.task.dto.response.PersonRef;
 import vn.meetmate.task.dto.response.TaskDetailResponse;
+import vn.meetmate.task.dto.response.TaskHistoryResponse;
 import vn.meetmate.task.dto.response.TaskPermissions;
 import vn.meetmate.task.dto.response.TaskSourceResponse;
+import vn.meetmate.task.dto.response.TaskSummaryResponse;
 import vn.meetmate.task.entity.Task;
+import vn.meetmate.task.entity.TaskHistory;
 import vn.meetmate.task.entity.TaskSource;
 import vn.meetmate.task.repository.TaskSourceRepository;
 
@@ -65,13 +68,42 @@ public class TaskViewAssembler {
         return details(actor, List.of(task), owner ? Set.of(task.getTeamId()) : Set.of()).getFirst();
     }
 
+    /** TaskSummary cho danh sách; tên người phụ trách lấy một lần cho cả trang. */
+    public List<TaskSummaryResponse> summaries(Collection<Task> tasks) {
+        if (tasks.isEmpty()) {
+            return List.of();
+        }
+        Map<UUID, UserDirectory.Profile> profiles = users.profiles(tasks.stream().map(Task::getAssigneeId).toList());
+        Instant now = clock.instant();
+        return tasks.stream().map(task -> new TaskSummaryResponse(task.getId(), task.getTeamId(), task.getTeamName(),
+                task.getTitle(), task.getStatus(), task.getPriority(), person(task.getAssigneeId(), profiles),
+                task.getDueAt(), overdue(task, now), task.getMeetingId(), task.getMeetingTitle(),
+                task.getOrigin() == TaskOrigin.AI, task.getUpdatedAt(), task.getVersion())).toList();
+    }
+
+    /** TaskHistoryEntry, giữ thứ tự đầu vào. */
+    public List<TaskHistoryResponse> history(Collection<TaskHistory> entries) {
+        if (entries.isEmpty()) {
+            return List.of();
+        }
+        Map<UUID, UserDirectory.Profile> profiles = users.profiles(
+                entries.stream().map(TaskHistory::getChangedBy).toList());
+        return entries.stream().map(entry -> new TaskHistoryResponse(entry.getId(), entry.getKind(), entry.getField(),
+                entry.getOldValue(), entry.getNewValue(), entry.getNote(), person(entry.getChangedBy(), profiles),
+                entry.getChangedAt())).toList();
+    }
+
+    /** "Quá hạn" không lưu: hạn đã qua và việc còn OPEN hoặc IN_PROGRESS. */
+    private static boolean overdue(Task task, Instant now) {
+        return task.getDueAt() != null && task.getDueAt().isBefore(now)
+                && (task.getStatus() == TaskStatus.OPEN || task.getStatus() == TaskStatus.IN_PROGRESS);
+    }
+
     private static TaskDetailResponse detail(Actor actor, Task task, TaskSource source,
                                              Map<UUID, UserDirectory.Profile> profiles, boolean owner, Instant now) {
-        boolean overdue = task.getDueAt() != null && task.getDueAt().isBefore(now)
-                && (task.getStatus() == TaskStatus.OPEN || task.getStatus() == TaskStatus.IN_PROGRESS);
         return new TaskDetailResponse(task.getId(), task.getTeamId(), task.getTeamName(), task.getTitle(),
-                task.getStatus(), task.getPriority(), person(task.getAssigneeId(), profiles), task.getDueAt(), overdue,
-                task.getMeetingId(), task.getMeetingTitle(), task.getOrigin() == TaskOrigin.AI, task.getUpdatedAt(),
+                task.getStatus(), task.getPriority(), person(task.getAssigneeId(), profiles), task.getDueAt(),
+                overdue(task, now), task.getMeetingId(), task.getMeetingTitle(), task.getOrigin() == TaskOrigin.AI, task.getUpdatedAt(),
                 task.getVersion(), task.getDescription(), person(task.getCreatedBy(), profiles), task.getCreatedAt(),
                 source(task, source), permissions(actor, task, owner));
     }

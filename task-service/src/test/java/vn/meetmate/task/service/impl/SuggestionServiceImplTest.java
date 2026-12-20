@@ -118,7 +118,6 @@ class SuggestionServiceImplTest {
         assertThat(result.items()).hasSize(2);
         assertThat(result.items().getFirst().permissions().canReview()).isTrue();
         assertThat(result.items().getFirst().aiExtracted()).isTrue();
-        verify(teamClient, never()).findMember(TEAM, LAN);
     }
 
     @Test
@@ -142,6 +141,19 @@ class SuggestionServiceImplTest {
         verify(tasks).findByTeamIdAndMeetingHostIdAndStatusInOrderByMeetingStartedAtDescCreatedAtAscIdAsc(eq(TEAM),
                 eq(MINH), anyCollection());
         assertCode(() -> service.list(actor(OUTSIDER), null, TEAM, false), ErrorCode.NOT_FOUND);
+    }
+
+
+    @Test
+    void hostWhoLeftTheTeamNoLongerSeesOrReviews() {
+        Task task = suggestion(null);
+        when(teamClient.findMember(TEAM, LAN)).thenReturn(Optional.empty());
+
+        assertCode(() -> service.list(HOST, MEETING, null, false), ErrorCode.NOT_FOUND);
+        ReviewSuggestionsResponse result = service.review(HOST, request(new Decision(task.getId(), Action.REJECT, 0L,
+                null)));
+        assertThat(result.results().getFirst().errorCode()).isEqualTo("NOT_FOUND");
+        assertThat(task.getStatus()).isEqualTo(TaskStatus.SUGGESTED);
     }
 
     // Duyệt
