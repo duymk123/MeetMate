@@ -24,6 +24,7 @@ public record MeetingStateMessage(UUID meetingId,
     public static final String POLICY_UPDATED = "POLICY_UPDATED";
     public static final String PARTICIPANT_JOINED = "PARTICIPANT_JOINED";
     public static final String PARTICIPANT_LEFT = "PARTICIPANT_LEFT";
+    public static final String PROCESSING_CHANGED = "PROCESSING_CHANGED";
 
     public static MeetingStateMessage status(UUID meetingId, String status, Instant autoEndAt, Long offsetMs,
                                              Instant occurredAt) {
@@ -34,6 +35,12 @@ public record MeetingStateMessage(UUID meetingId,
     public static MeetingStateMessage policy(UUID meetingId, int termsVersion, Instant occurredAt) {
         return new MeetingStateMessage(meetingId, POLICY_UPDATED, null, termsVersion, null, null, null, null, null,
                 occurredAt);
+    }
+
+    /** Trạng thái xử lý sau họp: PENDING đến COMPLETED từ processing.progressed, FAILED từ processing.failed. */
+    public static MeetingStateMessage processing(UUID meetingId, String processingStatus, Instant occurredAt) {
+        return new MeetingStateMessage(meetingId, PROCESSING_CHANGED, null, null, null, processingStatus, null, null,
+                null, occurredAt);
     }
 
     /** status là trạng thái cuộc họp lúc người đó vào hoặc rời. */

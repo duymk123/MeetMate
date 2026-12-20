@@ -855,7 +855,7 @@ Trường của `items[]`:
 | Mục | Nội dung |
 |---|---|
 | Producer | ai-service, UC-SUM-01 A2, E1 đến E3; UC-TASK-01 E1 |
-| Consumer | meeting-service: `processingStatus = FAILED` kèm lý do; với `INSUFFICIENT_CONTENT` tạo biên bản `DRAFT` rỗng (UC-SUM-01 A2). notification-service: `PROCESSING_FAILED` cho chủ trì |
+| Consumer | meeting-service: `processingStatus = FAILED` kèm lý do; với `INSUFFICIENT_CONTENT` tạo biên bản `DRAFT` rỗng (UC-SUM-01 A2). notification-service: `PROCESSING_FAILED` cho chủ trì, và đẩy `/topic/meetings/{id}/state` kind `PROCESSING_CHANGED` với `processingStatus = FAILED` |
 | Điều kiện phát | Job chuyển `FAILED`. Với `EXTRACTION_FAILED`, biên bản đã có vẫn giữ |
 
 | Trường | Kiểu | Bắt buộc | Mô tả |
@@ -1012,7 +1012,7 @@ Trường dùng chung để notification-service chọn người nhận, có tro
 | Mục | Nội dung |
 |---|---|
 | Producer | task-service: UC-TASK-02 (`SUGGESTED` sang `OPEN` hoặc `REJECTED`), UC-TASK-05 |
-| Consumer | notification-service: `TASK_DONE` cho `meetingHostId`, hoặc `createdBy` nếu không có cuộc họp nguồn, khi `toStatus = DONE`. Khi `toStatus = CANCELLED` báo người phụ trách (UC-TASK-05 A2). Các chuyển khác không tạo thông báo |
+| Consumer | notification-service: `TASK_DONE` cho `meetingHostId`, hoặc `createdBy` nếu không có cuộc họp nguồn, khi `toStatus = DONE`. Khi `toStatus = CANCELLED` báo người phụ trách bằng loại `TASK_ASSIGNED`, chỉ trong app (UC-TASK-05 A2). Không báo người trùng `changedBy`. Các chuyển khác không tạo thông báo |
 | Key | `taskId` |
 | Điều kiện phát | Mỗi lần trạng thái đổi (BR-TASK-07) |
 

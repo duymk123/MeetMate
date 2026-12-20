@@ -45,6 +45,6 @@ public class NotificationWriter {
     private void publish(UUID id, NewNotification notification, Instant at) {
         events.publishEvent(new NotificationCreated(notification.userId(), new NotificationView(id,
                 notification.type(), notification.title(), notification.body(), notification.link(),
-                notification.teamId(), notification.meetingId(), null, false, at)));
+                notification.teamId(), notification.meetingId(), notification.taskId(), false, at)));
     }
 }

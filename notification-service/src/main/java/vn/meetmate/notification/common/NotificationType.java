@@ -15,7 +15,14 @@ public enum NotificationType {
     MEETING_CANCELLED(true),
     /** Chỉ trong app. */
     MEETING_REMINDER(false),
-    MEETING_STARTED(false);
+    MEETING_STARTED(false),
+    MINUTES_DRAFT_READY(false),
+    PROCESSING_FAILED(false),
+    MINUTES_PUBLISHED(true),
+    TASKS_SUGGESTED(false),
+    /** Cả báo hủy việc cho người phụ trách (UC-TASK-05 A2), loại này chỉ trong app. */
+    TASK_ASSIGNED(true),
+    TASK_DONE(false);
 
     private final boolean emailByDefault;
 
