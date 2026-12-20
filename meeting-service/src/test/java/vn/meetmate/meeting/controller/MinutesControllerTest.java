@@ -169,6 +169,25 @@ class MinutesControllerTest {
     }
 
     @Test
+    void publishSendsVersionNumber() throws Exception {
+        when(minutesService.publish(ACTOR, MEETING, 1)).thenReturn(VIEW);
+
+        mvc.perform(post("/api/v1/meetings/{id}/minutes/publish", MEETING).with(user())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"versionNumber\":1}"))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/v1/meetings/{id}/minutes/publish", MEETING).with(user())
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        when(minutesService.publish(ACTOR, MEETING, 2))
+                .thenThrow(new BusinessException(ErrorCode.MINUTES_EMPTY, "Minutes are empty"));
+        mvc.perform(post("/api/v1/meetings/{id}/minutes/publish", MEETING).with(user())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"versionNumber\":2}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MINUTES_EMPTY"));
+    }
+
+    @Test
     void reopenReturnsView() throws Exception {
         when(minutesService.reopen(ACTOR, MEETING)).thenReturn(VIEW);
 

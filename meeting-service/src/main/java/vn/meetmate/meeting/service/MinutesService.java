@@ -28,6 +28,9 @@ public interface MinutesService {
     /** Chủ trì lưu phiên bản mới nguồn HOST; baseVersionNumber phải là phiên bản mới nhất. */
     MinutesViewResponse save(Actor actor, UUID meetingId, Integer baseVersionNumber, MinutesContent content);
 
+    /** Chủ trì phát hành phiên bản mới nhất, phát minutes.published (UC-SUM-05). */
+    MinutesViewResponse publish(Actor actor, UUID meetingId, int versionNumber);
+
     /** Chủ trì mở lại biên bản PUBLISHED để sửa (UC-SUM-03 A2). */
     MinutesViewResponse reopen(Actor actor, UUID meetingId);
 

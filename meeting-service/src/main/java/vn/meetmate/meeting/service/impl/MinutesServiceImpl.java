@@ -24,6 +24,8 @@ import vn.meetmate.meeting.entity.MeetingParticipant;
 import vn.meetmate.meeting.entity.Minutes;
 import vn.meetmate.meeting.entity.MinutesVersion;
 import vn.meetmate.meeting.exception.BusinessException;
+import vn.meetmate.meeting.messaging.KafkaTopics;
+import vn.meetmate.meeting.messaging.OutboxWriter;
 import vn.meetmate.meeting.repository.MeetingRepository;
 import vn.meetmate.meeting.repository.MinutesRepository;
 import vn.meetmate.meeting.repository.MinutesVersionRepository;
@@ -33,6 +35,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -54,18 +57,21 @@ public class MinutesServiceImpl implements MinutesService {
     private final MinutesVersionRepository versions;
     private final TeamClient teamClient;
     private final AiClient aiClient;
+    private final OutboxWriter outbox;
     private final Clock clock;
     private final TransactionTemplate tx;
     private final TransactionTemplate readTx;
 
     public MinutesServiceImpl(MeetingRepository meetings, MinutesRepository minutesRepository,
-                              MinutesVersionRepository versions, TeamClient teamClient, AiClient aiClient, Clock clock,
+                              MinutesVersionRepository versions, TeamClient teamClient, AiClient aiClient,
+                              OutboxWriter outbox, Clock clock,
                               PlatformTransactionManager transactionManager) {
         this.meetings = meetings;
         this.minutesRepository = minutesRepository;
         this.versions = versions;
         this.teamClient = teamClient;
         this.aiClient = aiClient;
+        this.outbox = outbox;
         this.clock = clock;
         this.tx = new TransactionTemplate(transactionManager);
         this.readTx = new TransactionTemplate(transactionManager);
@@ -148,6 +154,42 @@ public class MinutesServiceImpl implements MinutesService {
     }
 
     @Override
+    public MinutesViewResponse publish(Actor actor, UUID meetingId, int versionNumber) {
+        return tx.execute(status -> {
+            Meeting meeting = findMeeting(meetingId);
+            MeetingRules.requireHost(meeting, actor);
+            Minutes minutes = minutesRepository.findByMeetingIdForUpdate(meetingId)
+                    .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_STATE, "Minutes are not available yet"));
+            requireNotPurged(minutes);
+            // UC-SUM-05 E2: đã PUBLISHED mà chưa mở lại thì không có gì để phát hành.
+            if (minutes.getStatus() != MinutesStatus.DRAFT) {
+                throw minutesState(minutes.getStatus());
+            }
+            if (minutes.getLatestVersionNumber() == 0) {
+                throw new BusinessException(ErrorCode.MINUTES_EMPTY, "Minutes are empty");
+            }
+            if (versionNumber != minutes.getLatestVersionNumber()) {
+                throw new BusinessException(ErrorCode.CONCURRENT_UPDATE, "Minutes have a newer version");
+            }
+            MinutesVersion version = versions.findByMinutesIdAndVersionNumber(minutes.getId(), versionNumber)
+                    .orElseThrow(() -> new IllegalStateException("Latest minutes version is missing"));
+            if (isEmpty(version.getContent())) {
+                throw new BusinessException(ErrorCode.MINUTES_EMPTY, "Minutes are empty");
+            }
+            boolean republished = minutes.getPublishedVersionNumber() != null;
+            Instant now = now();
+            minutes.setStatus(MinutesStatus.PUBLISHED);
+            minutes.setPublishedVersionNumber(versionNumber);
+            minutes.setPublishedAt(now);
+            minutes.setPublishedBy(actor.userId());
+            minutesRepository.saveAndFlush(minutes);
+            outbox.append(KafkaTopics.MINUTES_PUBLISHED, meetingId, now,
+                    publishedPayload(meeting, version, republished, actor.userId()));
+            return buildView(meeting, minutes, versionNumber, true, true);
+        });
+    }
+
+    @Override
     public MinutesViewResponse reopen(Actor actor, UUID meetingId) {
         return tx.execute(status -> {
             Meeting meeting = findMeeting(meetingId);
@@ -226,6 +268,34 @@ public class MinutesServiceImpl implements MinutesService {
                 version.getCreatedAt(), isPublished(version, publishedVersion),
                 MinutesContentResponse.of(version.getContent(), List.of()),
                 version.getSource() == MinutesSource.AI);
+    }
+
+    /** UC-SUM-05 E3: mọi phần đều trống. */
+    private static boolean isEmpty(MinutesContent content) {
+        return content.overview().isBlank() && content.topics().isEmpty() && content.decisions().isEmpty()
+                && content.openIssues().isEmpty();
+    }
+
+    /**
+     * Payload minutes.published (docs/kafka/events.md). Email chỉ mang tóm tắt chung và nội dung quyết định, không có
+     * bằng chứng (BR-NOTI-03).
+     */
+    private static Map<String, Object> publishedPayload(Meeting meeting, MinutesVersion version, boolean republished,
+                                                        UUID publishedBy) {
+        Map<String, Object> fields = new LinkedHashMap<>();
+        fields.put("meetingId", meeting.getId());
+        fields.put("teamId", meeting.getTeamId());
+        fields.put("teamName", meeting.getTeamName());
+        fields.put("title", meeting.getTitle());
+        fields.put("timezone", meeting.getTimezone());
+        fields.put("startedAt", meeting.getStartedAt());
+        fields.put("versionNumber", version.getVersionNumber());
+        fields.put("republished", republished);
+        fields.put("publishedBy", publishedBy);
+        fields.put("overview", version.getContent().overview());
+        fields.put("decisions", version.getContent().decisions().stream().map(MinutesContent.Item::text).toList());
+        fields.put("aiGenerated", version.getSource() == MinutesSource.AI);
+        return fields;
     }
 
     private static PersonRef creator(MinutesVersion version, Map<UUID, String> names) {

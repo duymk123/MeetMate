@@ -26,6 +26,8 @@ import vn.meetmate.meeting.entity.MeetingParticipant;
 import vn.meetmate.meeting.entity.Minutes;
 import vn.meetmate.meeting.entity.MinutesVersion;
 import vn.meetmate.meeting.exception.BusinessException;
+import vn.meetmate.meeting.messaging.KafkaTopics;
+import vn.meetmate.meeting.messaging.OutboxWriter;
 import vn.meetmate.meeting.repository.MeetingRepository;
 import vn.meetmate.meeting.repository.MinutesRepository;
 import vn.meetmate.meeting.repository.MinutesVersionRepository;
@@ -45,6 +47,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -70,6 +73,7 @@ class MinutesServiceImplTest {
     private final MinutesVersionRepository versionRepository = mock(MinutesVersionRepository.class);
     private final TeamClient teamClient = mock(TeamClient.class);
     private final AiClient aiClient = mock(AiClient.class);
+    private final OutboxWriter outbox = mock(OutboxWriter.class);
     private final List<MinutesVersion> stored = new ArrayList<>();
     private MinutesServiceImpl service;
     private Meeting meeting;
@@ -79,7 +83,7 @@ class MinutesServiceImplTest {
     void setUp() {
         PlatformTransactionManager transactions = mock(PlatformTransactionManager.class);
         when(transactions.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
-        service = new MinutesServiceImpl(meetings, minutesRepository, versionRepository, teamClient, aiClient,
+        service = new MinutesServiceImpl(meetings, minutesRepository, versionRepository, teamClient, aiClient, outbox,
                 Clock.fixed(NOW, ZoneOffset.UTC), transactions);
         meeting = endedMeeting();
         minutes = new Minutes(UUID.randomUUID(), MEETING, null);
@@ -288,6 +292,72 @@ class MinutesServiceImplTest {
 
         assertCode(() -> service.reopen(HOST, MEETING), ErrorCode.INVALID_STATE);
         assertCode(() -> service.reopen(MINH_ACTOR, MEETING), ErrorCode.FORBIDDEN);
+    }
+
+
+    // UC-SUM-05 phát hành biên bản
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void publishMarksLatestVersionAndEmitsEvent() {
+        meeting.setTeamName("Nhóm đồ án MeetMate");
+        meeting.setTitle("Họp sprint 3");
+        meeting.setTimezone("Asia/Ho_Chi_Minh");
+        addAiVersion(1);
+        stored.set(0, MinutesVersion.fromAi(minutes.getId(), 1, new MinutesContent("Tổng quan", List.of(),
+                List.of(new MinutesContent.Item("Demo thứ Sáu", List.of(UUID.randomUUID()))), List.of()),
+                1, UUID.randomUUID(), "summary-v1", ENDED));
+
+        MinutesViewResponse view = service.publish(HOST, MEETING, 1);
+
+        assertThat(minutes.getStatus()).isEqualTo(MinutesStatus.PUBLISHED);
+        assertThat(minutes.getPublishedVersionNumber()).isEqualTo(1);
+        assertThat(minutes.getPublishedAt()).isEqualTo(NOW);
+        assertThat(minutes.getPublishedBy()).isEqualTo(LAN);
+        assertThat(view.canEdit()).isFalse();
+        assertThat(view.minutes().published()).isTrue();
+        ArgumentCaptor<Map<String, Object>> payload = ArgumentCaptor.forClass(Map.class);
+        verify(outbox).append(eq(KafkaTopics.MINUTES_PUBLISHED), eq(MEETING), eq(NOW), payload.capture());
+        assertThat(payload.getValue()).containsEntry("teamId", TEAM).containsEntry("teamName", "Nhóm đồ án MeetMate")
+                .containsEntry("title", "Họp sprint 3").containsEntry("timezone", "Asia/Ho_Chi_Minh")
+                .containsEntry("startedAt", ENDED.minusSeconds(3600)).containsEntry("versionNumber", 1)
+                .containsEntry("republished", false).containsEntry("publishedBy", LAN)
+                .containsEntry("overview", "Tổng quan").containsEntry("decisions", List.of("Demo thứ Sáu"))
+                .containsEntry("aiGenerated", true);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void republishAfterReopenIsFlagged() {
+        addAiVersion(1);
+        publish(1);
+        minutes.setStatus(MinutesStatus.DRAFT);
+        addHostVersion(2);
+
+        service.publish(HOST, MEETING, 2);
+
+        ArgumentCaptor<Map<String, Object>> payload = ArgumentCaptor.forClass(Map.class);
+        verify(outbox).append(eq(KafkaTopics.MINUTES_PUBLISHED), eq(MEETING), eq(NOW), payload.capture());
+        assertThat(payload.getValue()).containsEntry("republished", true).containsEntry("versionNumber", 2)
+                .containsEntry("aiGenerated", false);
+        assertThat(minutes.getPublishedVersionNumber()).isEqualTo(2);
+    }
+
+    @Test
+    void publishRejectsWrongStateStaleVersionAndEmptyMinutes() {
+        assertCode(() -> service.publish(HOST, MEETING, 1), ErrorCode.MINUTES_EMPTY);
+
+        addAiVersion(1);
+        assertCode(() -> service.publish(MINH_ACTOR, MEETING, 1), ErrorCode.FORBIDDEN);
+        assertCode(() -> service.publish(HOST, MEETING, 2), ErrorCode.CONCURRENT_UPDATE);
+
+        addHostVersion(2);
+        stored.set(1, MinutesVersion.fromHost(minutes.getId(), 2, content(" "), LAN, NOW));
+        assertCode(() -> service.publish(HOST, MEETING, 2), ErrorCode.MINUTES_EMPTY);
+
+        publish(1);
+        assertCode(() -> service.publish(HOST, MEETING, 2), ErrorCode.INVALID_STATE);
+        verifyNoInteractions(outbox);
     }
 
     // UC-SUM-04 tạo lại tóm tắt
