@@ -17,7 +17,7 @@ Việc nền không có dòng riêng trên file chia việc. Người phụ trá
 | Mã | Giai đoạn | Việc | Ưu tiên | Trạng thái |
 |---|---|---|---|---|
 | NEN-TASK-01 | 3 | Xử lý thành viên bị xóa khỏi nhóm | M | Chưa bắt đầu |
-| NEN-TASK-02 | 3 | API nội bộ tasks | M | Đang làm |
+| NEN-TASK-02 | 3 | API nội bộ tasks | M | Chờ review |
 
 ### NEN-TASK-01 Xử lý thành viên bị xóa khỏi nhóm
 
@@ -54,8 +54,8 @@ Mã việc lấy theo file chia việc. Cột "Cần nền" là việc nền ph�
 | DUY-23 | UC-TASK-05 | Cập nhật trạng thái công việc | 3 | Đã merge | |
 | DUY-24 | UC-TASK-06 | Xem công việc của tôi và của nhóm | 3 | Đã merge | |
 | DUY-25 | UC-TASK-08 | Xem nguồn gốc công việc | 3 | Đã merge | |
-| DUY-34 | UC-TASK-07 | Nhắc hạn và báo quá hạn | 5 | Đang làm | |
-| DUY-35 | UC-ADM-05 | Xem thống kê sử dụng hệ thống | 5 | Đang làm | |
+| DUY-34 | UC-TASK-07 | Nhắc hạn và báo quá hạn | 5 | Chờ review | |
+| DUY-35 | UC-ADM-05 | Xem thống kê sử dụng hệ thống | 5 | Chờ review | |
 
 Chi tiết phần việc của từng dòng ở cột "Phần việc cần làm" của file chia việc.
 
@@ -82,3 +82,4 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | 2026-12-20 | Duy | DUY-34 | `DueReminderScheduler` mỗi 15 phút (`meetmate.reminders.scan-delay-ms`). Tìm việc còn tối đa 24 giờ hoặc đã quá hạn, có người phụ trách, chưa có cờ, tối đa 200 việc mỗi lượt. Mỗi việc một transaction: đặt cờ bằng cập nhật có điều kiện theo `version` (không tăng `version`), rồi ghi outbox `task.due-soon` hoặc `task.overdue`. Múi giờ lấy từ `meeting-defaults` một lần mỗi nhóm mỗi lượt; nhóm lỗi thì để lượt sau. Đổi hạn đặt lại cờ qua `Task.changeDueAt` đã có từ DUY-22. Ghi chú `taskVersion` vào events.md. Phía notification là MINH-32 |
 | 2026-12-20 | Duy | DUY-35 | `GET /admin/tasks/stats?period=` (`AdminTaskController`, `TaskStatsServiceImpl`), hai câu đếm gom theo trạng thái và nguồn. Cách đếm ghi trong OpenAPI |
 | 2026-12-20 | Duy | NEN-TASK-02, DUY-34, DUY-35 | Kiểm: `DueReminderServiceImplTest` 5 và `TaskStatsServiceImplTest` 2 chạy trên H2 với outbox thật, `InternalAndAdminControllerTest` 5. `.\mvnw.cmd -pl task-service verify` qua 75 test. Chưa chạy với MySQL và Kafka thật vì Docker Desktop đang tắt |
+| 2026-12-20 | Duy | NEN-TASK-02, DUY-34, DUY-35 | Mở PR #30 vào `main` |

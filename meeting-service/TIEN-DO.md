@@ -68,9 +68,9 @@ Mã việc lấy theo file chia việc. Cột "Cần nền" là việc nền ph�
 | DUY-17 | UC-SUM-04 | Tạo lại tóm tắt | 3 | Đã merge | |
 | DUY-18 | UC-SUM-05 | Phát hành biên bản | 3 | Đã merge | |
 | DUY-28 | UC-FOCUS-01 | Bật, tắt và cấu hình giám sát cho cuộc họp | 4 | Đã merge | |
-| DUY-31 | UC-MEET-10 | Nhập file ghi âm có sẵn để xử lý | 5 | Đang làm | NAM-14 (ai-service: upload, `/internal/recordings`) |
-| DUY-32 | UC-SUM-06 | Xuất biên bản ra Markdown, DOCX, PDF | 5 | Đang làm | NEN-TASK-02 (task-service) |
-| DUY-33 | UC-ADM-05 | Xem thống kê sử dụng hệ thống | 5 | Đang làm | |
+| DUY-31 | UC-MEET-10 | Nhập file ghi âm có sẵn để xử lý | 5 | Chờ review | NAM-14 (ai-service: upload, `/internal/recordings`) |
+| DUY-32 | UC-SUM-06 | Xuất biên bản ra Markdown, DOCX, PDF | 5 | Chờ review | NEN-TASK-02 (task-service) |
+| DUY-33 | UC-ADM-05 | Xem thống kê sử dụng hệ thống | 5 | Chờ review | |
 
 Chi tiết phần việc của từng dòng ở cột "Phần việc cần làm" của file chia việc.
 
@@ -117,3 +117,4 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | 2026-12-20 | Duy | DUY-32 | `GET /minutes/export?format=md\|docx\|pdf` (`MinutesExportController`, `MinutesExportServiceImpl`). Chọn phiên bản theo quyền như `GET /minutes`; người không được mời chỉ xuất bản đã phát hành. Nhãn "Bản nháp, chưa phát hành" khi phiên bản khác bản đã phát hành, "Do AI tạo" khi nguồn AI. Bảng công việc từ task-service `GET /internal/tasks` (`TaskClient`), lỗi thành `EXPORT_FAILED`. Thư viện: Apache POI 5.4.1 (DOCX), OpenPDF 1.3.43 kèm `openpdf-fonts-extra` (Liberation Sans). Tên file `<ngày>-<tiêu đề bỏ dấu>.<đuôi>`. A2 tạm hoãn: `includeTranscript=true` trả `VALIDATION_ERROR` vì ai-service chưa có API nội bộ trả phiên âm, cần Nam thêm. Đã ghi vào OpenAPI |
 | 2026-12-20 | Duy | DUY-33 | `GET /admin/meetings/stats?period=` (`AdminMeetingController`, `MeetingStatsServiceImpl`). Làm theo `MeetingStats` của OpenAPI (`byCaptureMode`), không theo câu "số cuộc họp theo trạng thái" của UC-ADM-05. Cách đếm ghi trong OpenAPI. Tổng phút tính ở Java từ `startedAt`, `endedAt` để không dùng hàm ngày giờ riêng của MySQL |
 | 2026-12-20 | Duy | DUY-31, DUY-32, DUY-33 | Kiểm: `MeetingImportServiceImplTest` 7, `MinutesExportServiceImplTest` 8 (đọc lại chữ tiếng Việt từ DOCX và PDF), `MeetingStatsServiceImplTest` 2, `RecordingAndTaskClientTest` 3, `ImportExportStatsControllerTest` 7. `.\mvnw.cmd -pl meeting-service verify` qua 254 test. Chưa chạy với MySQL, Kafka, ai-service và task-service thật vì Docker Desktop đang tắt |
+| 2026-12-20 | Duy | DUY-31, DUY-32, DUY-33 | Mở PR #30 vào `main` |
