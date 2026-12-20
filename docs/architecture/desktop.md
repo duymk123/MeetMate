@@ -70,6 +70,7 @@ Renderer gọi REST và mở WebSocket trực tiếp tới Gateway. Main không 
 | Quyền thiết bị | `session.setPermissionRequestHandler` chỉ cho `media` (mic, camera), `clipboard-sanitized-write` (ghi clipboard, ví dụ chép mã mời nhóm) và `display-capture` trong lượt cho phép thu âm hệ thống (dòng dưới), từ nguồn giao diện; từ chối mọi quyền khác, kể cả đọc clipboard |
 | `desktopCapturer` | Chỉ main gọi, trong `setDisplayMediaRequestHandler` (chỉ đăng ký trên Windows, `src/main/platform/win32/loopback.ts`). `capture:loopback-allow` mở một lượt 10 giây cho đúng một lần `getDisplayMedia`. Ngoài lượt, khác nguồn giao diện hoặc không xin audio thì main trả `null` (từ chối). Renderer chỉ gọi kênh này khi cuộc họp là `HOST_LOOPBACK` và máy này gửi audio |
 | Content Security Policy | Xem dưới |
+| Yêu cầu mạng | `session.webRequest.onBeforeRequest` chỉ cho origin của `<API_BASE_URL>`, `<WS_BASE_URL>`, `<MINIO_PUBLIC_URL>` và file trong thư mục giao diện (bản dev: dev server); chặn mọi yêu cầu khác (`isAllowedRequest`, `src/main/security.ts`). CSP trong thẻ meta không áp dụng cho Web Worker chạy từ `file://`, nên đây là lớp chặn duy nhất của worker giữ hình camera. `net.fetch` của main dùng chung session nên cũng qua bộ lọc |
 | IPC | Kiểm `event.senderFrame.url` là nguồn giao diện. Tham số kiểm bằng Zod trong `src/main/ipc/` |
 | Fuses | Tắt `RunAsNode`, `EnableNodeCliInspectArguments`, `EnableNodeOptionsEnvironmentVariable`. Bật `EnableEmbeddedAsarIntegrityValidation`, `OnlyLoadAppFromAsar` |
 | DevTools | Chỉ mở ở bản dev |
@@ -330,6 +331,7 @@ src/
 ├── shared/deep-link.ts          # bảng đường dẫn meetmate://, main và renderer dùng chung
 └── renderer/                    # như mục 5.5, thêm:
     ├── audio/                   # thu âm: capture, pcm-worklet, session, devices, clock
+    ├── workers/                 # focus-vision.worker.ts: tìm khuôn mặt trên hình camera
     └── lib/realtime/            # STOMP; audio-stream, audio-frame, audio-buffer cho /ws/audio
 ```
 
@@ -341,7 +343,7 @@ src/
 | Bộ cài | NSIS cho Windows x64, cài theo người dùng (không cần quyền admin) |
 | `appId` | `vn.meetmate.desktop` |
 | Ký số | Chưa có chứng chỉ ở giai đoạn đầu. Windows SmartScreen sẽ cảnh báo khi cài; tài liệu cài đặt ghi cách bỏ qua |
-| Model MediaPipe | Đóng trong `resources/`, không tải lúc chạy |
+| Model MediaPipe | File ở `desktop-app/resources/`, Vite chép vào `out/renderer/assets` cùng file WASM, không tải lúc chạy. Bản cài nặng thêm khoảng 15 MB |
 | Module native đọc cửa sổ | `koffi`, có sẵn bản dựng Node-API cho Windows x64 nên không build lại theo phiên bản Electron, máy dev không cần Visual Studio. `electron-builder` tự để `koffi.node` ở `app.asar.unpacked` |
 | Cập nhật | `electron-updater` với provider GitHub Releases của repo. Kiểm lúc khởi động và mỗi 6 giờ. Tải nền, hỏi người dùng cài khi không ở trong cuộc họp |
 | Phiên bản | SemVer, lấy từ `package.json`. Ghi vào header `X-Client-Version` để server log được. Hiện main đã gửi; renderer gửi khi CORS của Gateway cho phép (mục "Gọi REST") |
@@ -378,4 +380,5 @@ Kiểm bảo mật trước khi phát hành:
 - [ ] `session.bin` mở bằng trình soạn thảo không đọc được token.
 - [ ] Deep link có id không phải UUID bị bỏ qua.
 - [ ] Log không có chuỗi `eyJ` (đầu JWT).
+- [ ] Từ DevTools của worker `focus-vision`, `fetch` tới địa chỉ ngoài và tới file ngoài thư mục giao diện đều bị chặn.
 - [ ] CPU trung bình dưới 15% khi bật giám sát và thu âm trên máy 4 nhân (NFR-04).

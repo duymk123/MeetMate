@@ -43,6 +43,7 @@ import { profileUserDataDir, resolveProfile } from './profile'
 import {
   devServerSource,
   fileSource,
+  isAllowedRequest,
   isAppOrigin,
   isAppUrl,
   isSafeExternalUrl,
@@ -161,6 +162,16 @@ function restrictPermissions(ses: Session): void {
   ses.setPermissionCheckHandler((_contents, permission, requestingOrigin) =>
     shouldGrantPermissionCheck(permission, requestingOrigin, rendererSource, loopbackGate.isOpen()),
   )
+}
+
+/** Chặn mọi yêu cầu mạng ngoài Gateway, MinIO và file của app, kể cả từ Web Worker mà CSP không áp dụng. */
+function restrictNetwork(ses: Session): void {
+  ses.webRequest.onBeforeRequest(({ url }, callback) => {
+    const allowed = isAllowedRequest(url, rendererSource, __MEETMATE_BACKEND_ORIGINS__)
+    // Không ghi URL: đường dẫn có thể chứa dữ liệu cuộc họp (P13).
+    if (!allowed) console.warn('[main] Chặn yêu cầu mạng ra ngoài Gateway, MinIO')
+    callback({ cancel: !allowed })
+  })
 }
 
 /** Thu âm hệ thống ở HOST_LOOPBACK (mục "Thu âm" của desktop.md). Ngoài Windows, getDisplayMedia bị từ chối. */
@@ -364,6 +375,7 @@ if (!app.requestSingleInstanceLock()) {
   void app.whenReady().then(() => {
     if (app.isPackaged) Menu.setApplicationMenu(null)
     restrictPermissions(session.defaultSession)
+    restrictNetwork(session.defaultSession)
     startCapture(session.defaultSession)
     const auth = startAuth()
     startNotifications()

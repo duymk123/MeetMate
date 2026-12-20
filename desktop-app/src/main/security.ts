@@ -51,6 +51,28 @@ export function isAppOrigin(origin: string, source: RendererSource): boolean {
   return target.protocol === 'file:'
 }
 
+/**
+ * Yêu cầu mạng được phép của session: file trong thư mục giao diện, dev server, Gateway và MinIO.
+ * CSP của index.html không áp dụng trong Web Worker chạy từ file://, nên main phải chặn thay. Worker của giám sát
+ * tập trung giữ hình camera, không được gọi ra ngoài (BR-FOCUS-01).
+ */
+export function isAllowedRequest(url: string, source: RendererSource, backendOrigins: readonly string[]): boolean {
+  const target = parse(url)
+  if (!target) return false
+  // Dữ liệu trong bộ nhớ của trang và công cụ DevTools (bản cài tắt DevTools), không ra mạng.
+  if (['blob:', 'data:', 'devtools:'].includes(target.protocol)) return true
+  if (backendOrigins.includes(target.origin)) return true
+  if (source.kind === 'dev-server') {
+    return target.origin === source.origin || target.origin === source.origin.replace(/^http/, 'ws')
+  }
+  if (target.protocol !== 'file:') return false
+  const index = parse(source.indexUrl)
+  const root = index && normalizeFilePath(index)?.replace(/[^/]*$/, '')
+  const path = normalizeFilePath(target)
+  // `%2e%2e%5c` đi qua bộ phân tích URL mà không được rút gọn, nên kiểm sau khi giải mã.
+  return !!root && path !== null && path.startsWith(root) && !/(^|[\\/])\.\.([\\/]|$)/.test(path)
+}
+
 /** Link ra ngoài chỉ mở bằng trình duyệt hệ thống khi là https. */
 export function isSafeExternalUrl(url: string): boolean {
   return parse(url)?.protocol === 'https:'

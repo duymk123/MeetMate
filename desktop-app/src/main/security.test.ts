@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   devServerSource,
   fileSource,
+  isAllowedRequest,
   isAppOrigin,
   isAppUrl,
   isSafeExternalUrl,
@@ -32,6 +33,57 @@ describe('isAppUrl', () => {
     expect(isAppUrl('not a url', dev)).toBe(false)
     expect(isAppUrl('', packaged)).toBe(false)
     expect(isAppUrl('file:///C:/%E0%A4%A/index.html', packaged)).toBe(false)
+  })
+})
+
+describe('isAllowedRequest', () => {
+  const backend = ['https://api.meetmate.vn', 'wss://api.meetmate.vn', 'https://files.meetmate.vn']
+  const APP = 'file:///C:/Program%20Files/MeetMate/resources/app.asar/out/renderer'
+
+  it('cho Gateway, WebSocket và MinIO, chặn mọi địa chỉ khác', () => {
+    for (const source of [dev, packaged]) {
+      expect(isAllowedRequest('https://api.meetmate.vn/api/v1/teams?page=0', source, backend)).toBe(true)
+      expect(isAllowedRequest('wss://api.meetmate.vn/ws/realtime', source, backend)).toBe(true)
+      expect(isAllowedRequest('https://files.meetmate.vn/avatars/a.png?X-Amz-Signature=x', source, backend)).toBe(true)
+      for (const url of [
+        'https://odml.pa.googleapis.com/v1/log',
+        'http://api.meetmate.vn/api/v1/teams',
+        'https://api.meetmate.vn.evil.example/',
+        'https://api.meetmate.vn:8443/',
+        'ftp://files.meetmate.vn/a',
+        'không phải url',
+      ]) {
+        expect(isAllowedRequest(url, source, backend)).toBe(false)
+      }
+    }
+  })
+
+  it('bản build chỉ đọc file trong thư mục giao diện', () => {
+    expect(isAllowedRequest(`${APP}/index.html`, packaged, backend)).toBe(true)
+    expect(isAllowedRequest(`${APP}/assets/face_landmarker-abc.task`, packaged, backend)).toBe(true)
+    expect(isAllowedRequest('file:///c:/program files/meetmate/resources/app.asar/out/renderer/assets/a.js', packaged, backend)).toBe(true)
+    for (const url of [
+      'file:///C:/Users/ha/Documents/luong.xlsx',
+      `${APP}/../main/index.js`,
+      `${APP}/assets/..%5c..%5cmain%5cindex.js`,
+      `${APP}/%2e%2e%2fmain/index.js`,
+      `${APP}-khac/a.js`,
+      `${APP}/index.html`.replace('file:', 'x:'),
+      'http://localhost:5173/',
+    ]) {
+      expect(isAllowedRequest(url, packaged, backend)).toBe(false)
+    }
+  })
+
+  it('bản dev cho dev server và HMR, không cho đọc file', () => {
+    expect(isAllowedRequest('http://localhost:5173/src/main.tsx', dev, backend)).toBe(true)
+    expect(isAllowedRequest('ws://localhost:5173/?token=x', dev, backend)).toBe(true)
+    expect(isAllowedRequest('file:///C:/Users/ha/a.txt', dev, backend)).toBe(false)
+  })
+
+  it('cho dữ liệu trong bộ nhớ của trang', () => {
+    expect(isAllowedRequest('blob:null/4a1c', packaged, backend)).toBe(true)
+    expect(isAllowedRequest('data:image/png;base64,AA==', packaged, backend)).toBe(true)
   })
 })
 

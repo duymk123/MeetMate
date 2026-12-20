@@ -1,4 +1,5 @@
 import type { AppCategory, ParticipantReportDto, SignalType, WarningDto, WarningStatus } from '@/lib/api/focus'
+import type { CameraProblem } from '@/lib/focus/camera'
 import type { FocusMonitorStatus } from '@/lib/focus/monitor'
 import { formatClockTime, formatDuration } from '@/lib/format'
 
@@ -28,6 +29,16 @@ export const MONITOR_STATUS_LABELS: Record<Exclude<FocusMonitorStatus, 'off'>, s
   'self-paused': 'Bạn đã tạm dừng giám sát',
   'meeting-paused': 'Giám sát tạm dừng cùng cuộc họp',
   error: 'Chưa bật được giám sát',
+}
+
+/** Vì sao camera không chạy (UC-FOCUS-02 E1), hiện cho chính người dùng ở SCR-11. */
+export const CAMERA_PROBLEM_LABELS: Record<CameraProblem, string> = {
+  PERMISSION_DENIED:
+    'Windows đang chặn camera. Mở Cài đặt, Quyền riêng tư và bảo mật, Camera rồi cho phép ứng dụng máy tính dùng camera.',
+  NOT_FOUND: 'Không tìm thấy camera trên máy này.',
+  IN_USE: 'Không mở được camera. Có thể ứng dụng khác đang dùng camera.',
+  NO_FRAMES: 'Camera không gửi hình.',
+  VISION_FAILED: 'Không chạy được phần nhận diện khuôn mặt.',
 }
 
 export const WARNING_STATUS_LABELS: Record<WarningStatus, string> = {

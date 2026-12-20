@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAction, useSession } from '@/hooks/use-api'
 import { focusApi, focusKeys, type MonitoredMeeting } from '@/lib/api/focus'
-import { MONITOR_STATUS_LABELS, SIGNAL_LABELS } from '@/lib/focus/labels'
+import { CAMERA_PROBLEM_LABELS, MONITOR_STATUS_LABELS, SIGNAL_LABELS } from '@/lib/focus/labels'
 import { focusMonitor } from '@/lib/focus/monitor'
 import { realtime } from '@/lib/realtime/connection'
 import { meetingStateTopic, parseMeetingState } from '@/lib/realtime/meeting-state'
@@ -24,6 +24,7 @@ function notMonitoredReason({ status, myStatus }: MonitoredMeeting): string {
 function MonitorStatus({ meeting }: { meeting: MonitoredMeeting }) {
   const state = useStore(focusMonitor.state)
   const { busy, run } = useAction()
+  const camera = useAction()
   if (state.status === 'off' || state.meetingId !== meeting.meetingId) {
     return <p className="text-sm text-muted-foreground">{notMonitoredReason(meeting)}</p>
   }
@@ -47,6 +48,19 @@ function MonitorStatus({ meeting }: { meeting: MonitoredMeeting }) {
           Máy này không đọc được: {state.unavailable.map((signal) => SIGNAL_LABELS[signal].toLowerCase()).join(', ')}.
         </p>
       )}
+      {state.cameraProblem && (
+        <div role="alert" className="space-y-2 text-sm">
+          <p>{CAMERA_PROBLEM_LABELS[state.cameraProblem]}</p>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={camera.busy}
+            onClick={() => void camera.run(() => focusMonitor.retryCamera())}
+          >
+            Thử lại camera
+          </Button>
+        </div>
+      )}
       {(paused || state.status === 'active') && (
         <Button
           size="sm"
@@ -58,6 +72,7 @@ function MonitorStatus({ meeting }: { meeting: MonitoredMeeting }) {
         </Button>
       )}
       <p className="text-xs text-muted-foreground">
+        {state.camera && 'Hình camera chỉ được xử lý trên máy bạn rồi bỏ ngay, không lưu và không gửi đi. '}
         Tên cửa sổ và nội dung màn hình không rời máy bạn. Chủ trì chỉ thấy số người trong lúc họp.
       </p>
     </div>

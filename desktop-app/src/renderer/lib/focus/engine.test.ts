@@ -205,6 +205,20 @@ describe('S2, S3: camera', () => {
     expect(signals({ facePresent: true, yaw: 35, pitch: -25 })).toEqual([])
   })
 
+  it('độ tin cậy là tỉ lệ nhịp khớp điều kiện trong lượt đếm', () => {
+    const confidence = (face: (second: number) => Face) =>
+      start().run(0, 200, { face }).find((event) => event.type === 'WARNING_RAISED')
+    expect(confidence(() => ({ facePresent: false }))).toMatchObject({ signal: 'S2_ABSENT', confidence: 1 })
+    // Cứ 4 giây có 1 giây quay lại màn hình: chưa đủ 5 giây để hết tín hiệu, nhưng kém chắc hơn.
+    const sometimes = (away: Face) => (second: number) => (second % 4 === 3 ? { facePresent: true } : away)
+    expect(confidence(sometimes({ facePresent: false }))).toMatchObject({ signal: 'S2_ABSENT', confidence: 0.75 })
+    expect(confidence(sometimes({ facePresent: true, yaw: 60 }))).toMatchObject({ signal: 'S3_NOT_LOOKING', confidence: 0.75 })
+  })
+
+  it('chưa có hình camera thì không phát S2, S3', () => {
+    expect(start().run(0, 200, { face: () => null })).toEqual([])
+  })
+
   it('mất quyền camera giữa họp: cảnh báo S2 đang mở kết thúc, S2 không đếm nữa', () => {
     const { engine, run } = start()
     const away: Scene = { face: () => ({ facePresent: false }) }

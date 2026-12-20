@@ -1,6 +1,6 @@
 # Cấu hình đóng gói. NEN-DESK-01 khai appId và fuses, NEN-DESK-03 khai protocols meetmate:// (bộ cài đăng ký scheme,
-# mục "Liên kết meetmate://" của desktop.md). Bộ cài NSIS, updater và tài nguyên MediaPipe làm ở NEN-DESK-05
-# (mục "Đóng gói và cập nhật").
+# mục "Liên kết meetmate://" của desktop.md). Bộ cài NSIS và updater làm ở NEN-DESK-05 (mục "Đóng gói và cập nhật").
+# Model và WASM của MediaPipe nằm trong out/renderer/assets.
 appId: vn.meetmate.desktop
 productName: MeetMate
 directories:
