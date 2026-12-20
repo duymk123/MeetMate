@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useParams } from 'react-router'
+import { Link, useParams } from 'react-router'
 import { watchTranscript, type Line } from '@/lib/live/transcript'
 import { useSession } from '@/hooks/use-api'
 import { LiveMicrophone } from './live-microphone'
@@ -69,5 +69,10 @@ export function LiveTranscript({ meetingId }: { meetingId: string }) {
 export function LiveTranscriptPage() {
   const { meetingId = '' } = useParams()
   const session = useSession()
-  return <LiveTranscript key={meetingId + '/' + session.user?.userId} meetingId={meetingId} />
+  return <div className="space-y-4">
+    <Link className="text-sm underline" to={'/meetings/' + encodeURIComponent(meetingId)}>
+      Chi tiết cuộc họp và bản phiên âm
+    </Link>
+    <LiveTranscript key={meetingId + '/' + session.user?.userId} meetingId={meetingId} />
+  </div>
 }

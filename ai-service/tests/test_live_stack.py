@@ -1,12 +1,15 @@
 """Smoke tùy chọn với DB đã migrate, Kafka, MinIO và model small. Chỉ dùng WAV tổng hợp."""
 import asyncio
+import io
 import json
 import os
 import struct
 import time
+import wave
 from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
+from urllib.request import urlopen
 from uuid import uuid4
 
 import httpx
@@ -114,7 +117,18 @@ def test_voice_reaches_minio_mysql_and_kafka(monkeypatch):
             client.portal.call(final)
             page = client.get(f"/api/v1/transcripts/{meeting}/segments", headers={"Authorization": f"Bearer {token}"})
             assert page.status_code == 200
-            assert page.json()["segments"][0]["speaker"]["speakerKey"] == f"user:{user}"
+            line = page.json()["segments"][0]
+            assert line["speaker"]["speakerKey"] == f"user:{user}"
+            headers = {"Authorization": f"Bearer {token}"}
+            base = f"/api/v1/transcripts/{meeting}"
+            labels = client.get(base + "/speakers", headers=headers)
+            assert labels.status_code == 200 and labels.json() == []
+            link = client.get(base + "/segments/" + line["segmentId"] + "/audio", headers=headers)
+            assert link.status_code == 200 and link.json()["contentType"] == "audio/wav"
+            with urlopen(link.json()["url"], timeout=10) as response:
+                with wave.open(io.BytesIO(response.read())) as wav:
+                    assert wav.getnframes() == (line["endMs"] - line["startMs"]) * 16
+                    assert wav.readframes(wav.getnframes()) == pcm[line["startMs"]*32:line["endMs"]*32]
             for version, topic in enumerate((topics.MEETING_PAUSED, topics.MEETING_RESUMED), 4):
                 client.portal.call(publish, dict(eventType=topic, meetingId=str(meeting), meetingVersion=version,
                                    changedBy=str(user), offsetMs=len(pcm)//32 + (version-4)*500,

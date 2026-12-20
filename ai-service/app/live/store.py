@@ -43,6 +43,11 @@ class AudioObjects:
     def __init__(self, settings):
         endpoint = settings.minio_endpoint
         self.bucket = settings.minio_audio_bucket
+        public = (settings.minio_public_endpoint or endpoint).rstrip("/")
+        # Ký trực tiếp bằng host desktop truy cập. Đổi host sau khi ký làm sai chữ ký.
+        self.signer = Minio(public.removeprefix("https://").removeprefix("http://"),
+                            access_key=settings.minio_access_key, secret_key=settings.minio_secret_key,
+                            secure=public.startswith("https://"), region="us-east-1")
         self.client = Minio(endpoint.removeprefix("https://").removeprefix("http://"),
                             access_key=settings.minio_access_key, secret_key=settings.minio_secret_key,
                             secure=endpoint.startswith("https://"),

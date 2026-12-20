@@ -15,6 +15,7 @@ from app.db import SessionLocal, engine
 from app.messaging.outbox import OutboxPublisher
 from app.live.events import consume
 from app.live.meeting import MeetingClient
+from app.live.playback import clean_playback
 from app.live.speech import SpeechEngine
 from app.live.store import AudioObjects, AudioStore
 
@@ -32,12 +33,13 @@ async def lifespan(app: FastAPI):
     app.state.speech = SpeechEngine(settings)
     task = asyncio.create_task(publisher.run(), name="outbox-publisher")
     consumer = asyncio.create_task(consume(SessionLocal, settings.kafka_bootstrap_servers), name="meeting-consumer")
+    cleanup = asyncio.create_task(clean_playback(app.state.audio_store.objects), name="playback-cleanup")
     try:
         yield
     finally:
-        for job in (consumer, task):
+        for job in (consumer, task, cleanup):
             job.cancel()
-        await asyncio.gather(consumer, task, return_exceptions=True)
+        await asyncio.gather(consumer, task, cleanup, return_exceptions=True)
         await app.state.meetings.http.aclose()
         await publisher.close()
         await engine.dispose()
