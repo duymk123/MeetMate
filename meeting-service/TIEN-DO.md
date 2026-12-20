@@ -67,7 +67,7 @@ Mã việc lấy theo file chia việc. Cột "Cần nền" là việc nền ph�
 | DUY-16 | UC-SUM-03 | Chỉnh sửa biên bản | 3 | Đã merge | |
 | DUY-17 | UC-SUM-04 | Tạo lại tóm tắt | 3 | Đã merge | |
 | DUY-18 | UC-SUM-05 | Phát hành biên bản | 3 | Đã merge | |
-| DUY-28 | UC-FOCUS-01 | Bật, tắt và cấu hình giám sát cho cuộc họp | 4 | Đang làm | |
+| DUY-28 | UC-FOCUS-01 | Bật, tắt và cấu hình giám sát cho cuộc họp | 4 | Chờ review | |
 | DUY-31 | UC-MEET-10 | Nhập file ghi âm có sẵn để xử lý | 5 | Chưa bắt đầu | |
 | DUY-32 | UC-SUM-06 | Xuất biên bản ra Markdown, DOCX, PDF | 5 | Chưa bắt đầu | NEN-TASK-02 (task-service) |
 | DUY-33 | UC-ADM-05 | Xem thống kê sử dụng hệ thống | 5 | Chưa bắt đầu | |
@@ -111,3 +111,4 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | 2026-12-20 | Duy | DUY-18 | Mở PR #26 vào `main` |
 | 2026-12-20 | Duy | DUY-18 | PR #26 đã merge vào `main` |
 | 2026-12-20 | Duy | DUY-28 | Đối chiếu UC-FOCUS-01 với code đã có, không sửa code (người dùng đồng ý). Mặc định theo nhóm và camera tắt (`applyFocusPolicy`, DUY-01); camera chỉ bật khi nhóm cho phép lúc tạo và lúc sửa (`CAMERA_NOT_ALLOWED_BY_TEAM`); đổi chính sách thì đổi `termsVersion` và phát `meeting.updated` (`changeFocusPolicy`, DUY-02); tắt giám sát thì điều khoản không có phần giám sát (`MeetingTermsBuilder`); `meeting.started` gửi `focusPolicy` gồm `appExceptions` (DUY-07). Test đã có: `MeetingServiceImplTest`, `MeetingUpdateCancelTest`, `ParticipationServiceImplTest`, `MeetingLifecycleServiceImplTest`. Kiểm: `.\mvnw.cmd -pl meeting-service verify` qua 227 test |
+| 2026-12-20 | Duy | DUY-28 | Mở PR #29 vào `main` |
