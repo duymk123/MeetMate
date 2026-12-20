@@ -9,7 +9,8 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app import errors
-from app.api import audio, health, search, transcripts
+from app.api import audio, health, reprocess, search, transcripts
+from app.clients.tasks import TaskClient
 from app.config import get_settings
 from app.db import SessionLocal, engine
 from app.messaging.outbox import OutboxPublisher
@@ -29,6 +30,7 @@ async def lifespan(app: FastAPI):
     publisher = OutboxPublisher(SessionLocal, settings.kafka_bootstrap_servers,
                                 settings.outbox_publish_interval_seconds)
     app.state.meetings = MeetingClient(settings)
+    app.state.tasks = TaskClient(settings, app.state.meetings.tokens)
     app.state.sessions = SessionLocal
     app.state.audio_store = AudioStore(SessionLocal, AudioObjects(settings))
     app.state.speech = SpeechEngine(settings)
@@ -43,6 +45,7 @@ async def lifespan(app: FastAPI):
             job.cancel()
         await asyncio.gather(consumer, task, cleanup, worker, return_exceptions=True)
         await app.state.meetings.http.aclose()
+        await app.state.tasks.http.aclose()
         await publisher.close()
         await engine.dispose()
 
@@ -54,3 +57,4 @@ app.include_router(health.router)
 app.include_router(audio.router)
 app.include_router(transcripts.router)
 app.include_router(search.router)
+app.include_router(reprocess.router)

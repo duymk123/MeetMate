@@ -134,7 +134,7 @@ Trạng thái `recordings.status` gộp `Upload.status` và `Recording.status` c
 | Tìm kiếm | Kiểm quyền trước khi truy vấn. Trong nhóm, giới hạn theo `team_id` và ID từ `/internal/meetings/viewable`. Chỉ tìm đoạn `FINAL` còn hạn của cuộc họp `ENDED`. Dùng `MATCH(text) AGAINST (? IN BOOLEAN MODE)` và bổ sung `LIKE` theo `utf8mb4_0900_ai_ci` cho từ ngắn, dấu câu và từ bị bỏ qua. Kiểm lại cụm từ và vị trí trên văn bản gốc, kể cả dấu tổ hợp. |
 | Worker nhận job | `SELECT ... WHERE status IN (...) AND next_attempt_at <= now AND (locked_until IS NULL OR locked_until < now) FOR UPDATE SKIP LOCKED`, đặt `locked_by`, `locked_until` |
 | Đổi bước job | Tăng `sequence`, ghi outbox `processing.progressed` cùng transaction |
-| Tạo lại (`/internal/meetings/{id}/reprocess`) | Tăng `generation`, `reprocess_count`; đặt `reextract_tasks`; về `SUMMARIZING` |
+| Tạo lại (`/internal/meetings/{id}/reprocess`) | Tăng `generation`, `reprocess_count`; đặt `reextract_tasks` và về `PENDING`. Worker chuyển thẳng sang `SUMMARIZING` để giữ các đoạn đã sửa. Chỉ chạy `EXTRACTING` khi được yêu cầu |
 | Hạn mức hỏi đáp | Một câu lệnh, xem bên dưới bảng. Số dòng bị ảnh hưởng bằng 0 thì trả `RATE_LIMITED`. Chi tiết ở [docs/ai/qa.md](../../ai/qa.md) |
 | Dọn audio | Khi `audio_expires_at` tới: xóa object MinIO, xóa `audio_chunks`, đặt `audio_purged_at`. `audio_retention_days = 0` thì làm ngay khi job `COMPLETED` |
 | Dọn phiên âm | Khi `transcript_expires_at` tới: xóa `transcript_segments` (kéo theo lịch sử sửa), `speaker_labels`, `ai_results`, `qa_usage`; đặt `transcript_purged_at`. Giữ `meeting_contexts` và `processing_jobs` cho thống kê |

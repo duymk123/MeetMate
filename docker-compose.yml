@@ -447,6 +447,8 @@ services:
       MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-meetmate_dev_password}
       MEETING_SERVICE_URL: http://meeting-service:8080
       TEAM_SERVICE_URL: http://team-service:8080
+      TASK_SERVICE_URL: http://task-service:8080
+      EXTRACTION_DEFAULT_DUE_TIME: "${EXTRACTION_DEFAULT_DUE_TIME:-17:00}"
       AI_SERVICE_CLIENT_ID: meetmate-ai-service
       AI_SERVICE_CLIENT_SECRET: meetmate-ai-service-dev-secret
       LLM_CONTEXT_TOKENS: ${LLM_CONTEXT_TOKENS:-16384}

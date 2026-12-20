@@ -42,6 +42,8 @@ Chạy toàn bộ bằng Docker cần nhiều RAM vì có 7 MySQL, Kafka, Keyclo
    | `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD` | Không | Mặc định trong `.env.sample` |
    | `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY` | Để có tóm tắt, trích xuất, hỏi đáp | Key của nhà cung cấp LLM nhóm dùng. Thiếu thì ai-service trả `LLM_UNAVAILABLE` |
    | `LLM_INTERNAL_BASE_URL`, `LLM_INTERNAL_MODEL` | Không | Để trống nếu chưa có model nội bộ (C04) |
+   | `EXTRACTION_DEFAULT_DUE_TIME` | Không | Mặc định `17:00` theo múi giờ nhóm khi biết ngày hạn nhưng thiếu giờ |
+   | `TASK_SERVICE_URL` | Không | ai-service chạy trên host dùng `http://localhost:8084`, trong Compose dùng `http://task-service:8080` |
    | `STT_MODEL`, `STT_DEVICE`, `STT_COMPUTE_TYPE` | Không | `small`, `cuda`, `int8` (C16). Model đổi khi nhóm chốt |
    | `DIARIZATION_DEVICE` | Không | `cuda`. Đặt `cpu` khi thiếu VRAM |
    | `HF_TOKEN` | Để tách người nói | Token đọc của Hugging Face. Tài khoản cần chấp nhận điều khoản các model pyannote trên trang của model |
@@ -326,8 +328,16 @@ Chạy `alembic upgrade head` trong `ai-service` trước khi chạy ứng dụn
 - `INTERNAL` dùng `LLM_INTERNAL_BASE_URL` (đến hết `/v1`) và `LLM_INTERNAL_MODEL`. Máy chủ cần hỗ trợ Chat Completions. Trong Docker Desktop có thể dùng `http://host.docker.internal:1234/v1` nếu máy chủ nội bộ chạy trên máy host ở cổng 1234.
 - Nếu có bản ghi `ai_settings.global`, cấu hình bật/tắt, model và phiên bản prompt lấy từ đó. Không chuyển chế độ khi có lỗi.
 - Đặt `LLM_CONTEXT_TOKENS` theo giới hạn ngữ cảnh nhỏ nhất của các model đã bật (mặc định 16384). `LLM_OUTPUT_TOKENS` dành cho đầu ra (2048). `SUMMARY_CHUNK_OVERLAP_SEGMENTS` là số đoạn lặp giữa hai phần (2).
-- Sau `meeting.ended`, worker đợi 5 giây để chốt âm thanh cuối. SCR-08 tải tiến độ mỗi 5 giây tới khi hoàn tất hoặc thất bại. Sau `summary.generated` job chờ bước `EXTRACTING` của NAM-09.
+- Sau `meeting.ended`, worker đợi 5 giây để chốt âm thanh cuối. SCR-08 tải tiến độ mỗi 5 giây tới khi hoàn tất hoặc thất bại. Sau `summary.generated` job chuyển sang `EXTRACTING` nếu cần trích xuất công việc, sau đó sang `COMPLETED`.
 
 ### Kiểm thử độc lập
 
 Đặt `DB_URL` và `NAM08_TEST_DB_URL` trỏ tới cùng một MySQL **riêng cho test**, chạy `alembic upgrade head`, sau đó `python -m pytest -q tests/test_summary.py`. Muốn chạy thêm `tests/test_summary_kafka.py`, đặt `NAM08_TEST_KAFKA` trỏ tới broker thử nghiệm riêng cho phép tự tạo topic. Test dùng đúng tên topic và consumer group của ứng dụng, chạy worker và publisher trên toàn bộ DB thử nghiệm. Không trỏ vào dữ liệu hoặc broker dùng chung.
+
+## Trích xuất công việc (NAM-09)
+
+Dùng migration `0003_summary` của NAM-08 và chạy cùng bản task-service đã cho phép `SVC_AI`. Lần đầu không cần gọi REST tới task-service. Sau khi nhận `actionitems.extracted`, task-service kiểm người phụ trách với team-service và lưu gợi ý kèm trích dẫn.
+
+Khi chủ trì chọn tạo lại kèm trích xuất, meeting-service gọi `POST /internal/meetings/{meetingId}/reprocess` với `reextractTasks=true`. Worker dùng token dịch vụ gọi `GET /internal/tasks?meetingId=` để lấy tiêu đề và trạng thái các việc đã xử lý. Nếu không lấy được, worker không phát danh sách thay thế. Sau lỗi `EXTRACTION_FAILED` biên bản vẫn còn. Với `reextractTasks=false` chỉ tạo lại tóm tắt.
+
+Trong `ai-service`, đặt `DB_URL` và `NAM09_TEST_DB_URL` cùng trỏ tới một MySQL riêng đã migrate. Chạy `python -m pytest -q tests/test_extraction.py tests/test_reprocess.py`. Test Kafka của NAM-08 đã kiểm cả `actionitems.extracted` và trạng thái `COMPLETED`. Chỉ chạy test đó với broker và DB riêng như mục trên.
