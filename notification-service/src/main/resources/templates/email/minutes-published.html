@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><title th:text="${subject}">Biên bản đã phát hành</title></head>
+<body style="font-family: Arial, sans-serif; color: #1f2937; line-height: 1.5;">
+<p>Biên bản cuộc họp <strong th:text="${title}">Cuộc họp</strong> của nhóm <span th:text="${teamName}">Nhóm</span>
+  lúc <span th:text="${startAt}">09:00 ngày 15/12/2026</span> (<span th:text="${timezone}">Asia/Ho_Chi_Minh</span>)
+  <span th:text="${republished} ? 'đã được cập nhật.' : 'đã được phát hành.'">đã được phát hành.</span></p>
+<p th:if="${aiGenerated}" style="color: #6b7280; font-size: 13px;">Do AI tạo, chủ trì chưa chỉnh sửa.</p>
+<h3 style="margin-bottom: 4px;">Tóm tắt</h3>
+<p style="margin-top: 0;" th:text="${overview}">Tóm tắt chung.</p>
+<th:block th:if="${!#lists.isEmpty(decisions)}">
+<h3 style="margin-bottom: 4px;">Quyết định</h3>
+<ul style="margin-top: 0;"><li th:each="decision : ${decisions}" th:text="${decision}">Quyết định</li></ul>
+</th:block>
+<p>Mở biên bản trên MeetMate: <a th:href="${link}" th:text="${link}">meetmate://meetings</a></p>
+<p style="color: #6b7280; font-size: 13px;">Chưa cài MeetMate? Cài ứng dụng desktop MeetMate rồi bấm lại liên kết trên.
+  Bạn có thể tắt email loại này trong phần cài đặt thông báo của MeetMate.</p>
+</body>
+</html>

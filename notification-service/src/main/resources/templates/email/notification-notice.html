@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><title th:text="${subject}">Thông báo MeetMate</title></head>
+<body style="font-family: Arial, sans-serif; color: #1f2937; line-height: 1.5;">
+<p><strong th:text="${heading}">Tiêu đề</strong></p>
+<p th:text="${body}">Nội dung thông báo.</p>
+<p>Mở MeetMate: <a th:href="${link}" th:text="${link}">meetmate://meetings</a></p>
+<p style="color: #6b7280; font-size: 13px;">Bạn nhận email này vì đã bật email cho loại thông báo này. Bạn có thể tắt
+  trong phần cài đặt thông báo của MeetMate.</p>
+</body>
+</html>

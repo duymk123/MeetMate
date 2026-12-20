@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><title th:text="${subject}">Bạn được giao việc</title></head>
+<body style="font-family: Arial, sans-serif; color: #1f2937; line-height: 1.5;">
+<p>Bạn được giao việc <strong th:text="${title}">Việc</strong>.</p>
+<p th:if="${dueAt != null}">Hạn: <span th:text="${dueAt}">10:00 ngày 17/12/2026 (giờ Việt Nam)</span></p>
+<p th:if="${dueAt == null}">Việc này không có hạn.</p>
+<p th:if="${fromMeeting}">Việc được giao từ một cuộc họp của nhóm.</p>
+<p>Mở việc trên MeetMate: <a th:href="${link}" th:text="${link}">meetmate://tasks</a></p>
+<p style="color: #6b7280; font-size: 13px;">Chưa cài MeetMate? Cài ứng dụng desktop MeetMate rồi bấm lại liên kết trên.
+  Bạn có thể tắt email loại này trong phần cài đặt thông báo của MeetMate.</p>
+</body>
+</html>

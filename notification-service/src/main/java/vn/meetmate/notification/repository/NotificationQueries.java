@@ -23,12 +23,17 @@ public class NotificationQueries {
     /** V16: thông báo trong app giữ 90 ngày (BR-NOTI-02). */
     public static final Duration RETENTION = Duration.ofDays(90);
 
-    /** meetingId null khi thông báo không gắn với cuộc họp. */
+    /** meetingId, taskId null khi thông báo không gắn với cuộc họp, công việc. */
     public record NewNotification(UUID userId, NotificationType type, String title, String body, String link,
-                                  UUID teamId, UUID meetingId, UUID sourceMessageId) {
+                                  UUID teamId, UUID meetingId, UUID taskId, UUID sourceMessageId) {
+        public NewNotification(UUID userId, NotificationType type, String title, String body, String link,
+                               UUID teamId, UUID meetingId, UUID sourceMessageId) {
+            this(userId, type, title, body, link, teamId, meetingId, null, sourceMessageId);
+        }
+
         public NewNotification(UUID userId, NotificationType type, String title, String body, String link,
                                UUID teamId, UUID sourceMessageId) {
-            this(userId, type, title, body, link, teamId, null, sourceMessageId);
+            this(userId, type, title, body, link, teamId, null, null, sourceMessageId);
         }
     }
 
@@ -51,9 +56,9 @@ public class NotificationQueries {
     public UUID insert(NewNotification notification, Instant at) {
         UUID id = UUID.randomUUID();
         jdbc.update("""
-                INSERT INTO notifications (id, user_id, type, title, body, link, team_id, meeting_id, source_message_id,
-                                           created_at, expires_at)
-                VALUES (:id, :userId, :type, :title, :body, :link, :teamId, :meetingId, :sourceMessageId, :createdAt,
+                INSERT INTO notifications (id, user_id, type, title, body, link, team_id, meeting_id, task_id,
+                                           source_message_id, created_at, expires_at)
+                VALUES (:id, :userId, :type, :title, :body, :link, :teamId, :meetingId, :taskId, :sourceMessageId, :createdAt,
                         :expiresAt)
                 """, params(id, notification, at));
         return id;
@@ -67,8 +72,8 @@ public class NotificationQueries {
         UUID id = UUID.randomUUID();
         int rows = jdbc.update("""
                 INSERT IGNORE INTO notifications (id, user_id, type, title, body, link, team_id, meeting_id,
-                                                  source_message_id, created_at, expires_at)
-                VALUES (:id, :userId, :type, :title, :body, :link, :teamId, :meetingId, :sourceMessageId, :createdAt,
+                                                  task_id, source_message_id, created_at, expires_at)
+                VALUES (:id, :userId, :type, :title, :body, :link, :teamId, :meetingId, :taskId, :sourceMessageId, :createdAt,
                         :expiresAt)
                 """, params(id, notification, at));
         return rows == 1 ? Optional.of(id) : Optional.empty();
@@ -141,6 +146,7 @@ public class NotificationQueries {
                 .addValue("link", notification.link())
                 .addValue("teamId", notification.teamId() == null ? null : notification.teamId().toString())
                 .addValue("meetingId", notification.meetingId() == null ? null : notification.meetingId().toString())
+                .addValue("taskId", notification.taskId() == null ? null : notification.taskId().toString())
                 .addValue("sourceMessageId", notification.sourceMessageId().toString())
                 .addValue("createdAt", Timestamp.from(at)).addValue("expiresAt", Timestamp.from(at.plus(RETENTION)));
     }

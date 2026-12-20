@@ -50,10 +50,10 @@ Mã việc lấy theo file chia việc. Cột "Cần nền" là việc nền ph�
 | DUY-19 | UC-TASK-01 | Tự động trích xuất công việc từ cuộc họp | 3 | Đã merge | NEN-TEAM-01 (team-service) |
 | DUY-20 | UC-TASK-02 | Duyệt công việc gợi ý | 3 | Đã merge | |
 | DUY-21 | UC-TASK-03 | Tạo công việc thủ công | 3 | Đã merge | NEN-TEAM-01 (team-service) |
-| DUY-22 | UC-TASK-04 | Giao việc, đổi người phụ trách, đổi hạn | 3 | Chờ review | NEN-TEAM-01 (team-service) |
-| DUY-23 | UC-TASK-05 | Cập nhật trạng thái công việc | 3 | Chờ review | |
-| DUY-24 | UC-TASK-06 | Xem công việc của tôi và của nhóm | 3 | Chờ review | |
-| DUY-25 | UC-TASK-08 | Xem nguồn gốc công việc | 3 | Chờ review | |
+| DUY-22 | UC-TASK-04 | Giao việc, đổi người phụ trách, đổi hạn | 3 | Đã merge | NEN-TEAM-01 (team-service) |
+| DUY-23 | UC-TASK-05 | Cập nhật trạng thái công việc | 3 | Đã merge | |
+| DUY-24 | UC-TASK-06 | Xem công việc của tôi và của nhóm | 3 | Đã merge | |
+| DUY-25 | UC-TASK-08 | Xem nguồn gốc công việc | 3 | Đã merge | |
 | DUY-34 | UC-TASK-07 | Nhắc hạn và báo quá hạn | 5 | Chưa bắt đầu | |
 | DUY-35 | UC-ADM-05 | Xem thống kê sử dụng hệ thống | 5 | Chưa bắt đầu | |
 
@@ -77,3 +77,4 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | 2026-12-20 | Duy | DUY-24 | `GET /tasks/me` (mặc định `OPEN`, `IN_PROGRESS`, theo hạn tăng dần) và `GET /tasks?teamId=` (thành viên nhóm, không có `SUGGESTED`, `REJECTED`): lọc trạng thái, người phụ trách, `unassigned`, cuộc họp, `due`, ưu tiên, `q`; `sort` `dueAt`, `createdAt`, `priority`, `updatedAt`, mặc định theo hạn. `TaskSearchRepository` dùng Criteria: việc không hạn xếp cuối, ưu tiên theo HIGH, MEDIUM, LOW, `q` thoát ký tự `%`, `_`. Trả `TaskPage` |
 | 2026-12-20 | Duy | DUY-25 | `GET /tasks/{taskId}` (kèm `source`) và `GET /tasks/{taskId}/history` (mới nhất trước, có tên người đổi). Không có quyền xem trả 404. Ẩn nút mở phiên âm (UC-TASK-08 E1, E2) do desktop dựa vào lỗi 403, 404, 410 của `GET /api/v1/transcripts/{meetingId}/segments`, không thêm trường (người dùng đồng ý). Mọi thao tác trên việc, kể cả xem và duyệt việc gợi ý, yêu cầu đang là thành viên nhóm; sửa lại DUY-20 theo quy tắc này. Kiểm: `TaskLifecycleTest` 9, `TaskQueryServiceImplTest` 5, `TaskSearchRepositoryTest` 5 (H2), `TaskControllerTest` thêm 6, `SuggestionServiceImplTest` thêm 1; `.\mvnw.cmd -pl task-service verify` qua 63 test. Chưa khởi động jar trên MySQL vì Docker Desktop đang tắt |
 | 2026-12-20 | Duy | DUY-22, DUY-23, DUY-24, DUY-25 | Mở PR #27 vào `main` |
+| 2026-12-20 | Duy | DUY-22, DUY-23, DUY-24, DUY-25 | PR #27 đã merge vào `main` |

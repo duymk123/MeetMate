@@ -33,6 +33,11 @@ public class UserDirectoryQueries {
                 Map.of("userId", userId.toString()), String.class).stream().findFirst();
     }
 
+    public Optional<String> displayName(UUID userId) {
+        return jdbc.queryForList("SELECT display_name FROM user_directory WHERE user_id = :userId",
+                Map.of("userId", userId.toString()), String.class).stream().findFirst();
+    }
+
     /**
      * Ghi từ user.registered (NEN-NOTI-01): nguồn chính nên ghi đè bản đã lưu tạm từ auth-service. Message lặp đã bị
      * processed_events chặn trước khi tới đây.

@@ -18,7 +18,7 @@ Loại thông báo:
 | `PROCESSING_FAILED` | `processing.failed` | Chủ trì | Có | Không |
 | `MINUTES_PUBLISHED` | `minutes.published` | Mọi thành viên nhóm | Có | Có |
 | `TASKS_SUGGESTED` | `tasks.suggested` | Chủ trì | Có | Không |
-| `TASK_ASSIGNED` | `task.assigned` | Người phụ trách mới, người phụ trách cũ | Có | Có cho người mới |
+| `TASK_ASSIGNED` | `task.assigned`; `task.status-changed` sang `CANCELLED` | Người phụ trách mới, người phụ trách cũ; người phụ trách việc bị hủy (UC-TASK-05 A2) | Có | Có cho người mới; báo hủy chỉ trong app |
 | `TASK_DONE` | `task.status-changed` sang `DONE` | Chủ trì cuộc họp nguồn hoặc người tạo | Có | Không |
 | `TASK_DUE_SOON` | `task.due-soon` | Người phụ trách | Có | Có |
 | `TASK_OVERDUE` | `task.overdue` | Người phụ trách; chủ trì nguồn hoặc người tạo | Có | Có |

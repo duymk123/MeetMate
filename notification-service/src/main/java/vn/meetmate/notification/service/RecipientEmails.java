@@ -49,6 +49,14 @@ public class RecipientEmails {
                 template, toJson(data), sourceMessageId), now));
     }
 
+    /** Như enqueueIfEnabled nhưng địa chỉ đã biết (ví dụ lấy từ team-service), không tra lại danh bạ. */
+    public void enqueueIfEnabled(UUID userId, String address, NotificationType type, UUID notificationId,
+                                 String template, Map<String, Object> data, UUID sourceMessageId, Instant now) {
+        if (address == null || address.isBlank() || !wants(userId, type)) return;
+        emails.enqueue(new NewEmail(notificationId, userId, address.trim().toLowerCase(Locale.ROOT), type, template,
+                toJson(data), sourceMessageId), now);
+    }
+
     /** Email người nhận: user_directory trước, thiếu thì hỏi auth-service rồi lưu lại. */
     public Optional<String> email(UUID userId, Instant now) {
         Optional<String> cached = directory.email(userId);
