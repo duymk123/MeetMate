@@ -45,3 +45,31 @@ export const loopbackAllowParamsSchema = z.strictObject({
   meetingId: z.guid(),
 })
 export type LoopbackAllowParams = z.infer<typeof loopbackAllowParamsSchema>
+
+// focus:start. Lấy từ FocusSessionBundle của OpenAPI focus-service (UC-FOCUS-02 bước 2).
+export const focusStartParamsSchema = z.strictObject({
+  sessionId: z.guid(),
+  catalogVersion: z.number().int(),
+  appExceptions: z.array(z.string().max(50)).max(1_000),
+})
+export type FocusStartParams = z.infer<typeof focusStartParamsSchema>
+
+const appCategorySchema = z.enum(['MEETING', 'WORK', 'SOCIAL', 'VIDEO', 'GAME', 'OTHER'])
+export type AppCategory = z.infer<typeof appCategorySchema>
+
+// catalog:update. AppCatalog của OpenAPI focus-service; trường main không dùng (displayName, version...) bị bỏ, không
+// coi là sai, để server thêm trường thì bản desktop cũ vẫn chạy. Cũng là dạng của userData/app-catalog.json.
+export const appCatalogSchema = z.object({
+  catalogVersion: z.number().int(),
+  items: z
+    .array(
+      z.object({
+        itemKey: z.string().min(1).max(50),
+        category: appCategorySchema,
+        processNames: z.array(z.string().max(100)).max(20),
+        windowTitleKeywords: z.array(z.string().max(100)).max(20),
+      }),
+    )
+    .max(5_000),
+})
+export type AppCatalogParams = z.infer<typeof appCatalogSchema>

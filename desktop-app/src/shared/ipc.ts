@@ -3,9 +3,27 @@
 // để preload chỉ gói tên kênh, không gói Zod.
 // Muốn thêm kênh khác bảng IPC trong desktop.md thì sửa desktop.md trước, trong cùng PR.
 
-import type { LoginParams, LoopbackAllowParams, NotifyParams, RegisterParams, TrayUnreadParams } from './ipc-schemas'
+import type {
+  AppCatalogParams,
+  AppCategory,
+  FocusStartParams,
+  LoginParams,
+  LoopbackAllowParams,
+  NotifyParams,
+  RegisterParams,
+  TrayUnreadParams,
+} from './ipc-schemas'
 
-export type { LoginParams, LoopbackAllowParams, NotifyParams, RegisterParams, TrayUnreadParams }
+export type {
+  AppCatalogParams,
+  AppCategory,
+  FocusStartParams,
+  LoginParams,
+  LoopbackAllowParams,
+  NotifyParams,
+  RegisterParams,
+  TrayUnreadParams,
+}
 
 export const IPC = {
   authLogin: 'auth:login',
@@ -18,6 +36,11 @@ export const IPC = {
   trayUnread: 'tray:unread',
   linkOpen: 'link:open',
   captureLoopbackAllow: 'capture:loopback-allow',
+  focusStart: 'focus:start',
+  focusStop: 'focus:stop',
+  focusForeground: 'focus:foreground',
+  focusIdle: 'focus:idle',
+  catalogUpdate: 'catalog:update',
 } as const
 
 /**
@@ -100,6 +123,46 @@ export interface MeetmateCaptureApi {
   allowLoopback(params: LoopbackAllowParams): Promise<void>
 }
 
+/**
+ * `focus:foreground`: cửa sổ đang mở sau khi main phân loại. Không có tiêu đề cửa sổ, tên tiến trình (BR-FOCUS-01).
+ * `at` là epoch ms theo đồng hồ máy; renderer cộng độ lệch với server.
+ */
+export interface ForegroundSample {
+  at: number
+  /** UNKNOWN: không đọc được cửa sổ (UC-FOCUS-02 E2). UNLISTED: đọc được nhưng không có trong danh mục. */
+  kind: 'MEETING' | 'ALLOWED' | 'RESTRICTED' | 'UNLISTED' | 'UNKNOWN'
+  category: AppCategory | null
+  /** Khóa mục danh mục, ví dụ "youtube". */
+  itemKey: string | null
+  /** Nhận ra mục danh mục bằng gì, để tính độ tin cậy của S1. `null` khi không có mục. */
+  matchedBy: 'PROCESS' | 'TITLE' | null
+}
+
+/** `focus:idle`: số giây không chạm chuột, phím. `locked`: màn hình đang khóa. */
+export interface IdleSample {
+  at: number
+  idleSeconds: number
+  locked: boolean
+}
+
+/** `started` sai khi main chưa có danh mục đúng `catalogVersion`: gọi `updateCatalog` rồi `start` lại. */
+export interface FocusStartResult {
+  started: boolean
+}
+
+/**
+ * Nhóm `focus`: main đọc cửa sổ đang mở và thời gian không thao tác mỗi 2 giây, từ `start` tới `stop`. Main tự dừng
+ * khi đăng xuất hoặc trang của app bị đóng, tải lại.
+ */
+export interface MeetmateFocusApi {
+  start(params: FocusStartParams): Promise<IpcResult<FocusStartResult>>
+  stop(): Promise<void>
+  /** `catalog:update`: main lưu danh mục trên máy để lần sau không phải tải. Danh mục sai thì main bỏ qua. */
+  updateCatalog(catalog: AppCatalogParams): Promise<void>
+  onForeground(listener: (sample: ForegroundSample) => void): () => void
+  onIdle(listener: (sample: IdleSample) => void): () => void
+}
+
 /** Các hàm preload công bố ở `window.meetmate`. Renderer không có cách nào khác để nói chuyện với main. */
 export interface MeetmateApi {
   auth: MeetmateAuthApi
@@ -107,4 +170,5 @@ export interface MeetmateApi {
   tray: MeetmateTrayApi
   link: MeetmateLinkApi
   capture: MeetmateCaptureApi
+  focus: MeetmateFocusApi
 }

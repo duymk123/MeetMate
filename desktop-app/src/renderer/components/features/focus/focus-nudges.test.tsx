@@ -63,7 +63,10 @@ it('tắt tiếng chuông ở SCR-04 thì lời nhắc vẫn hiện, thông báo
 it('cảnh báo không tạo lời nhắc mới', () => {
   render(<FocusNudges onListening={vi.fn()} />)
   act(() => showNudges([
-    { type: 'WARNING_RAISED', signal: 'S1_OFF_MEETING_APP', clientEventId: 'e1', startedAt: 0, appCategory: null, catalogItemKey: null },
+    {
+      type: 'WARNING_RAISED', signal: 'S1_OFF_MEETING_APP', clientEventId: 'e1', startedAt: 0,
+      appCategory: 'VIDEO', catalogItemKey: 'youtube', confidence: 0.85,
+    },
     { type: 'WARNING_ENDED', signal: 'S1_OFF_MEETING_APP', clientEventId: 'e1', endedAt: 1 },
   ]))
   expect(screen.getByRole('status')).toBeEmptyDOMElement()

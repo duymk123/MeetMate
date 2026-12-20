@@ -29,10 +29,11 @@ flowchart LR
         WW[WindowWatcher<br/>foreground mỗi 2 giây]
         CL[AppClassifier<br/>danh mục + ngoại lệ]
         IDL[IdleWatcher<br/>powerMonitor]
-        Q[WarningOutbox<br/>hàng đợi gửi lại]
     end
     subgraph Renderer
+        MON[FocusMonitor<br/>vòng đời phiên]
         ENG[FocusEngine<br/>bộ đếm từng tín hiệu]
+        Q[WarningOutbox<br/>hàng đợi gửi lại]
         SPK[SpeechActivity<br/>từ luồng mic]
         UI[SCR-11: chỉ báo, lời nhắc]
         API[lib/api]
@@ -41,21 +42,24 @@ flowchart LR
         VIS[focus-vision.worker<br/>MediaPipe Face Landmarker]
     end
     WW --> CL
-    CL -->|IPC: category, itemKey| ENG
-    IDL -->|IPC: idleSeconds| ENG
-    SPK --> ENG
-    VIS -->|facePresent, yaw, pitch, score| ENG
-    ENG --> UI
-    ENG -->|raise, end| Q
+    CL -->|IPC: kind, category, itemKey, matchedBy| MON
+    IDL -->|IPC: idleSeconds| MON
+    SPK --> MON
+    VIS -->|facePresent, yaw, pitch, score| MON
+    MON <-->|mẫu tín hiệu, sự kiện| ENG
+    MON --> UI
+    MON -->|raise, end| Q
+    MON -->|mở, tạm dừng, đóng phiên| API
     Q --> API
 ```
 
 | Thành phần | Nơi chạy | Đường dẫn code | Việc |
 |---|---|---|---|
-| `WindowWatcher` | Main | `src/main/monitor/window-watcher.ts` | Đọc cửa sổ foreground (tên tiến trình, tiêu đề) mỗi 2 giây bằng Win32 API qua module native |
-| `AppClassifier` | Main | `src/main/monitor/app-classifier.ts` | Phân loại cửa sổ theo danh mục và ngoại lệ của cuộc họp. Chỉ trả `category`, `itemKey` qua IPC |
-| `IdleWatcher` | Main | `src/main/monitor/idle-watcher.ts` | `powerMonitor.getSystemIdleTime()` mỗi 2 giây; sự kiện khóa màn hình |
-| `WarningOutbox` | Main | `src/main/monitor/warning-outbox.ts` | Giữ cảnh báo chưa gửi được khi mất mạng (UC-FOCUS-02 E3) |
+| `WindowWatcher` | Main | `src/main/monitor/focus-monitor.ts`, `src/main/platform/win32/foreground-window.ts` | Đọc cửa sổ foreground (tên tiến trình, tiêu đề) mỗi 2 giây bằng Win32 API qua `koffi` |
+| `AppClassifier` | Main | `src/main/monitor/app-classifier.ts` | Phân loại cửa sổ theo danh mục và ngoại lệ của cuộc họp. Chỉ trả loại, khóa mục và cách nhận ra qua IPC |
+| `IdleWatcher` | Main | `src/main/monitor/focus-monitor.ts` | `powerMonitor.getSystemIdleTime()` mỗi 2 giây; sự kiện khóa màn hình |
+| `FocusMonitor` | Renderer | `src/renderer/lib/focus/monitor.ts` | Mở, tạm dừng, đóng phiên; mỗi giây đưa mẫu tín hiệu cho `FocusEngine`, chuyển kết quả tới lời nhắc và `WarningOutbox`. Chạy ở mức app: rời SCR-11 sang màn hình khác thì giám sát vẫn chạy, đầu trang vẫn ghi "Đang được giám sát" |
+| `WarningOutbox` | Renderer | `src/renderer/lib/focus/outbox.ts` | Gửi cảnh báo và mốc kết thúc, giữ lại khi mất mạng (UC-FOCUS-02 E3) |
 | `SpeechActivity` | Renderer | `src/renderer/audio/speech-activity.ts` | Đo năng lượng tiếng nói từ luồng mic đang thu, trả mốc nói gần nhất |
 | `focus-vision.worker` | Web Worker | `src/renderer/workers/focus-vision.worker.ts` | Chạy Face Landmarker trên khung hình camera, bỏ khung ngay sau khi xử lý |
 | `FocusEngine` | Renderer | `src/renderer/lib/focus/engine.ts` | Bộ đếm, ngưỡng, quyết định nhắc và cảnh báo. Hàm thuần nhận đồng hồ và tín hiệu từ ngoài vào, để test được |
@@ -64,26 +68,27 @@ Renderer không nhận tiêu đề cửa sổ hay tên tiến trình. Kênh IPC 
 
 ```ts
 type ForegroundSample = {
-  at: number;                       // epoch ms theo đồng hồ đã hiệu chỉnh
+  at: number;                       // epoch ms theo đồng hồ máy, FocusMonitor cộng độ lệch
   kind: 'MEETING' | 'ALLOWED' | 'RESTRICTED' | 'UNLISTED' | 'UNKNOWN';
   category: 'MEETING' | 'WORK' | 'SOCIAL' | 'VIDEO' | 'GAME' | 'OTHER' | null;
   itemKey: string | null;           // khóa mục danh mục, ví dụ "youtube"
+  matchedBy: 'PROCESS' | 'TITLE' | null; // nhận ra theo tên tiến trình hay tiêu đề, để tính confidence
 };
 ```
 
-`UNKNOWN` là khi không đọc được cửa sổ (UC-FOCUS-02 E2).
+`UNKNOWN` là khi không đọc được cửa sổ (UC-FOCUS-02 E2), hoặc đọc được cửa sổ nhưng Windows không cho biết tên tiến trình. Trường hợp sau không xét tiêu đề, vì tài liệu Word tên "Kế hoạch YouTube" sẽ bị nhận nhầm.
 
 ## Vòng đời phiên giám sát
 
 | Sự kiện | Focus engine làm | API |
 |---|---|---|
 | Người dùng `JOINED` vào cuộc họp `LIVE` có bật giám sát, kể cả vào lại | Mở phiên, nhận chính sách đã khóa và `catalogVersion`. Khác bản cache thì tải danh mục. `INVALID_STATE` ngay sau khi cuộc họp bắt đầu thì thử lại sau vài giây: focus-service chưa nhận `meeting.started` | `POST /focus/sessions`, `GET /focus/app-catalog` |
-| Không có quyền camera hoặc không đọc được cửa sổ | Tắt tín hiệu đó, báo server | `PATCH /focus/sessions/{id}` với `unavailableSignals` |
+| Không có quyền camera, hoặc quá 10 giây không đọc được cửa sổ hay thời gian không thao tác | Tắt tín hiệu đó, báo server. Đọc lại được thì bật lại và báo lần nữa | `PATCH /focus/sessions/{id}` với `unavailableSignals` |
 | Cuộc họp `PAUSED` (nhận qua `/topic/meetings/{id}/state`) | Kết thúc mọi cảnh báo đang mở bằng mốc tạm dừng, xóa bộ đếm, ngừng đọc tín hiệu | `PATCH /focus/warnings/{id}` |
 | Cuộc họp `LIVE` lại | Đọc tín hiệu lại từ đầu | |
-| Người dùng bấm "Tạm dừng giám sát" | Như cuộc họp `PAUSED`, thêm gọi API tạm dừng | `POST .../pause` |
+| Người dùng bấm "Tạm dừng giám sát" | Như cuộc họp `PAUSED`: ngừng ngay trên máy rồi mới gọi API tạm dừng. Mất mạng thì gọi lại sau với đúng mốc đã bấm | `POST .../pause` |
 | Người dùng bấm "Tiếp tục" | Đọc tín hiệu lại từ đầu | `POST .../resume` |
-| Rời phòng, cuộc họp `ENDED`, đóng app | Đóng phiên với `endedAt`; focus-service đóng mọi cảnh báo còn mở bằng mốc này. Tắt camera | `POST .../close` |
+| Rời phòng, cuộc họp `ENDED`, đóng app | Gửi mốc kết thúc của các cảnh báo còn mở, rồi đóng phiên; cảnh báo nào chưa có mốc thì focus-service lấy mốc đóng phiên. Tắt camera | `POST .../close` |
 
 Đóng app đột ngột thì không kịp gọi API. focus-service tự đóng phiên và cảnh báo khi nhận `participant.left` (heartbeat quá hạn) hoặc `meeting.ended`.
 
@@ -110,7 +115,7 @@ Quan hệ giữa các tín hiệu, để một hành vi không sinh hai cảnh b
 
 1. Tiến trình của chính MeetMate: `MEETING`.
 2. Tên tiến trình (không phân biệt hoa thường) khớp `processNames` của một mục danh mục: lấy mục đó.
-3. Tiêu đề cửa sổ chứa một chuỗi trong `windowTitleKeywords` của một mục: lấy mục đó. Nhiều mục khớp thì lấy mục có chuỗi dài nhất.
+3. Tiêu đề cửa sổ chứa một chuỗi trong `windowTitleKeywords` của một mục, không phân biệt hoa thường và cách gõ dấu tiếng Việt (so ở dạng NFC): lấy mục đó. Nhiều mục khớp thì lấy mục có chuỗi dài nhất.
 4. Không khớp mục nào: `UNLISTED`.
 
 Bước 2 đứng trước bước 3 để tài liệu Word tên "Kế hoạch YouTube" vẫn là Word. Trình duyệt không nằm trong `processNames` của mục nào, nên trang web được nhận theo tiêu đề tab ở bước 3.
@@ -149,8 +154,9 @@ Mọi giá trị trong bảng là giá trị khởi đầu để làm, chưa đ�
 | Điều kiện đúng | Có mốc hoạt động gần nhất và S1 sai |
 | Thời điểm bắt đầu tín hiệu | Mốc hoạt động gần nhất, không phải lúc vượt ngưỡng. Không sớm hơn lúc engine bắt đầu chạy hoặc chạy lại sau tạm dừng, và không sớm hơn lúc S1 kết thúc, để khoảng đã tính cho S1 không bị tính lại |
 | Kết thúc | Có thao tác, có nói hoặc bấm "Tôi đang nghe" thì kết thúc ngay ở mốc đó, không chờ `clearAfterSeconds` |
-| Nói | `SpeechActivity` coi là đang nói khi năng lượng khung audio vượt ngưỡng nền liên tục từ 300 ms. Chỉ dùng luồng mic đã mở để thu âm, không mở thêm mic |
+| Nói | `SpeechActivity` coi là đang nói khi năng lượng khung audio vượt ngưỡng nền liên tục từ 300 ms, bỏ qua chỗ trũng tới 150 ms giữa hai âm tiết. Ngưỡng nền tự theo tiếng ồn của phòng; các số này là giá trị khởi đầu, cần đo. Chỉ dùng luồng mic đã mở để thu âm, không mở thêm mic |
 | Máy không gửi audio | Ở `HOST_LOOPBACK`, `ROOM`, máy người tham gia có thể không thu mic. S4 khi đó chỉ dựa vào thao tác, và `confidence` thấp hơn |
+| Máy chủ trì ở `HOST_LOOPBACK`, `ROOM` | Luồng thu có cả tiếng người khác, nên cả phòng đang nói thì máy này coi là đang nói và S4 ít khi đúng |
 
 Ngưỡng của S4 dài hơn S1, S2, S3 (V14) vì người đang nghe cũng ít thao tác. Lời nhắc S4 có nút "Tôi đang nghe" (UC-FOCUS-03 A1).
 
@@ -238,12 +244,13 @@ Báo cáo hiện `confidence` cho chủ trì cạnh từng cảnh báo. Hệ th�
 
 | Vấn đề | Cách xử lý |
 |---|---|
-| Đồng hồ máy lệch | Lúc mở phiên, desktop lấy header `Date` của phản hồi, tính độ lệch với đồng hồ máy, cộng vào mọi `startedAt`, `endedAt` gửi đi |
-| Mất mạng (UC-FOCUS-02 E3) | Engine vẫn chạy và nhắc. `WarningOutbox` giữ yêu cầu gửi cảnh báo và gửi kết thúc theo thứ tự, gửi lại khi có mạng với cùng `clientEventId` |
+| Đồng hồ máy lệch | Lúc mở phiên, desktop lấy header `Date` của phản hồi, tính độ lệch với đồng hồ máy, cộng vào mọi `startedAt`, `endedAt` gửi đi. Chỉ tính một lần mỗi lượt vào phòng, vì đổi giữa chừng thì bộ đếm thấy đồng hồ nhảy. Không đọc được header thì tin đồng hồ máy |
+| Mất mạng (UC-FOCUS-02 E3) | Engine vẫn chạy và nhắc. `WarningOutbox` giữ yêu cầu gửi cảnh báo và gửi kết thúc theo thứ tự, gửi lại sau 5, 10, 20 rồi mỗi 30 giây, hoặc ngay khi STOMP nối lại, với cùng `clientEventId` |
 | Kết thúc trước khi cảnh báo gửi được | Outbox gửi cảnh báo kèm `endedAt` trong cùng yêu cầu (`RaiseWarningRequest.endedAt`) |
 | Gửi muộn | focus-service nhận cảnh báo có `startedAt` trong khoảng `LIVE`, tới 5 phút sau khi cuộc họp kết thúc (UC-FOCUS-04 A3). Quá hạn đó thì outbox bỏ yêu cầu |
 | Tín hiệu hết lúc mất mạng, phiên bị đóng trước khi gửi được | focus-service đóng cảnh báo bằng mốc đóng phiên. Có mạng lại trong hạn 5 phút trên, `PATCH /focus/warnings/{id}` với mốc sớm hơn được nhận một lần. Lỗi 404, 409 là kết quả cuối, outbox bỏ yêu cầu |
-| Outbox lưu ở đâu | File trong thư mục dữ liệu của app, chỉ chứa trường của `RaiseWarningRequest`, không có tên cửa sổ. Xóa khi phiên đóng |
+| Outbox lưu ở đâu | `localStorage` của renderer, khóa `meetmate.focus.outbox`: trường của `RaiseWarningRequest`, mã phiên, mã cảnh báo, mã người dùng và lần cuối còn thấy tín hiệu. Không có tên cửa sổ. Mục gửi xong thì xóa; chưa gửi được thì xóa 5 phút sau khi phiên đóng. Người khác đăng nhập trên máy này thì xóa hết |
+| App tắt đột ngột khi có cảnh báo đang mở | Lần mở app sau, outbox gửi mốc kết thúc là lần cuối còn thấy tín hiệu (ghi xuống máy mỗi 10 giây) |
 
 ## Danh mục ứng dụng
 
