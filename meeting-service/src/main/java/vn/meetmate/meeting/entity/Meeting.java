@@ -30,8 +30,8 @@ import java.util.UUID;
 
 /**
  * Bảng meetings. Giá trị của nhóm (tên, múi giờ, chế độ LLM, thời gian lưu, chính sách giám sát) được chụp lúc
- * tạo (BR-MEET-03) và không đổi theo cài đặt nhóm sau đó. Cột của cuộc họp nhập và reprocess_count chưa map: thêm
- * khi làm UC-MEET-10 và UC-SUM-04.
+ * tạo (BR-MEET-03) và không đổi theo cài đặt nhóm sau đó. Cột của cuộc họp nhập chưa map: thêm khi làm
+ * UC-MEET-10.
  */
 @Entity
 @Table(name = "meetings")
@@ -160,6 +160,10 @@ public class Meeting extends BaseEntity {
     /** occurredAt của sự kiện xử lý gần nhất, là ProcessingState.updatedAt. */
     @Column(name = "processing_updated_at")
     private Instant processingUpdatedAt;
+
+    /** Số lần chủ trì đã tạo lại tóm tắt, tối đa 5 (V11, UC-SUM-04). Chỉ tăng khi ai-service nhận yêu cầu. */
+    @Column(name = "reprocess_count", nullable = false)
+    private int reprocessCount;
 
     /** Header Idempotency-Key, UNIQUE theo (host_id, idempotency_key). */
     @Column(name = "idempotency_key", updatable = false, length = 100)

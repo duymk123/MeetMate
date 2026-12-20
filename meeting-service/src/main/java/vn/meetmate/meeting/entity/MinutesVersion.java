@@ -80,4 +80,18 @@ public class MinutesVersion {
         version.createdAt = createdAt;
         return version;
     }
+
+    /** Phiên bản chủ trì lưu (UC-SUM-03). Ý do chủ trì viết không bắt buộc có bằng chứng. */
+    public static MinutesVersion fromHost(UUID minutesId, int versionNumber, MinutesContent content, UUID hostId,
+                                          Instant createdAt) {
+        MinutesVersion version = new MinutesVersion();
+        version.id = UUID.randomUUID();
+        version.minutesId = minutesId;
+        version.versionNumber = versionNumber;
+        version.source = MinutesSource.HOST;
+        version.createdBy = hostId;
+        version.content = content;
+        version.createdAt = createdAt;
+        return version;
+    }
 }
