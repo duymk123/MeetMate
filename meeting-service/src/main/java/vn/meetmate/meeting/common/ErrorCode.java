@@ -26,7 +26,10 @@ public enum ErrorCode {
     CONCURRENT_UPDATE(409),
     /** UC-MEET-04 E1: termsVersion gửi lên khác phiên bản hiện tại (chủ trì vừa sửa chính sách). */
     TERMS_OUTDATED(409),
-    /** UC-MEET-05 E1: chưa đồng ý termsVersion hiện tại (BR-MEET-06). */
+    /**
+     * UC-MEET-05 E1: chưa đồng ý termsVersion hiện tại (BR-MEET-06). UC-MEET-10 E2 dùng cùng mã với 400 qua
+     * BusinessException.withStatus.
+     */
     CONSENT_REQUIRED(409),
     /** UC-MEET-05 E3: cuộc họp SCHEDULED chưa tới thời điểm mở theo V06, kèm opensAt. */
     MEETING_NOT_OPEN_YET(409),
@@ -38,12 +41,16 @@ public enum ErrorCode {
     REPROCESS_LIMIT_REACHED(409),
     /** UC-SUM-04 E2: job AI của cuộc họp đang chạy hoặc chưa được tạo. */
     PROCESSING_IN_PROGRESS(409),
+    /** UC-MEET-10 E4: recordingId không thuộc người gọi, khác nhóm, chưa sẵn sàng hoặc đã dùng. */
+    RECORDING_NOT_READY(409),
     /** UC-SUM-02 E2: biên bản đã bị xóa theo thời gian lưu. */
     MINUTES_EXPIRED(410),
     /** UC-SUM-04 E3: phiên âm đã hết thời gian lưu. */
     TRANSCRIPT_EXPIRED(410),
     RATE_LIMITED(429),
     INTERNAL_ERROR(500),
+    /** UC-SUM-06: dựng file xuất lỗi; desktop cho thử lại. */
+    EXPORT_FAILED(500),
     /** Service phụ thuộc tạm thời không phản hồi. */
     SERVICE_UNAVAILABLE(503),
     /** team-service timeout, 5xx hoặc không kết nối được (UC-MEET-01 E4). */

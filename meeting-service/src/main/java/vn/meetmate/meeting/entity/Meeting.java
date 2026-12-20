@@ -142,6 +142,15 @@ public class Meeting extends BaseEntity {
     @Column(name = "cancel_reason", length = 500)
     private String cancelReason;
 
+    /** UC-MEET-10: recordings.id của ai-service, UNIQUE. */
+    @JdbcTypeCode(SqlTypes.CHAR)
+    @Column(name = "recording_id", updatable = false, length = 36)
+    private UUID recordingId;
+
+    /** UC-MEET-10: lúc chủ trì tích ô "Tôi đã được những người trong file ghi âm đồng ý cho xử lý". */
+    @Column(name = "import_consent_confirmed_at", updatable = false)
+    private Instant importConsentConfirmedAt;
+
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "processing_status", nullable = false, length = 16)

@@ -53,6 +53,9 @@ public interface MeetingRepository extends JpaRepository<Meeting, UUID>, Meeting
     /** Gửi lặp cùng Idempotency-Key (UC-MEET-01 E5); key theo người tạo. */
     Optional<Meeting> findByHostIdAndIdempotencyKey(UUID hostId, String idempotencyKey);
 
+    /** UC-MEET-10 E4: một bản ghi chỉ gắn với một cuộc họp (uk_meetings_recording). */
+    boolean existsByRecordingId(UUID recordingId);
+
     /**
      * UC-MEET-02 A1: chuyển SCHEDULED sang CANCELLED có điều kiện, tăng version. Trả 0 khi cuộc họp đã đổi trạng
      * thái; chỉ bên cập nhật được mới phát meeting.cancelled.
@@ -139,4 +142,12 @@ public interface MeetingRepository extends JpaRepository<Meeting, UUID>, Meeting
     /** minutes.status của cuộc họp; rỗng khi chưa có biên bản. */
     @Query(value = "SELECT status FROM minutes WHERE meeting_id = :meetingId", nativeQuery = true)
     Optional<String> findMinutesStatus(@Param("meetingId") String meetingId);
+
+    /**
+     * UC-ADM-05: cuộc họp kết thúc từ from. Phần tử: CaptureMode, startedAt, endedAt. Tính tổng phút ở Java để
+     * không phụ thuộc hàm ngày giờ riêng của MySQL.
+     */
+    @Query("select m.captureMode, m.startedAt, m.endedAt from Meeting m"
+            + " where m.status = vn.meetmate.meeting.common.MeetingStatus.ENDED and m.endedAt >= :from")
+    List<Object[]> findEndedSince(@Param("from") Instant from);
 }

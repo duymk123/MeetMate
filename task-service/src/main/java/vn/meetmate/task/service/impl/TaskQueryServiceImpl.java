@@ -8,6 +8,7 @@ import vn.meetmate.task.common.TaskStatus;
 import vn.meetmate.task.dto.response.TaskDetailResponse;
 import vn.meetmate.task.dto.response.TaskHistoryResponse;
 import vn.meetmate.task.dto.response.TaskPageResponse;
+import vn.meetmate.task.dto.response.TaskSummaryResponse;
 import vn.meetmate.task.exception.BusinessException;
 import vn.meetmate.task.repository.TaskHistoryRepository;
 import vn.meetmate.task.repository.TaskRepository;
@@ -30,6 +31,9 @@ public class TaskQueryServiceImpl implements TaskQueryService {
     private static final Set<TaskStatus> LISTABLE =
             EnumSet.of(TaskStatus.OPEN, TaskStatus.IN_PROGRESS, TaskStatus.DONE, TaskStatus.CANCELLED);
     private static final Set<TaskStatus> ACTIVE = EnumSet.of(TaskStatus.OPEN, TaskStatus.IN_PROGRESS);
+    /** Việc hiện trong bảng công việc của biên bản xuất (task-service-openapi.yaml, /internal/tasks). */
+    private static final Set<TaskStatus> IN_MINUTES =
+            EnumSet.of(TaskStatus.OPEN, TaskStatus.IN_PROGRESS, TaskStatus.DONE);
     private static final List<TaskSearch.Order> BY_DUE_DATE =
             List.of(new TaskSearch.Order(TaskSearch.SortField.DUE_AT, true));
 
@@ -69,6 +73,12 @@ public class TaskQueryServiceImpl implements TaskQueryService {
         TaskSearch query = new TaskSearch(teamId, actor.userId(), false, null, statusesOr(statuses, ACTIVE), due, null,
                 null, clock.instant(), BY_DUE_DATE, page, size);
         return page(search.search(query), page, size);
+    }
+
+    /** NEN-TASK-02: bên gọi là meeting-service, quyền xem biên bản đã kiểm ở đó. */
+    @Override
+    public List<TaskSummaryResponse> meetingTasks(UUID meetingId) {
+        return views.summaries(tasks.findByMeetingIdAndStatusInOrderByCreatedAtAscIdAsc(meetingId, IN_MINUTES));
     }
 
     @Override

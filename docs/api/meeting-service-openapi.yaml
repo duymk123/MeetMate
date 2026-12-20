@@ -712,6 +712,9 @@ paths:
       description: |
         Quyền: như GET biên bản. Bảng công việc lấy từ task-service `GET /internal/tasks?meetingId=` lúc xuất.
         `includeTranscript` chỉ cho người được mời.
+        Chưa có API nội bộ của ai-service trả phiên âm, nên `includeTranscript=true` tạm trả `VALIDATION_ERROR`
+        (UC-SUM-06 A2).
+        Phiên bản khác bản đã phát hành có dòng "Bản nháp, chưa phát hành"; phiên bản nguồn AI có nhãn "Do AI tạo".
       x-use-cases: [UC-SUM-06]
       parameters:
         - name: format
@@ -740,6 +743,11 @@ paths:
               schema: { type: string, format: binary }
             application/pdf:
               schema: { type: string, format: binary }
+        '400':
+          description: '`VALIDATION_ERROR` (format sai, includeTranscript chưa hỗ trợ)'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500':
@@ -753,7 +761,10 @@ paths:
       tags: [Admin]
       operationId: adminMeetingStats
       summary: Thống kê cuộc họp
-      description: 'Quyền: ADMIN. Chỉ số đếm.'
+      description: |
+        Quyền: ADMIN. Chỉ số đếm, tính từ lúc gọi lùi về `period`. `meetingsHeld`: cuộc họp `ENDED` có `endedAt` trong kỳ,
+        mọi chế độ thu âm. `totalMinutes`: tổng `endedAt` trừ `startedAt`. `importedMeetings`: phần `IMPORT`.
+        `minutesPublished`: biên bản có lần phát hành gần nhất trong kỳ. `byCaptureMode` đủ bốn chế độ.
       x-use-cases: [UC-ADM-05]
       parameters:
         - name: period

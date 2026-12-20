@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import vn.meetmate.meeting.entity.Minutes;
 
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -22,4 +23,7 @@ public interface MinutesRepository extends JpaRepository<Minutes, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select m from Minutes m where m.meetingId = :meetingId")
     Optional<Minutes> findByMeetingIdForUpdate(@Param("meetingId") UUID meetingId);
+
+    /** UC-ADM-05: số biên bản phát hành từ from (published_at là lần phát hành gần nhất). */
+    long countByPublishedAtGreaterThanEqual(Instant from);
 }

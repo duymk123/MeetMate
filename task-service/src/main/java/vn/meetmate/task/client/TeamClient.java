@@ -14,6 +14,7 @@ import vn.meetmate.task.exception.BusinessException;
 
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
@@ -49,17 +50,27 @@ public class TeamClient {
         }
     }
 
-    /** GET /internal/teams/{teamId}/meeting-defaults: task-service chỉ lấy teamName để chụp vào việc. */
+    /** GET /internal/teams/{teamId}/meeting-defaults: tên nhóm để chụp vào việc. */
     public String teamName(UUID teamId) {
+        return defaults(teamId, TeamDefaults::teamName);
+    }
+
+    /** GET /internal/teams/{teamId}/meeting-defaults: múi giờ nhóm cho task.due-soon, task.overdue (UC-TASK-07). */
+    public String timezone(UUID teamId) {
+        return defaults(teamId, TeamDefaults::timezone);
+    }
+
+    private String defaults(UUID teamId, Function<TeamDefaults, String> field) {
         try {
             TeamDefaults defaults = call(() -> client.get()
                     .uri("/internal/teams/{teamId}/meeting-defaults", teamId)
                     .retrieve().body(TeamDefaults.class));
-            if (defaults == null || defaults.teamName() == null || defaults.teamName().isBlank()) {
+            String value = defaults == null ? null : field.apply(defaults);
+            if (value == null || value.isBlank()) {
                 log.error("Invalid meeting-defaults response from team-service for team {}", teamId);
                 throw unavailable();
             }
-            return defaults.teamName();
+            return value;
         } catch (NotFound notFound) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "Team not found");
         }
@@ -101,6 +112,6 @@ public class TeamClient {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record TeamDefaults(UUID teamId, String teamName) {
+    record TeamDefaults(UUID teamId, String teamName, String timezone) {
     }
 }

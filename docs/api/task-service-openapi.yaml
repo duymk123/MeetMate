@@ -374,7 +374,10 @@ paths:
       tags: [Admin]
       operationId: adminTaskStats
       summary: Thống kê công việc
-      description: 'Quyền: ADMIN. Chỉ số đếm.'
+      description: |
+        Quyền: ADMIN. Chỉ số đếm, tính từ lúc gọi lùi về `period`. `tasksCreated`: việc tạo trong kỳ trừ `SUGGESTED`,
+        `REJECTED`; `tasksFromAi` là phần nguồn AI. `suggestionsAccepted`, `suggestionsRejected`: việc gợi ý được duyệt
+        trong kỳ. `completionRate`: số `DONE` chia `tasksCreated` không tính `CANCELLED`, kỳ không có việc thì 0.
       x-use-cases: [UC-ADM-05]
       parameters:
         - name: period
