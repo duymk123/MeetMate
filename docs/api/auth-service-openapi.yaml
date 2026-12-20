@@ -461,7 +461,7 @@ paths:
       tags: [Internal]
       operationId: internalGetUsers
       summary: Lấy hồ sơ rút gọn của nhiều người dùng
-      x-allowed-callers: [team-service, notification-service]
+      x-allowed-callers: [team-service, notification-service, task-service]
       security:
         - serviceJwt: []
       requestBody:

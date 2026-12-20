@@ -99,7 +99,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/internal/teams/*/members/*")
                         .hasAnyRole("SVC_MEETING", "SVC_TASK", "SVC_AI")
                         .requestMatchers(HttpMethod.GET, "/internal/teams/*/meeting-defaults")
-                        .hasAnyRole("SVC_MEETING")
+                        .hasAnyRole("SVC_MEETING", "SVC_TASK")
                         .anyRequest().denyAll())
                 .exceptionHandling(errors -> errors.authenticationEntryPoint(entryPoint).accessDeniedHandler(deniedHandler))
                 .oauth2ResourceServer(resource -> resource

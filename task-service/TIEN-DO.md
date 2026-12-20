@@ -47,9 +47,9 @@ Mã việc lấy theo file chia việc. Cột "Cần nền" là việc nền ph�
 
 | Mã việc | Use case | Tên | Giai đoạn | Trạng thái | Cần nền |
 |---|---|---|---|---|---|
-| DUY-19 | UC-TASK-01 | Tự động trích xuất công việc từ cuộc họp | 3 | Chưa bắt đầu | NEN-TEAM-01 (team-service) |
-| DUY-20 | UC-TASK-02 | Duyệt công việc gợi ý | 3 | Chưa bắt đầu | |
-| DUY-21 | UC-TASK-03 | Tạo công việc thủ công | 3 | Chưa bắt đầu | NEN-TEAM-01 (team-service) |
+| DUY-19 | UC-TASK-01 | Tự động trích xuất công việc từ cuộc họp | 3 | Đang làm | NEN-TEAM-01 (team-service) |
+| DUY-20 | UC-TASK-02 | Duyệt công việc gợi ý | 3 | Đang làm | |
+| DUY-21 | UC-TASK-03 | Tạo công việc thủ công | 3 | Đang làm | NEN-TEAM-01 (team-service) |
 | DUY-22 | UC-TASK-04 | Giao việc, đổi người phụ trách, đổi hạn | 3 | Chưa bắt đầu | NEN-TEAM-01 (team-service) |
 | DUY-23 | UC-TASK-05 | Cập nhật trạng thái công việc | 3 | Chưa bắt đầu | |
 | DUY-24 | UC-TASK-06 | Xem công việc của tôi và của nhóm | 3 | Chưa bắt đầu | |
@@ -66,3 +66,7 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | Ngày | Người | Mã | Đã làm |
 |---|---|---|---|
 | 2026-12-13 | Duy | | Tạo file tiến độ. Repo mới có khung service, chưa có entity nghiệp vụ |
+| 2026-12-20 | Duy | DUY-19, DUY-20, DUY-21 | Entity `Task`, `TaskSource`, `TaskHistory` theo V1, enum trạng thái, ưu tiên, nguồn, loại lịch sử. Thêm 3 mã lỗi `ASSIGNEE_NOT_TEAM_MEMBER`, `INVALID_STATE`, `TEAM_SERVICE_UNAVAILABLE`. Client `TeamClient` (thành viên, `teamName` qua `meeting-defaults`), `MeetingClient` (`GET /internal/meetings/{id}`, lỗi thành `SERVICE_UNAVAILABLE`), `UserDirectory` (`POST /internal/users/batch` của auth-service; lỗi thì tên rỗng, không hỏng thao tác). Hai quyền gọi mới đã thêm vào OpenAPI auth, team và cấu hình hai service đó (người dùng đồng ý, cần báo Minh) |
+| 2026-12-20 | Duy | DUY-19 | Consumer `actionitems.extracted`: kiểm `itemKey` trùng (vào DLQ), hỏi team-service trước transaction (lỗi thì retry rồi DLQ, E2). Trong một transaction: dedup `processed_events`, `replaceSuggested` thì xóa cứng việc `SUGGESTED` cũ (A3), bỏ `itemKey` đã có của cùng `generation`, tạo `tasks` `SUGGESTED` và `task_sources`, người phụ trách gợi ý không còn trong nhóm thì để trống (BR-TASK-01), lịch sử `CREATED`, outbox `tasks.suggested` kể cả khi rỗng (A1). Không phát `tasks.unassigned`: topic này thuộc NEN-TASK-01 theo events.md |
+| 2026-12-20 | Duy | DUY-20 | `GET /tasks/suggestions` theo `meetingId` (chủ trì hoặc OWNER, hỏi meeting-service) hoặc `teamId` (OWNER thấy cả nhóm, thành viên thấy cuộc họp mình chủ trì), có `pendingCount`. `POST /tasks/suggestions/review`: kiểm quyền và người phụ trách trước khi ghi (thành viên không phải chủ trì hay OWNER thì 403 cả request, người ngoài nhóm thấy `NOT_FOUND` từng việc). Mỗi quyết định một transaction: `INVALID_STATE`, `CONCURRENT_UPDATE`, `ASSIGNEE_NOT_TEAM_MEMBER`, `VALIDATION_ERROR` (REJECT kèm edits) ghi theo từng việc. `edits` phân biệt trường vắng mặt với null. Ghi lịch sử từng trường, `task.status-changed`, `task.assigned` (`REVIEW_ACCEPTED`) khi có người phụ trách |
+| 2026-12-20 | Duy | DUY-21 | `POST /tasks` có `Idempotency-Key`: người tạo phải là thành viên (404), kiểm người phụ trách, có `meetingId` thì cuộc họp phải cùng nhóm và chụp tiêu đề, giờ bắt đầu, chủ trì. Tạo `OPEN`, lịch sử `CREATED`, `task.assigned` (`CREATED`) khi có người phụ trách. Cùng key cùng nội dung trả 200, khác nội dung trả 409. Kiểm: `SuggestionImportServiceImplTest` 7, `SuggestionServiceImplTest` 10, `TaskServiceImplTest` 4, `ActionItemsListenerTest` 2, `TaskControllerTest` 3, `SuggestionControllerTest` 3, `InternalClientsTest` 3; `.\mvnw.cmd -pl task-service verify` qua 37 test. Chưa khởi động jar trên MySQL vì Docker Desktop đang tắt; chưa chạy với ai-service thật vì NAM-09 chưa phát `actionitems.extracted` |

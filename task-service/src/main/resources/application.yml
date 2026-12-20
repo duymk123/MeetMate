@@ -91,6 +91,10 @@ meetmate:
     client-id: ${TASK_SERVICE_CLIENT_ID:meetmate-task-service}
     client-secret: ${TASK_SERVICE_CLIENT_SECRET:meetmate-task-service-dev-secret}
   services:
+    auth:
+      base-url: ${AUTH_SERVICE_URL:http://localhost:8081}
+    meeting:
+      base-url: ${MEETING_SERVICE_URL:http://localhost:8083}
     team:
       base-url: ${TEAM_SERVICE_URL:http://localhost:8082}
   outbox:

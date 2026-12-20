@@ -81,8 +81,10 @@ Bổ sung cho bảng 7.2 SYSTEM-OVERVIEW. Các dòng có dấu (mới) phát sin
 | meeting | `POST /internal/meetings/{meetingId}/reprocess` (ai) | Tạo lại tóm tắt |
 | meeting | `GET /internal/tasks` (task) (mới) | Lấy bảng công việc khi xuất biên bản |
 | task | `GET /internal/teams/{teamId}/members/{userId}` (team) | Kiểm người phụ trách |
+| task | `GET /internal/teams/{teamId}/meeting-defaults` (team) (mới) | Lấy `teamName` để chụp vào `tasks.team_name` |
+| task | `POST /internal/users/batch` (auth) (mới) | Lấy tên người phụ trách, người tạo cho `PersonRef` (database/task README, mục "Ánh xạ") |
 | ai | `GET /internal/teams/{teamId}/members/{userId}` (team) (mới) | Kiểm người mở phiên tải file ghi âm là thành viên nhóm |
-| task | `GET /internal/meetings/{meetingId}` (meeting) | Kiểm chủ trì khi duyệt việc gợi ý |
+| task | `GET /internal/meetings/{meetingId}` (meeting) | Kiểm chủ trì khi xem việc gợi ý; kiểm cuộc họp cùng nhóm và chụp tiêu đề, giờ bắt đầu, chủ trì khi tạo việc tay |
 | focus | `GET /internal/meetings/{meetingId}/participants/{userId}` (meeting) | Kiểm khi mở phiên giám sát |
 | ai | `GET /internal/meetings/{meetingId}/participants/{userId}`, `GET /internal/meetings/{meetingId}` (meeting) | Kiểm luồng audio, quyền xem phiên âm, dựng prompt |
 | ai | `GET /internal/meetings/viewable` (meeting) (mới) | Danh sách cuộc họp người dùng được xem, cho tìm kiếm trên cả nhóm |

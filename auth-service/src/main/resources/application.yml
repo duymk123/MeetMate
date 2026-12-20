@@ -99,6 +99,7 @@ meetmate:
     internal-clients:
       meetmate-team-service: SVC_TEAM
       meetmate-notification-service: SVC_NOTIFICATION
+      meetmate-task-service: SVC_TASK
   s2s:
     # Token client_credentials của auth-service (cũng là service account gọi Keycloak Admin API).
     token-uri: ${KEYCLOAK_TOKEN_URI:http://localhost:8180/realms/meetmate/protocol/openid-connect/token}

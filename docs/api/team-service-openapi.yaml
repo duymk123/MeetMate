@@ -620,8 +620,8 @@ paths:
     get:
       tags: [Internal]
       operationId: internalMeetingDefaults
-      summary: Giá trị meeting-service chụp vào cuộc họp lúc tạo (BR-MEET-03)
-      x-allowed-callers: [meeting-service]
+      summary: Giá trị meeting-service chụp vào cuộc họp lúc tạo (BR-MEET-03); task-service chỉ lấy `teamName` để chụp vào việc
+      x-allowed-callers: [meeting-service, task-service]
       security:
         - serviceJwt: []
       responses:

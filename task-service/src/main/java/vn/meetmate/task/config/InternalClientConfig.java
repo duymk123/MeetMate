@@ -21,6 +21,20 @@ import java.time.Duration;
 @Configuration
 public class InternalClientConfig {
 
+    /** RestClient gọi /internal/** của auth-service: tên người phụ trách, người tạo. */
+    @Bean
+    RestClient authServiceClient(@Value("${meetmate.services.auth.base-url}") String baseUrl,
+                                 ServiceTokenProvider tokens) {
+        return internalClient(baseUrl, tokens);
+    }
+
+    /** RestClient gọi /internal/** của meeting-service: cuộc họp nguồn của việc. */
+    @Bean
+    RestClient meetingServiceClient(@Value("${meetmate.services.meeting.base-url}") String baseUrl,
+                                    ServiceTokenProvider tokens) {
+        return internalClient(baseUrl, tokens);
+    }
+
     /** RestClient gọi /internal/** của team-service. */
     @Bean
     RestClient teamServiceClient(@Value("${meetmate.services.team.base-url}") String baseUrl,
