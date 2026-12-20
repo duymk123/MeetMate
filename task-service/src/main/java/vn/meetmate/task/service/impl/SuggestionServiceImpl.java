@@ -82,13 +82,13 @@ public class SuggestionServiceImpl implements SuggestionService {
             if (teamId != null && !teamId.equals(meeting.teamId())) {
                 throw new BusinessException(ErrorCode.NOT_FOUND, "Meeting not found");
             }
-            if (!actor.userId().equals(meeting.hostId())) {
-                TeamClient.InternalMember member = teamClient.findMember(meeting.teamId(), actor.userId())
-                        .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "Meeting not found"));
-                if (!member.isOwner()) {
-                    throw new BusinessException(ErrorCode.FORBIDDEN, "Only the host or team owner can review");
-                }
+            // Chủ trì cũng phải còn là thành viên nhóm (người dùng đồng ý ở DUY-22 đến DUY-25).
+            TeamClient.InternalMember member = teamClient.findMember(meeting.teamId(), actor.userId())
+                    .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "Meeting not found"));
+            if (member.isOwner()) {
                 ownerTeams.add(meeting.teamId());
+            } else if (!actor.userId().equals(meeting.hostId())) {
+                throw new BusinessException(ErrorCode.FORBIDDEN, "Only the host or team owner can review");
             }
             found = tasks.findByMeetingIdAndStatusInOrderByCreatedAtAscIdAsc(meetingId, statuses);
         } else {
@@ -120,13 +120,18 @@ public class SuggestionServiceImpl implements SuggestionService {
         for (Task task : loaded.values()) {
             Optional<TeamClient.InternalMember> member = roles.computeIfAbsent(task.getTeamId(),
                     team -> teamClient.findMember(team, actor.userId()));
-            member.filter(TeamClient.InternalMember::isOwner).ifPresent(owner -> ownerTeams.add(task.getTeamId()));
+            // Không còn là thành viên, kể cả chủ trì: báo NOT_FOUND cho việc đó, không lộ việc của nhóm khác.
+            if (member.isEmpty()) {
+                continue;
+            }
+            if (member.get().isOwner()) {
+                ownerTeams.add(task.getTeamId());
+            }
             if (actor.userId().equals(task.getMeetingHostId()) || ownerTeams.contains(task.getTeamId())) {
                 visible.add(task.getId());
-            } else if (member.isPresent()) {
+            } else {
                 throw new BusinessException(ErrorCode.FORBIDDEN, "Only the host or team owner can review");
             }
-            // Không là thành viên, không là chủ trì: báo NOT_FOUND cho việc đó, không lộ việc của nhóm khác.
         }
         Map<String, Boolean> assigneeOk = new HashMap<>();
         for (Decision decision : decisions) {
@@ -245,7 +250,7 @@ public class SuggestionServiceImpl implements SuggestionService {
             Instant dueAt = edits.getDueAt() == null ? null : edits.getDueAt().truncatedTo(ChronoUnit.MICROS);
             if (!Objects.equals(dueAt, task.getDueAt())) {
                 record(task, "dueAt", text(task.getDueAt()), text(dueAt), me, now);
-                task.setDueAt(dueAt);
+                task.changeDueAt(dueAt);
             }
         }
         if (edits.isPrioritySet() && edits.getPriority() != task.getPriority()) {

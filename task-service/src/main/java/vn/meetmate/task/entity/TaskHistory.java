@@ -66,7 +66,22 @@ public class TaskHistory {
     }
 
     public static TaskHistory status(UUID taskId, String oldValue, String newValue, UUID changedBy, Instant at) {
-        return entry(taskId, HistoryKind.STATUS_CHANGED, "status", oldValue, newValue, changedBy, at);
+        return status(taskId, oldValue, newValue, null, changedBy, at);
+    }
+
+    /** note là lý do mở lại hoặc hủy (UC-TASK-05 A1, A2). */
+    public static TaskHistory status(UUID taskId, String oldValue, String newValue, String note, UUID changedBy,
+                                     Instant at) {
+        TaskHistory history = entry(taskId, HistoryKind.STATUS_CHANGED, "status", oldValue, newValue, changedBy, at);
+        history.note = note;
+        return history;
+    }
+
+    /** Ghi chú tiến độ, không đổi trạng thái (UC-TASK-05 A3). */
+    public static TaskHistory note(UUID taskId, String note, UUID changedBy, Instant at) {
+        TaskHistory history = entry(taskId, HistoryKind.NOTE, null, null, null, changedBy, at);
+        history.note = note;
+        return history;
     }
 
     private static TaskHistory entry(UUID taskId, HistoryKind kind, String field, String oldValue, String newValue,
