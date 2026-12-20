@@ -60,6 +60,40 @@ public class AiClient {
         return job;
     }
 
+    /**
+     * GET /internal/recordings/{recordingId}?userId= (UC-MEET-10 bước 5). ai-service trả 404 cả khi bản ghi thuộc
+     * người khác, nên 404 thành RECORDING_NOT_READY (E4). Lỗi khác thành AI_SERVICE_UNAVAILABLE.
+     */
+    public Recording recording(UUID recordingId, UUID userId) {
+        Recording recording;
+        try {
+            recording = client.get()
+                    .uri(uri -> uri.path("/internal/recordings/{recordingId}").queryParam("userId", userId)
+                            .build(recordingId))
+                    .retrieve().body(Recording.class);
+        } catch (RestClientResponseException error) {
+            int status = error.getStatusCode().value();
+            if (status == 404) {
+                throw notReady();
+            }
+            log.warn("ai-service recording lookup returned {}", status);
+            throw unavailable();
+        } catch (RestClientException | IllegalStateException error) {
+            log.warn("ai-service unavailable: {}", error.getClass().getSimpleName());
+            throw unavailable();
+        }
+        if (recording == null || !recordingId.equals(recording.recordingId()) || recording.status() == null
+                || recording.ownerId() == null || recording.teamId() == null || recording.durationSeconds() == null) {
+            log.error("Invalid recording response from ai-service for recording {}", recordingId);
+            throw unavailable();
+        }
+        return recording;
+    }
+
+    public static BusinessException notReady() {
+        return new BusinessException(ErrorCode.RECORDING_NOT_READY, "Recording is not ready for this user");
+    }
+
     private static BusinessException unavailable() {
         return new BusinessException(ErrorCode.AI_SERVICE_UNAVAILABLE, "AI service unavailable");
     }
@@ -69,4 +103,15 @@ public class AiClient {
     /** ProcessingJob của ai-service; JobStatus là ProcessingStatus trừ NOT_STARTED. */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record ProcessingJob(UUID meetingId, ProcessingStatus status, Integer reprocessCount, Instant updatedAt) {}
+
+    /** Recording của ai-service. USED là đã gắn với một cuộc họp, không dùng lại được. */
+    public enum RecordingStatus {
+        READY,
+        USED
+    }
+
+    /** Recording (ai-service-openapi.yaml). durationSeconds tối đa 14400 (V08). */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Recording(UUID recordingId, UUID ownerId, UUID teamId, RecordingStatus status, Integer durationSeconds,
+                            Long sizeBytes, String format, UUID meetingId) {}
 }

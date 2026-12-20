@@ -34,7 +34,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ErrorResponse> handleBusiness(BusinessException error, HttpServletRequest request) {
         ErrorCode code = error.getErrorCode();
-        return ResponseEntity.status(code.httpStatus()).body(new ErrorResponse(code.name(), error.getMessage(),
+        return ResponseEntity.status(error.getHttpStatus()).body(new ErrorResponse(code.name(), error.getMessage(),
                 Instant.now(), request.getRequestURI(), null, error.getExtra()));
     }
 

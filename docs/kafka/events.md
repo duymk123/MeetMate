@@ -512,7 +512,7 @@ Trường dùng chung `participants[]` trong `meeting.started` và `meeting.ende
 | `captureMode` | enum | Có | Thêm `IMPORT` |
 | `llmMode` | enum | Có | Giá trị đã chụp (BR-SUM-06) |
 | `startedAt` | date-time | Có | Với `IMPORT` là thời điểm cuộc họp thật diễn ra |
-| `endedAt` | date-time | Có | |
+| `endedAt` | date-time | Có | Với `IMPORT` là `startedAt` cộng thời lượng file, không quá lúc tạo cuộc họp |
 | `endReason` | enum | Có | `HOST_ENDED`, `MAX_DURATION`, `IMPORTED`, `HOST_REMOVED` (chủ trì rời nhóm khi cuộc họp đang diễn ra) |
 | `transcriptRetentionDays` | integer | Có | Đã chụp (C13) |
 | `agenda` | string[] | Có | Rỗng nếu không có |
@@ -1053,6 +1053,7 @@ Trường dùng chung để notification-service chọn người nhận, có tro
 | Consumer | notification-service: `TASK_DUE_SOON` hoặc `TASK_OVERDUE` trong app và email cho người phụ trách. `TASK_OVERDUE` báo thêm `meetingHostId`, hoặc `createdBy` |
 | Key | `taskId` |
 | Điều kiện phát | Việc `OPEN` hoặc `IN_PROGRESS`, có hạn và người phụ trách. `task.due-soon` khi còn tối đa 24 giờ; `task.overdue` khi vừa quá hạn. Mỗi giá trị `dueAt` phát tối đa một lần mỗi loại (V13) |
+| Ghi chú | Đặt cờ đã nhắc không tăng `version` của việc, nên `taskVersion` là version hiện tại. Người đang sửa việc không bị `CONCURRENT_UPDATE` vì lần nhắc |
 
 | Trường | Kiểu | Bắt buộc | Mô tả |
 |---|---|---|---|

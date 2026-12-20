@@ -399,7 +399,7 @@ public class MeetingServiceImpl implements MeetingService {
     }
 
     /** BR-MEET-02, UC-MEET-01 E2: mọi người được mời trừ chủ trì phải là thành viên hiện tại. */
-    private static void requireTeamMembers(List<UUID> inviteeIds, Map<UUID, InternalMember> members, UUID hostId) {
+    static void requireTeamMembers(List<UUID> inviteeIds, Map<UUID, InternalMember> members, UUID hostId) {
         List<UUID> notMembers = inviteeIds.stream().distinct()
                 .filter(id -> !id.equals(hostId) && !members.containsKey(id))
                 .toList();
@@ -655,7 +655,7 @@ public class MeetingServiceImpl implements MeetingService {
         return clock.instant().truncatedTo(ChronoUnit.MICROS);
     }
 
-    private static String normalizeKey(String key) {
+    static String normalizeKey(String key) {
         if (key == null || key.isBlank()) {
             return null;
         }
@@ -677,7 +677,7 @@ public class MeetingServiceImpl implements MeetingService {
         }
     }
 
-    private static String displayName(InternalMember member) {
+    static String displayName(InternalMember member) {
         String name = member == null || member.displayName() == null ? "" : member.displayName().strip();
         return name.length() <= DISPLAY_NAME_MAX ? name : name.substring(0, DISPLAY_NAME_MAX);
     }
