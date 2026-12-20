@@ -33,10 +33,10 @@ Xong khi test consumer qua và gửi message mẫu vào Kafka thấy việc mấ
 
 ### NEN-TASK-02 API nội bộ tasks
 
-`GET /internal/tasks?meetingId=` trả việc của một cuộc họp. meeting-service gọi khi xuất biên bản (UC-SUM-06).
+`GET /internal/tasks?meetingId=` trả việc của một cuộc họp. meeting-service gọi khi xuất biên bản (UC-SUM-06). ai-service nhận riêng tiêu đề và trạng thái các việc đã xử lý khi trích xuất lại (UC-SUM-04 A1).
 
 - [x] Endpoint trả đúng schema trong task-service-openapi.yaml
-- [x] Chỉ nhận token `client_credentials` của meeting-service, service khác bị 403
+- [x] Chỉ nhận token `client_credentials` của meeting-service và ai-service. Phân biệt dữ liệu theo bên gọi, chặn token người dùng và service khác
 - [x] Test controller cho cuộc họp có việc, không có việc, bên gọi sai
 
 Xong khi `.\mvnw.cmd -pl task-service verify` qua.
@@ -83,3 +83,4 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | 2026-12-20 | Duy | DUY-35 | `GET /admin/tasks/stats?period=` (`AdminTaskController`, `TaskStatsServiceImpl`), hai câu đếm gom theo trạng thái và nguồn. Cách đếm ghi trong OpenAPI |
 | 2026-12-20 | Duy | NEN-TASK-02, DUY-34, DUY-35 | Kiểm: `DueReminderServiceImplTest` 5 và `TaskStatsServiceImplTest` 2 chạy trên H2 với outbox thật, `InternalAndAdminControllerTest` 5. `.\mvnw.cmd -pl task-service verify` qua 75 test. Chưa chạy với MySQL và Kafka thật vì Docker Desktop đang tắt |
 | 2026-12-20 | Duy | NEN-TASK-02, DUY-34, DUY-35 | Mở PR #30 vào `main` |
+| 2026-12-20 | Nam | NAM-09, NEN-TASK-02 | Cập nhật `GET /internal/tasks` theo phạm vi đã duyệt. SVC_AI nhận title, status của OPEN, IN_PROGRESS, DONE, REJECTED và CANCELLED. SVC_MEETING giữ nguyên bảng việc xuất biên bản. `.\mvnw.cmd -pl task-service verify` qua 77 test. Chạy JAR với MySQL, Kafka và ai-service để kiểm tạo và thay gợi ý. Dùng JWT thử và giả lập Keycloak, team-service, LLM. Cần Duy review thay đổi quyền nội bộ. |

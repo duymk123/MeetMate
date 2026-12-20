@@ -19,6 +19,7 @@ import vn.meetmate.task.common.StatsPeriod;
 import vn.meetmate.task.common.TaskStatus;
 import vn.meetmate.task.config.SecurityConfig;
 import vn.meetmate.task.config.SecurityProperties;
+import vn.meetmate.task.dto.response.ExtractionTaskResponse;
 import vn.meetmate.task.dto.response.PersonRef;
 import vn.meetmate.task.dto.response.TaskStatsResponse;
 import vn.meetmate.task.dto.response.TaskSummaryResponse;
@@ -87,8 +88,21 @@ class InternalAndAdminControllerTest {
     }
 
     @Test
-    void otherCallersCannotReadInternalTasks() throws Exception {
+    void aiGetsOnlyTitlesAndStatuses() throws Exception {
+        when(queries.extractionTasks(MEETING)).thenReturn(
+                List.of(new ExtractionTaskResponse("Việc đã loại", TaskStatus.REJECTED)));
         mvc.perform(get("/internal/tasks").param("meetingId", MEETING.toString()).with(service("SVC_AI")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].title").value("Việc đã loại"))
+                .andExpect(jsonPath("$[0].status").value("REJECTED"))
+                .andExpect(jsonPath("$[0].*").value(org.hamcrest.Matchers.hasSize(2)));
+    }
+
+    @Test
+    void otherCallersCannotReadInternalTasks() throws Exception {
+        mvc.perform(get("/internal/tasks").param("meetingId", MEETING.toString()))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get("/internal/tasks").param("meetingId", MEETING.toString()).with(service("SVC_TEAM")))
                 .andExpect(status().isForbidden());
         mvc.perform(get("/internal/tasks").param("meetingId", MEETING.toString()).with(user(BusinessRole.USER)))
                 .andExpect(status().isForbidden());

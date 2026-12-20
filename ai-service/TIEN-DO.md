@@ -4,7 +4,7 @@
 |---|---|
 | Người phụ trách | Nam |
 | Nhánh | `dev/nam` |
-| Tài liệu | [04-transcript.md](../docs/use-cases/04-transcript.md), [05-minutes.md](../docs/use-cases/05-minutes.md), [ai-service-openapi.yaml](../docs/api/ai-service-openapi.yaml), [docs/ai](../docs/ai), [docs/database/ai](../docs/database/ai), [docs/kafka/events.md](../docs/kafka/events.md) |
+| Tài liệu | [04-transcript.md](../docs/use-cases/04-transcript.md), [05-minutes.md](../docs/use-cases/05-minutes.md), [ai-service-openapi.yaml](../docs/api/ai-service-openapi.yaml), [06-task.md](../docs/use-cases/06-task.md), [docs/ai](../docs/ai), [docs/database/ai](../docs/database/ai), [docs/kafka/events.md](../docs/kafka/events.md) |
 
 File này ghi phần code đã làm của service. Link PR, kết quả review và ngày merge vẫn ghi ở file chia việc trên Google Sheet. Cách cập nhật file này ở mục "Cập nhật file tiến độ" của [WORKFLOW.md](../WORKFLOW.md).
 
@@ -63,8 +63,8 @@ Mã việc lấy theo file chia việc. Cột "Cần nền" là việc nền ph�
 | NAM-04 | UC-TRANS-02 | Xem lại bản phiên âm, nghe lại đoạn audio | 2 | Đang làm | NEN-AI-03 (phần lưu audio); NEN-MEET-02 |
 | NAM-07 | UC-TRANS-03 | Tìm kiếm trong bản phiên âm | 3 | Đang làm | NEN-MEET-02 (`/viewable`) |
 | NAM-08 | UC-SUM-01 | Tự động tạo tóm tắt sau họp | 3 | Đang làm | NEN-AI-03 |
-| NAM-09 | UC-TASK-01 | Tự động trích xuất công việc từ cuộc họp | 3 | Chưa bắt đầu | NEN-AI-03 |
-| NAM-10 | UC-SUM-04 | Tạo lại tóm tắt | 3 | Chưa bắt đầu | NEN-AI-03 |
+| NAM-09 | UC-TASK-01 | Tự động trích xuất công việc từ cuộc họp | 3 | Đang làm | NEN-AI-03, NEN-TASK-02 (trích xuất lại) |
+| NAM-10 | UC-SUM-04 | Tạo lại tóm tắt | 3 | Đang làm | NEN-AI-03 |
 | NAM-13 | UC-TRANS-04 | Sửa lỗi phiên âm, gán tên người nói | 5 | Chưa bắt đầu | |
 | NAM-14 | UC-MEET-10 | Nhập file ghi âm có sẵn để xử lý | 5 | Chưa bắt đầu | NEN-AI-03 (phần lưu audio) |
 | NAM-15 | UC-SUM-07 | Hỏi đáp về nội dung cuộc họp dựa trên phiên âm | 5 | Chưa bắt đầu | NEN-AI-03 |
@@ -89,3 +89,5 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | 2026-12-19 | Nam | NAM-04, NEN-AI-03 | Kiểm quyền meeting internal cho segments, speakers và audio. Cắt WAV đúng đoạn, ký URL tối đa 5 phút và dọn object tạm. Đã chạy `alembic upgrade head`, `python -m pytest -q` (22 test qua với MySQL, Kafka, Whisper, S3rver và HTTP meeting giả lập), kiểm thêm hai luồng nói cùng lúc bằng `pytest tests/test_playback.py` và cắt WAV nhập bằng FFmpeg trong Docker. Chưa thử với MinIO và meeting-service thật. Phần LLM và prompt của NEN-AI-03 chưa làm. |
 | 2026-12-20 | Nam | NAM-07 | Tìm trong một cuộc họp và các cuộc họp được xem của nhóm qua `/internal/meetings/viewable`. Kiểm quyền, dấu tiếng Việt, ký tự tổ hợp, giới hạn 500 đoạn và phân trang theo cuộc họp. Chạy `alembic upgrade head` và `python -m pytest -q` với `NAM07_TEST_DB_URL` trỏ tới MySQL riêng. 24 test qua, gồm 4 test NAM-07. Bỏ qua 2 test audio cần Kafka và S3. Kiểm HTTP meeting-service bằng MockTransport. |
 | 2026-12-20 | Nam | NAM-08, NEN-AI-03 | Tạo job từ meeting.ended, phiên âm bù, xử lý luồng trộn và file nhập, prompt v1, LLM theo chế độ đã chụp, chia phần, kiểm bằng chứng, outbox. Sau tóm tắt chuyển EXTRACTING chờ NAM-09. Chạy `alembic upgrade head` và `python -m pytest -q --ignore=tests/test_summary_kafka.py` trên MySQL riêng (35 qua, bỏ qua 2 test audio). `python -m pytest -q tests/test_summary_kafka.py` qua trên Kafka và MySQL riêng. HTTP LLM, STT và đọc audio trong test mới dùng giả lập. Chưa thử với meeting-service và notification-service thật. |
+| 2026-12-20 | Nam | NAM-09 | Worker xử lý EXTRACTING, kiểm schema và lời gốc, gộp tối đa 30 gợi ý, lưu ai_results và outbox actionitems.extracted cùng trạng thái COMPLETED. Khi lỗi giữ biên bản và phát EXTRACTION_FAILED. `alembic upgrade head`, `python -m pytest -q --ignore=tests/test_summary_kafka.py -rs` qua 52 test, bỏ qua 2 test audio thiếu WAV và S3. `python -m pytest -q tests/test_summary_kafka.py` qua trên broker và MySQL riêng. |
+| 2026-12-20 | Nam | NAM-09, NAM-10 (UC-SUM-04 A1) | Đã nối `POST /internal/meetings/{meetingId}/reprocess` với worker và `GET /internal/tasks` khi yêu cầu trích xuất lại. Thử với task-service Java, MySQL, Kafka thật và dữ liệu sprint-3. Lần đầu tạo 4 gợi ý, sau khi đặt 1 OPEN và 1 REJECTED, lần sau chỉ thay 2 SUGGESTED. Dùng JWT thử, giả lập Keycloak, team-service, LLM và bên gọi meeting-service. Chưa thử từ SCR-13 qua Gateway. |

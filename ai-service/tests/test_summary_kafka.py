@@ -2,6 +2,7 @@
 import asyncio
 import json
 import os
+from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 from uuid import uuid4
@@ -26,6 +27,10 @@ DB = os.getenv("NAM08_TEST_DB_URL")
 def test_summary_kafka(monkeypatch):
     async def post(self, url, **kwargs):
         reply = dict(overview="Tổng hợp", decisions=[], topics=[], openIssues=[])
+        if kwargs["json"]["response_format"]["json_schema"]["name"] == "extraction":
+            reply = {"items": [dict(title="Soạn tài liệu", description=None, priority="MEDIUM",
+                                    assignee="P2", assigneeName="Minh", evidence=["S001"], quote="mẫu mẫu",
+                                    dueDate=None, dueText=None, dueTime=None, confidence=0.85)]}
         return httpx.Response(200, request=httpx.Request("POST", url),
                               json={"choices": [{"message": {"content": json.dumps(reply)}}]})
 
@@ -38,7 +43,7 @@ async def check():
     sessions = async_sessionmaker(engine)
     settings = Settings(_env_file=None, llm_internal_model="test", llm_internal_base_url="http://local.test/v1")
     publisher = OutboxPublisher(sessions, BOOTSTRAP, 0.2)
-    consumer = AIOKafkaConsumer("summary.generated", "processing.failed", "processing.progressed",
+    consumer = AIOKafkaConsumer("actionitems.extracted", "summary.generated", "processing.failed", "processing.progressed",
                                 bootstrap_servers=BOOTSTRAP, group_id=None, auto_offset_reset="earliest",
                                 enable_auto_commit=False)
     producer = AIOKafkaProducer(bootstrap_servers=BOOTSTRAP)
@@ -49,7 +54,8 @@ async def check():
         event = json.loads((Path(__file__).resolve().parents[2] / "docs/kafka/samples/meeting.ended.json")
                            .read_text(encoding="utf8"))
         ok, short = str(uuid4()), str(uuid4())
-        event.update(meetingId=ok, messageId=str(uuid4()), llmMode="INTERNAL")
+        event.update(meetingId=ok, messageId=str(uuid4()), llmMode="INTERNAL",
+                     endedAt=datetime.now(timezone.utc).isoformat())
         async with sessions.begin() as db:
             await snapshot(db, event, 1)
             await db.execute(text("""INSERT INTO transcript_segments
@@ -69,10 +75,15 @@ async def check():
                 assert message.key.decode() == data["meetingId"]
                 assert message.topic == data["eventType"]
                 received.append((data["meetingId"], data.get("status") or data.get("reason") or message.topic))
-                if len(received) == 7:
+                if message.topic == "actionitems.extracted":
+                    assert data["teamId"] == event["teamId"] and data["hostId"] == event["hostId"]
+                    assert data["items"][0]["suggestedAssigneeId"] == event["participants"][1]["userId"]
+                    assert data["items"][0]["quote"] == "mẫu mẫu"
+                if len(received) == 9:
                     break
         assert sorted(received) == sorted([(ok, "PENDING"), (ok, "SUMMARIZING"), (ok, "EXTRACTING"),
-                                             (ok, "summary.generated"), (short, "PENDING"),
+                                             (ok, "summary.generated"), (ok, "actionitems.extracted"),
+                                             (ok, "COMPLETED"), (short, "PENDING"),
                                              (short, "SUMMARIZING"), (short, "INSUFFICIENT_CONTENT")])
     finally:
         for task in tasks:

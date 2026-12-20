@@ -60,4 +60,4 @@ Luật `OPEN` không sang thẳng `DONE` (BR-TASK-05) nằm ở code, vì CHECK 
 | `TaskSummary`, `TaskDetail` | `tasks`; `overdue` tính lúc đọc từ `due_at` và `status`; tên người lấy từ auth-service |
 | `TaskSource` | `task_sources`, cộng `meeting_title`, `meeting_started_at` của `tasks` |
 | `TaskHistoryEntry` | `task_history` |
-| `/internal/tasks?meetingId=` | `tasks` theo `idx_tasks_meeting`, cho meeting-service ghép `actionItemIds` vào biên bản |
+| `/internal/tasks?meetingId=` | `tasks` theo `idx_tasks_meeting`, meeting-service lấy bảng việc để xuất biên bản, ai-service lấy tiêu đề và trạng thái của việc đã xử lý cho lần trích xuất lại |
