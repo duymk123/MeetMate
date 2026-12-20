@@ -10,6 +10,7 @@ from sqlalchemy import text
 
 from app.live.store import now, snapshot, utc
 from app.messaging import topics
+from app.summary.jobs import enqueue
 from app.messaging.outbox import claim
 
 log = logging.getLogger(__name__)
@@ -44,7 +45,7 @@ def envelope(topic, key, raw):
         if topic == topics.MEETING_ENDED:
             utc(event["endedAt"])
             if (type(event["transcriptRetentionDays"]) is not int
-                    or event["endReason"] not in {"HOST_ENDED", "MAX_DURATION", "IMPORTED"}
+                    or event["endReason"] not in {"HOST_ENDED", "MAX_DURATION", "IMPORTED", "HOST_REMOVED"}
                     or not all(isinstance(event[k], list) for k in ("agenda", "bookmarks", "pauses"))):
                 raise ValueError("INVALID_EVENT")
         elif topic == topics.MEETING_STARTED:
@@ -99,6 +100,8 @@ async def apply_event(sessions, event):
                     ended_at=:end,updated_at=:at WHERE meeting_id=:m"""),
                     dict(m=meeting, state=state, v=latest["meeting_version"], end=end, at=now()))
                 if state == "ENDED":
+                    if topic == topics.MEETING_ENDED and version == latest["meeting_version"]:
+                        await enqueue(db, event)
                     await db.execute(text("""UPDATE audio_streams SET status='CLOSED',close_code=4410,
                         closed_at=:end,updated_at=:at WHERE meeting_id=:m AND status='OPEN'"""),
                         dict(m=meeting, end=end, at=now()))

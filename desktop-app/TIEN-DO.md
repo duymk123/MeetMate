@@ -89,6 +89,7 @@ Mã việc lấy theo file chia việc.
 |---|---|---|---|---|---|
 | NAM-04 | UC-TRANS-02 | Xem lại phiên âm và nghe từng đoạn ở SCR-08, SCR-12 | 2 | Đang làm | NEN-DESK-01, NEN-DESK-02, NEN-MEET-02, NEN-AI-03 (audio) |
 | NAM-07 | UC-TRANS-03 | Tìm phiên âm theo nhóm và trong cuộc họp ở SCR-06, SCR-12 | 3 | Đang làm | NEN-DESK-01, NEN-DESK-02, NEN-MEET-02 |
+| NAM-08 | UC-SUM-01 | Tiến độ xử lý sau họp và lý do lỗi tại SCR-08 | 3 | Đang làm | NAM-08 (ai-service), DUY-14, DUY-15 |
 | TRUONG-07 | UC-FOCUS-03 | Nhắc riêng người đang làm việc riêng | 4 | Đã merge | NEN-DESK-01 |
 
 Màn hình của use case khác do người phụ trách use case đó làm, đều cần NEN-DESK-01 và NEN-DESK-02.
@@ -123,3 +124,4 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | 2026-12-19 | Nam | NAM-03 | SCR-11 dùng API client và STOMP chung, nhận bản tạm trực tiếp qua phiên thu NEN-DESK-04. Thay hướng dẫn bindTranscriptAudio ngày 14/12 bằng subscribeAudioSession. Tại trang `/meetings/:meetingId/live`, người đã JOINED có quyền gửi audio bấm bật mic, kiểm điều khoản và trạng thái LIVE trước khi mở. Xử lý tắt mic, tạm dừng, tiếp tục, mất khung, gỡ quyền và tải lại khi nối lại. Đã chạy `npm --prefix desktop-app test` (331 test), `npm --prefix desktop-app run lint` và `npm --prefix desktop-app run build`. Test SCR-11 dùng mic, REST, STOMP và server audio giả lập. Chưa thử từ phòng họp thật. |
 | 2026-12-19 | Nam | NAM-04 | SCR-08 và SCR-12 tại `/meetings/:meetingId` hiển thị phiên âm theo thời gian, bookmark và mốc tạm dừng. Lọc nhiều người, cuộn tới bằng chứng, sao chép toàn bộ, nghe WAV qua nguồn MinIO trong CSP. Đã chạy `npm --prefix desktop-app test` (347 test qua), `npm --prefix desktop-app run lint` và `npm --prefix desktop-app run build`. Test giao diện dùng REST giả lập, chưa nghe thử trên Electron với MinIO thật. |
 | 2026-12-20 | Nam | NAM-07 | SCR-06 tìm phiên âm theo nhóm, phân trang và mở đúng đoạn trên SCR-12. SCR-12 tô đậm kết quả, chuyển trước và sau, kết hợp lọc người nói. Đã chạy `npm --prefix desktop-app test` (349 test qua), `npm --prefix desktop-app run lint` và `npm --prefix desktop-app run build`. Test giao diện dùng REST giả lập. |
+| 2026-12-20 | Nam | NAM-08 | SCR-08 lấy tiến độ qua GET /meetings/{id}/minutes, cập nhật phiên âm sau khi xử lý và hiển thị lý do lỗi. Chạy `npm --prefix desktop-app test` (351 test qua với REST giả lập), `npm --prefix desktop-app run lint` và `npm --prefix desktop-app run build`. |

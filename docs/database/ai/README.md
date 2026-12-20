@@ -99,7 +99,7 @@ erDiagram
 |---|---|---|
 | `ai_settings` | Cấu hình LLM, STT, prompt, thời gian lưu audio | Một dòng `global` |
 | `prompt_templates` | Prompt theo phiên bản | Seed `summary-v1`, `extraction-v1` trong migration |
-| `meeting_contexts` | Bản chụp cuộc họp và mốc xóa | Tạo từ `meeting.started`; cuộc họp nhập tạo từ `meeting.ended` |
+| `meeting_contexts` | Bản chụp cuộc họp và mốc xóa, gồm cả participants và bookmarks từ meeting.ended (migration 0003_summary) | Tạo từ `meeting.started`; cuộc họp nhập tạo từ `meeting.ended` |
 | `audio_streams` | Kết nối `/ws/audio` của từng máy | Mỗi người tối đa một luồng mở |
 | `audio_state_boundaries` | Mốc tạm dừng, tiếp tục và kết thúc để lọc khung gửi lại | Khóa theo cuộc họp và phiên bản. Có thể nhận sự kiện trước `meeting.started` |
 | `audio_chunks` | Khúc audio trên MinIO | `transcribed = FALSE` là phần chờ phiên âm bù |
