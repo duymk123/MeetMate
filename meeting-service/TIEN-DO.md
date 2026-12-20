@@ -61,11 +61,11 @@ Mã việc lấy theo file chia việc. Cột "Cần nền" là việc nền ph�
 | DUY-08 | UC-MEET-06 | Bắt đầu cuộc họp | 2 | Đã merge | |
 | DUY-09 | UC-MEET-07 | Tạm dừng, tiếp tục ghi âm | 2 | Đã merge | |
 | DUY-10 | UC-MEET-09 | Kết thúc cuộc họp | 2 | Đã merge | |
-| DUY-13 | UC-MEET-08 | Đánh dấu thời điểm quan trọng | 3 | Chờ review | |
-| DUY-14 | UC-SUM-01 | Tự động tạo tóm tắt sau họp | 3 | Chờ review | |
-| DUY-15 | UC-SUM-02 | Xem biên bản | 3 | Chưa bắt đầu | |
-| DUY-16 | UC-SUM-03 | Chỉnh sửa biên bản | 3 | Chưa bắt đầu | |
-| DUY-17 | UC-SUM-04 | Tạo lại tóm tắt | 3 | Chưa bắt đầu | |
+| DUY-13 | UC-MEET-08 | Đánh dấu thời điểm quan trọng | 3 | Đã merge | |
+| DUY-14 | UC-SUM-01 | Tự động tạo tóm tắt sau họp | 3 | Đã merge | |
+| DUY-15 | UC-SUM-02 | Xem biên bản | 3 | Đang làm | |
+| DUY-16 | UC-SUM-03 | Chỉnh sửa biên bản | 3 | Đang làm | |
+| DUY-17 | UC-SUM-04 | Tạo lại tóm tắt | 3 | Đang làm | |
 | DUY-18 | UC-SUM-05 | Phát hành biên bản | 3 | Chưa bắt đầu | |
 | DUY-28 | UC-FOCUS-01 | Bật, tắt và cấu hình giám sát cho cuộc họp | 4 | Chưa bắt đầu | |
 | DUY-31 | UC-MEET-10 | Nhập file ghi âm có sẵn để xử lý | 5 | Chưa bắt đầu | |
@@ -100,3 +100,7 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | 2026-12-19 | Duy | DUY-13 | API bookmark `GET`, `POST`, `DELETE /api/v1/meetings/{id}/bookmarks` (`BookmarkController`, `BookmarkServiceImpl`, entity `MeetingBookmark`). POST khóa cuộc họp FOR UPDATE, cần cuộc họp `LIVE`, người gọi `JOINED`, tối đa 100 (`BOOKMARK_LIMIT_REACHED` mới trong `ErrorCode`). `offsetMs` tính từ `startedAt`, note rỗng lưu null. Xóa chỉ bookmark của mình, trước khi cuộc họp kết thúc; bookmark của người khác trả 404. Không thêm khi `PAUSED`, không phát Kafka, không đẩy STOMP. Kiểm: `BookmarkServiceImplTest` 8 test, `BookmarkControllerTest` 7 test |
 | 2026-12-19 | Duy | DUY-14 | `AiEventsListener` nghe `processing.progressed`, `summary.generated`, `processing.failed`; `AiResultServiceImpl` claim `processed_events` trong cùng transaction. Trạng thái job chỉ ghi khi `sequence` lớn hơn `processing_sequence` (`MeetingRepository.updateProcessing`, tăng `version`), map thêm 3 cột `processing_*` vào `Meeting`; không chép `reprocessCount`. `summary.generated`: lần đầu tạo `minutes` DRAFT (`expires_at` theo `minutes_retention_days`), mỗi `generation` thêm một phiên bản AI, giữ nguyên PUBLISHED. `INSUFFICIENT_CONTENT` tạo biên bản rỗng. Cuộc họp không có hoặc chưa ENDED đi DLQ. Kiểm: `AiEventsListenerTest` 2 test với message mẫu, `AiResultServiceImplTest` 8 test; `.\mvnw.cmd -pl meeting-service verify` qua 194 test; jar khởi động được trên MySQL 8.4 trong container tạm (Flyway, schema validate, JPQL mới). Chưa chạy với Kafka thật và ai-service thật, vì ai-service chưa phát các topic này |
 | 2026-12-19 | Duy | DUY-13, DUY-14 | Mở PR #22 vào `main` |
+| 2026-12-20 | Duy | DUY-15 | `GET /minutes`, `/minutes/versions`, `/minutes/versions/{n}` (`MinutesController`, `MinutesServiceImpl`). Người được mời thấy phiên bản mới nhất; người không được mời chỉ thấy bản đã phát hành, sau khi hỏi team-service là thành viên nhóm (V10). Chưa có biên bản thì `minutes` null kèm `processing`. `purged_at` khác null trả 410 `MINUTES_EXPIRED`. `transcriptAvailable` tính từ `ended_at` cộng `transcript_retention_days`. `actionItemIds` tạm trả rỗng, chờ NEN-TASK-02 (người dùng đồng ý) |
+| 2026-12-20 | Duy | DUY-16 | `PUT /minutes`: chủ trì, biên bản `DRAFT`, khóa `minutes` FOR UPDATE, `baseVersionNumber` khác phiên bản mới nhất trả `CONCURRENT_UPDATE` (null khi biên bản rỗng), thêm phiên bản nguồn `HOST`. `POST /minutes/reopen` (UC-SUM-03 A2): `PUBLISHED` về `DRAFT`, giữ `published_version_number` |
+| 2026-12-20 | Duy | DUY-17 | `POST /minutes/regenerate`: khóa cuộc họp FOR UPDATE, kiểm ENDED, V11 (`reprocess_count` map vào `Meeting`), job `COMPLETED` hoặc `FAILED` (NOT_STARTED cũng trả `PROCESSING_IN_PROGRESS`), phiên âm còn. `AiClient` gọi `POST /internal/meetings/{id}/reprocess`; 409, 410 giữ nghĩa, lỗi khác thành `AI_SERVICE_UNAVAILABLE` và không tính vào V11. Thêm 5 mã lỗi. Kiểm: `MinutesServiceImplTest` 16, `MinutesControllerTest` 10, `AiClientTest` 3 test; `.\mvnw.cmd -pl meeting-service verify` qua 223 test. Chưa khởi động jar trên MySQL vì Docker Desktop đang tắt; chưa chạy với ai-service thật vì NAM-10 chưa có `/reprocess` |
+| 2026-12-20 | Duy | DUY-13, DUY-14 | PR #22 đã merge vào `main` |

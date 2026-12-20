@@ -12,7 +12,13 @@ import java.util.UUID;
 
 public interface MinutesRepository extends JpaRepository<Minutes, UUID> {
 
-    /** Khóa biên bản (FOR UPDATE) trước khi thêm phiên bản, để số phiên bản tăng đúng một (BR-SUM-03). */
+    /** uk_minutes_meeting: mỗi cuộc họp tối đa một biên bản. */
+    Optional<Minutes> findByMeetingId(UUID meetingId);
+
+    /**
+     * Khóa biên bản (FOR UPDATE) trước khi thêm phiên bản hoặc đổi trạng thái, để số phiên bản tăng đúng một
+     * (BR-SUM-03) và lần lưu của chủ trì không chen giữa lúc AI thêm phiên bản.
+     */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select m from Minutes m where m.meetingId = :meetingId")
     Optional<Minutes> findByMeetingIdForUpdate(@Param("meetingId") UUID meetingId);

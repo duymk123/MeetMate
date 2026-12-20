@@ -32,12 +32,22 @@ public enum ErrorCode {
     HOST_NOT_JOINED(409),
     /** UC-MEET-08: tối đa 100 bookmark một cuộc họp. */
     BOOKMARK_LIMIT_REACHED(409),
+    /** UC-SUM-04 E1: đã tạo lại đủ 5 lần (V11). */
+    REPROCESS_LIMIT_REACHED(409),
+    /** UC-SUM-04 E2: job AI của cuộc họp đang chạy hoặc chưa được tạo. */
+    PROCESSING_IN_PROGRESS(409),
+    /** UC-SUM-02 E2: biên bản đã bị xóa theo thời gian lưu. */
+    MINUTES_EXPIRED(410),
+    /** UC-SUM-04 E3: phiên âm đã hết thời gian lưu. */
+    TRANSCRIPT_EXPIRED(410),
     RATE_LIMITED(429),
     INTERNAL_ERROR(500),
     /** Service phụ thuộc tạm thời không phản hồi. */
     SERVICE_UNAVAILABLE(503),
     /** team-service timeout, 5xx hoặc không kết nối được (UC-MEET-01 E4). */
-    TEAM_SERVICE_UNAVAILABLE(503);
+    TEAM_SERVICE_UNAVAILABLE(503),
+    /** UC-SUM-04 E4: ai-service không nhận yêu cầu tạo lại; không tính vào V11. */
+    AI_SERVICE_UNAVAILABLE(503);
 
     private final int httpStatus;
 

@@ -32,6 +32,7 @@ public record MinutesContent(@NotNull @Size(max = 1000) String overview,
 
     @Override
     public String toString() {
-        return "MinutesContent[topics=" + topics.size() + ", decisions=" + decisions.size() + "]";
+        return "MinutesContent[topics=" + (topics == null ? 0 : topics.size()) + ", decisions="
+                + (decisions == null ? 0 : decisions.size()) + "]";
     }
 }
