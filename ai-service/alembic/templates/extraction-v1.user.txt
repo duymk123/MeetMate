@@ -1,0 +1,35 @@
+Cuộc họp: {{meetingTitle}}
+Ngày họp: {{meetingDate}}, múi giờ {{timezone}}
+
+Lịch để tính hạn:
+{{calendar}}
+
+Chương trình họp:
+{{agenda}}
+
+Người tham gia:
+{{participants}}
+
+Việc đã có của cuộc họp này, không ghi lại:
+{{existingTasks}}
+
+<phien_am>
+{{transcript}}
+</phien_am>
+
+Liệt kê việc cần làm theo schema:
+{
+  "items": [{
+    "title": "string",
+    "description": "string hoặc null",
+    "assignee": "P1 hoặc null",
+    "assigneeName": "string hoặc null",
+    "dueText": "string hoặc null",
+    "dueDate": "YYYY-MM-DD hoặc null",
+    "dueTime": "HH:MM hoặc null",
+    "priority": "LOW | MEDIUM | HIGH",
+    "evidence": ["S001"],
+    "quote": "string",
+    "confidence": 0.0
+  }]
+}

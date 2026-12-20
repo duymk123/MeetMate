@@ -1,0 +1,29 @@
+Cuộc họp: {{meetingTitle}}
+Ngày họp: {{meetingDate}}
+
+Chương trình họp:
+{{agenda}}
+
+Người tham gia:
+{{participants}}
+
+Đánh dấu của người họp:
+{{bookmarks}}
+
+Dưới đây là bản tóm tắt của từng phần cuộc họp, theo thứ tự thời gian. Gộp chúng thành một biên bản:
+- Nối các chủ đề trùng nhau giữa hai phần liền kề, gộp ý trùng.
+- Một đề xuất ở phần trước được chốt ở phần sau thì là quyết định, bỏ khỏi vấn đề còn mở.
+- Giữ nguyên mã đoạn trong "evidence". Chỉ dùng mã có trong các bản tóm tắt phần. Không thêm ý không có trong các bản tóm tắt phần.
+- Viết "overview" mới cho cả cuộc họp.
+
+<tom_tat_phan>
+{{partSummaries}}
+</tom_tat_phan>
+
+Trả về JSON theo schema:
+{
+  "overview": "string",
+  "topics": [{ "title": "string", "points": [{ "text": "string", "evidence": ["S001"] }], "evidence": ["S001"] }],
+  "decisions": [{ "text": "string", "evidence": ["S001"] }],
+  "openIssues": [{ "text": "string", "mentioned": ["P1"] }]
+}

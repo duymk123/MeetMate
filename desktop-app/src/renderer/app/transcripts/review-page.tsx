@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { Bookmark, Copy, Pause, Play } from 'lucide-react'
@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ApiError } from '@/lib/api/errors'
-import { reviewApi, searchApi, transcriptPage, type RestLine } from '@/lib/api/transcripts'
+import { reviewApi, searchApi, transcriptPage, type RestLine, type Processing } from '@/lib/api/transcripts'
 import { formatDateTime, formatOffset as clock } from '@/lib/format'
 import { Highlight, SearchBox } from './search'
 
@@ -51,6 +51,50 @@ function failure(error: unknown) {
   return 'Chưa tải được phiên âm. Hãy kiểm tra kết nối.'
 }
 
+const progress: Record<Processing['status'], string> = {
+  NOT_STARTED: 'Đang chờ xử lý sau họp',
+  PENDING: 'Đang chờ xử lý sau họp',
+  TRANSCRIBING: 'Đang hoàn tất phiên âm',
+  SUMMARIZING: 'Đang tạo tóm tắt',
+  EXTRACTING: 'Đã tạo tóm tắt · Đang trích xuất công việc',
+  COMPLETED: 'Đã xử lý xong',
+  FAILED: 'Chưa thể hoàn tất xử lý',
+}
+
+const reasons: Record<string, string> = {
+  INSUFFICIENT_CONTENT: 'Phiên âm chưa đủ 50 từ để tự động tạo tóm tắt.',
+  LLM_UNAVAILABLE: 'Dịch vụ tóm tắt chưa sẵn sàng.',
+  LLM_MODE_UNAVAILABLE: 'Chế độ AI của cuộc họp chưa được cấu hình.',
+  TRANSCRIPTION_FAILED: 'Không thể hoàn tất phiên âm.',
+  EXTRACTION_FAILED: 'Đã tạo tóm tắt nhưng chưa trích xuất được công việc.',
+}
+
+function ProcessingStatus({ id }: { id: string }) {
+  const client = useQueryClient()
+  const previous = useRef<Processing['status'] | undefined>(undefined)
+  const query = useQuery({
+    queryKey: ['meeting-processing', id],
+    queryFn: ({ signal }) => reviewApi.processing(id, signal),
+    gcTime: 0, retry: false,
+    refetchInterval: q => q.state.error || ['COMPLETED', 'FAILED'].includes(q.state.data?.status ?? '') ? false : 5000,
+  })
+  const status = query.data?.status
+  useEffect(() => {
+    if (status && previous.current && previous.current !== status &&
+        ['SUMMARIZING', 'EXTRACTING', 'COMPLETED', 'FAILED'].includes(status)) {
+      void client.invalidateQueries({ queryKey: ['transcript-review', id] })
+    }
+    previous.current = status
+  }, [client, id, status])
+  if (query.isPending) return <Skeleton className="h-6 w-56" />
+  if (query.isError || !status) return <p>Chưa tải được tiến độ.{' '}
+    <Button variant="outline" disabled={query.isFetching} onClick={() => void query.refetch()}>Thử lại</Button>
+  </p>
+  return <p role="status" className="rounded-md border border-border p-3 text-sm">
+    {status === 'FAILED' ? reasons[query.data?.failureReason ?? ''] ?? progress.FAILED : progress[status]}
+  </p>
+}
+
 export function ReviewPage() {
   const { meetingId = '' } = useParams()
   const [params] = useSearchParams()
@@ -69,6 +113,7 @@ export function ReviewPage() {
       <p className="text-sm text-muted-foreground">Chi tiết cuộc họp{meeting.startedAt && ' · ' + formatDateTime(meeting.startedAt)}</p>
       <h1 className="text-2xl font-semibold">{meeting.title}</h1>
     </header>
+    {meeting.status === 'ENDED' && <ProcessingStatus key={meetingId} id={meetingId} />}
     {data ? <Timeline key={meetingId + '/' + params.get('segmentId')} id={meetingId} data={data} target={params.get('segmentId')} /> :
       <p>Phiên âm xem lại sẽ có khi cuộc họp kết thúc.{' '}
         {['LIVE', 'PAUSED'].includes(meeting.status) &&

@@ -153,8 +153,13 @@ class AudioStore:
     async def save(self, stream, frames):
         chunks = []
         async with self.sessions.begin() as db:
-            await locked_context(db, stream.meeting, shared=True)
+            context = await locked_context(db, stream.meeting, shared=True)
             ack = await self.state(db, stream)
+            if context["status"] == "ENDED":
+                stage = await db.scalar(text("SELECT status FROM processing_jobs WHERE meeting_id=:m"),
+                                        {"m": stream.meeting})
+                if stage and stage != "PENDING":
+                    return ack, []
             changes = await boundaries(db, stream.meeting)
             groups = []
             for f in frames:

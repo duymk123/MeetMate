@@ -47,7 +47,16 @@ export const searchApi = {
     api<TeamSearch>('/transcripts/search', { query: { teamId, q, page }, signal }),
 }
 
+export type Processing = {
+  status: 'NOT_STARTED' | 'PENDING' | 'TRANSCRIBING' | 'SUMMARIZING' | 'EXTRACTING' | 'COMPLETED' | 'FAILED'
+  failureReason?: string | null
+}
+
 export const reviewApi = {
+  processing: async (id: string, signal: AbortSignal) => {
+    const result = await api<{ processing: Processing }>('/meetings/' + encodeURIComponent(id) + '/minutes', { signal })
+    return result.processing
+  },
   meeting: (id: string, signal: AbortSignal) => api<Meeting>('/meetings/' + encodeURIComponent(id), { signal }),
   bookmarks: (id: string, signal: AbortSignal) =>
     api<Bookmark[]>('/meetings/' + encodeURIComponent(id) + '/bookmarks', { signal }),

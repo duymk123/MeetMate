@@ -28,6 +28,7 @@ const get = vi.fn(async (url: URL) => {
       page: { totalElements: 2, totalPages: 2, number: page, size: 1 },
     })
   }
+  if (path.endsWith('/minutes')) return Response.json({ processing })
   if (path.endsWith('/meetings/m')) return Response.json({ title: 'Họp tuần', status, pauses: [{ pausedAtMs: 2000, resumedAtMs: 2500 }] })
   if (path.endsWith('/bookmarks')) return Response.json([{ bookmarkId: 'b', offsetMs: 500, note: 'Mở đầu' }])
   if (path.endsWith('/speakers')) return Response.json([{ label: 'SPEAKER_1', displayName: 'Hà' }])
@@ -41,7 +42,9 @@ const get = vi.fn(async (url: URL) => {
     : { segments: [second], hasMore: false })
 })
 
+let processing: { status: string; failureReason?: string }
 beforeEach(() => {
+  processing = { status: 'COMPLETED' }
   vi.stubEnv('VITE_API_BASE_URL', 'http://gateway.test')
   setAccessToken({ accessToken: 'test', expiresIn: 3600 })
   vi.stubGlobal('fetch', get)
@@ -61,6 +64,19 @@ function open() {
     <Routes><Route path="/meetings/:meetingId" element={<ReviewPage />} /></Routes>
   </MemoryRouter></Providers>)
 }
+
+it('hiển thị tiến độ tạo tóm tắt khi cuộc họp đã kết thúc', async () => {
+  processing = { status: 'SUMMARIZING' }
+  open()
+  await screen.findByText('Đang tạo tóm tắt')
+})
+
+it('giải thích lý do không đủ nội dung và vẫn đọc được phiên âm', async () => {
+  processing = { status: 'FAILED', failureReason: 'INSUFFICIENT_CONTENT' }
+  open()
+  await screen.findByText('Phiên âm chưa đủ 50 từ để tự động tạo tóm tắt.')
+  await screen.findByText('Câu đầu')
+})
 
 function search(q: string) {
   fireEvent.change(screen.getByRole('searchbox'), { target: { value: q } })

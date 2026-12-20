@@ -49,6 +49,8 @@ CREATE TABLE meeting_contexts (
   status VARCHAR(10) NOT NULL,                -- LIVE, PAUSED, ENDED
   started_at DATETIME(6) NOT NULL,
   ended_at DATETIME(6) NULL,
+  participants JSON NULL,
+  bookmarks JSON NULL,
   agenda JSON NULL,                           -- từ meeting.ended, đưa vào prompt tóm tắt
   recording_id CHAR(36) NULL,                 -- chỉ với IMPORT
   transcript_retention_days INT NULL,         -- từ meeting.ended

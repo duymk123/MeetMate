@@ -38,6 +38,9 @@ class Settings(BaseSettings):
 
     # C04: để trống thì chức năng LLM trả LLM_UNAVAILABLE.
     llm_provider: str = ""
+    llm_context_tokens: int = Field(default=16384, ge=2048)
+    llm_output_tokens: int = Field(default=2048, ge=256)
+    summary_chunk_overlap_segments: int = Field(default=2, ge=0)
     llm_model: str = ""
     llm_api_key: str = ""
     llm_internal_base_url: str = ""
