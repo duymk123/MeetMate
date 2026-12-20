@@ -1,19 +1,23 @@
 """ai-service: STT, phiên âm, tóm tắt, trích xuất công việc, hỏi đáp (SYSTEM-OVERVIEW mục 6).
 
-Phase 1 chỉ có khung: cấu hình, xác minh JWT, format lỗi, migration, outbox. Router nghiệp vụ thêm theo phase.
+Router audio, consumer sự kiện cuộc họp và publisher outbox dùng chung vòng đời của ứng dụng.
 """
 import asyncio
-import contextlib
 import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
 from app import errors
-from app.api import health
+from app.api import audio, health, transcripts
 from app.config import get_settings
 from app.db import SessionLocal, engine
 from app.messaging.outbox import OutboxPublisher
+from app.live.events import consume
+from app.live.meeting import MeetingClient
+from app.live.playback import clean_playback
+from app.live.speech import SpeechEngine
+from app.live.store import AudioObjects, AudioStore
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s [%(name)s] %(message)s")
 
@@ -23,13 +27,20 @@ async def lifespan(app: FastAPI):
     settings = get_settings()
     publisher = OutboxPublisher(SessionLocal, settings.kafka_bootstrap_servers,
                                 settings.outbox_publish_interval_seconds)
+    app.state.meetings = MeetingClient(settings)
+    app.state.sessions = SessionLocal
+    app.state.audio_store = AudioStore(SessionLocal, AudioObjects(settings))
+    app.state.speech = SpeechEngine(settings)
     task = asyncio.create_task(publisher.run(), name="outbox-publisher")
+    consumer = asyncio.create_task(consume(SessionLocal, settings.kafka_bootstrap_servers), name="meeting-consumer")
+    cleanup = asyncio.create_task(clean_playback(app.state.audio_store.objects), name="playback-cleanup")
     try:
         yield
     finally:
-        task.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await task
+        for job in (consumer, task, cleanup):
+            job.cancel()
+        await asyncio.gather(consumer, task, cleanup, return_exceptions=True)
+        await app.state.meetings.http.aclose()
         await publisher.close()
         await engine.dispose()
 
@@ -38,3 +49,5 @@ app = FastAPI(title="MeetMate ai-service", version="0.1.0", lifespan=lifespan,
               docs_url=None, redoc_url=None, openapi_url=None)
 errors.install(app)
 app.include_router(health.router)
+app.include_router(audio.router)
+app.include_router(transcripts.router)

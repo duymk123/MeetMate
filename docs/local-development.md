@@ -224,11 +224,26 @@ Chạy ai-service bằng GPU dễ nhất là trong Docker, thêm file compose b�
 docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build
 ```
 
-Docker Desktop dùng GPU qua WSL 2 với driver NVIDIA trên Windows, không cần cài CUDA riêng. Kiểm Docker thấy GPU:
+Docker Desktop dùng GPU qua WSL 2 với driver NVIDIA trên Windows. Image ai-service dùng PyTorch 2.5.1, CUDA 12.4 và cuDNN 9. Kiểm ngay trong container đang chạy từ thư mục gốc repo:
 
 ```powershell
-docker run --rm --gpus all nvidia/cuda:12.4.1-base-ubuntu22.04 nvidia-smi
+$gpu = @('compose', '-f', 'docker-compose.yml', '-f', 'docker-compose.gpu.yml')
+docker @gpu exec -T ai-service nvidia-smi
+docker @gpu exec -T ai-service python -c "import torch, ctranslate2; from app.config import get_settings; s=get_settings(); print(s.stt_device, s.stt_compute_type, s.diarization_device); assert s.stt_device == 'cuda' and torch.cuda.is_available() and torch.backends.cudnn.is_available() and ctranslate2.get_cuda_device_count() > 0; print(torch.cuda.get_device_name(0), torch.version.cuda, torch.backends.cudnn.version())"
+Invoke-RestMethod http://localhost:8087/actuator/health
 ```
+
+Kết quả mong đợi là tên GPU, phiên bản CUDA, cuDNN và trạng thái `UP`. Để kiểm riêng image khi chưa có MinIO hoặc Keycloak, chạy khối sau rồi dùng lại các lệnh kiểm ở trên. Chế độ này chỉ dành cho kiểm tra GPU bằng file cục bộ. Khi kiểm luồng họp thật cần đủ các service phụ thuộc.
+
+```powershell
+$gpu = @('compose', '-f', 'docker-compose.yml', '-f', 'docker-compose.gpu.yml')
+docker @gpu up -d --wait ai-db kafka
+docker @gpu up -d kafka-init
+docker @gpu wait kafka-init
+docker @gpu up -d --build --no-deps ai-service
+```
+
+Để kiểm cả bước suy luận, chạy [bài đo STT tiếng Việt](ai/evaluation.md#chạy-lại-từ-gốc-repo-bằng-powershell). Lần đầu tải trọng số vào volume `ai_models`.
 
 Chạy ai-service ngoài Docker bằng GPU cần thêm thư viện cuBLAS và cuDNN 9 cho CUDA 12 theo hướng dẫn của faster-whisper, và PyTorch bản CUDA cho pyannote. Cách này chỉ dùng khi cần debug ai-service trong IDE.
 
@@ -237,6 +252,15 @@ Khi chạy STT:
 - Cắm sạc. Chạy pin thì GPU laptop bị giới hạn công suất.
 - Tắt bớt ứng dụng đang dùng GPU (trình duyệt nhiều tab, ứng dụng chat có tăng tốc phần cứng). Xem cột GPU Memory trong `nvidia-smi`.
 - Lỗi `CUDA out of memory`: đặt `DIARIZATION_DEVICE=cpu` để pyannote chạy CPU, hoặc giảm `STT_MODEL`.
+
+### Xem lại phiên âm và nghe audio (NAM-04)
+
+Mở `/meetings/{meetingId}` trong desktop với tài khoản được mời vào cuộc họp đã kết thúc. Thêm `?segmentId={segmentId}` để cuộn đến đoạn bằng chứng. Nút **Nghe** chỉ xin URL khi bấm. Sau khi URL hết hạn, bấm lại để lấy URL mới.
+
+- `MINIO_ENDPOINT` là địa chỉ ai-service đọc và ghi object trong mạng Docker. `MINIO_PUBLIC_ENDPOINT` là địa chỉ ký URL, mặc định `http://localhost:9000`. Đặt cùng nguồn với `VITE_MINIO_PUBLIC_URL` lúc build desktop. Khi chạy trên máy khác, dùng địa chỉ máy chủ mà desktop truy cập được.
+- Đoạn trực tiếp dùng PCM mono 16 kHz. Nghe lại file nhập cần `ffmpeg` trong PATH của ai-service, image Docker đã có sẵn. File WAV tạm trong `meetmate-audio/playback/` được quét dọn mỗi phút theo mốc hết hạn. Không đưa URL ký vào log hay ảnh chụp lỗi.
+- Trong `ai-service`, chạy `python -m pytest tests/test_playback.py -q`. Để chạy cả bài tích hợp, dùng MySQL thử riêng, đặt `DB_URL` trỏ tới đó rồi chạy `python -m alembic upgrade head`. Đặt `NAM04_TEST_DB_URL` bằng `DB_URL`, `NAM04_TEST_S3` trỏ tới MinIO thử và cấu hình `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`. Bài kiểm tạo bucket tên ngẫu nhiên rồi dọn bucket đó.
+- Từ gốc repo chạy `npm --prefix desktop-app test -- review-page csp.test` để kiểm SCR-12 và chính sách nguồn phát audio.
 
 ### Máy demo
 

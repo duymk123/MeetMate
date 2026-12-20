@@ -101,6 +101,7 @@ erDiagram
 | `prompt_templates` | Prompt theo phiên bản | Seed `summary-v1`, `extraction-v1` trong migration |
 | `meeting_contexts` | Bản chụp cuộc họp và mốc xóa | Tạo từ `meeting.started`; cuộc họp nhập tạo từ `meeting.ended` |
 | `audio_streams` | Kết nối `/ws/audio` của từng máy | Mỗi người tối đa một luồng mở |
+| `audio_state_boundaries` | Mốc tạm dừng, tiếp tục và kết thúc để lọc khung gửi lại | Khóa theo cuộc họp và phiên bản. Có thể nhận sự kiện trước `meeting.started` |
 | `audio_chunks` | Khúc audio trên MinIO | `transcribed = FALSE` là phần chờ phiên âm bù |
 | `recordings` | File nhập, gồm cả phiên tải lên | Trạng thái bên dưới |
 | `recording_upload_parts` | Phần đã nhận của multipart upload | `receivedParts` trong `Upload` |

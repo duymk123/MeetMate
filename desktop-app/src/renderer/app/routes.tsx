@@ -15,6 +15,8 @@ import { RootLayout } from '@/app/layouts/root-layout'
 import { ProfilePage } from '@/app/settings/profile-page'
 import { TeamsPage } from '@/app/teams/teams-page'
 import { TeamDetailPage } from '@/app/teams/team-detail-page'
+import { LiveTranscriptPage } from '@/app/live/live-transcript-page'
+import { ReviewPage } from '@/app/transcripts/review-page'
 import { TeamSettingsPage } from '@/app/teams/team-settings-page'
 
 // Bảng route của app. Thêm màn hình theo AGENTS.md: route khách vào nhánh GuestOnly,
@@ -48,6 +50,8 @@ export const routes: RouteObject[] = [
               { index: true, element: <Navigate to="/teams" replace /> },
               { path: 'teams', element: <TeamsPage /> },
               { path: 'teams/:teamId', element: <TeamDetailPage /> },
+              { path: 'meetings/:meetingId/live', element: <LiveTranscriptPage /> },
+              { path: 'meetings/:meetingId', element: <ReviewPage /> },
               { path: 'teams/:teamId/settings', element: <TeamSettingsPage /> },
               { path: 'meetings/:meetingId/focus-report', element: <MeetingFocusReportPage /> },
               { path: 'meetings/:meetingId/focus-report/:userId', element: <ParticipantFocusPage /> },

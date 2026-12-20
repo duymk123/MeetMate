@@ -1,0 +1,204 @@
+import { useQuery } from '@tanstack/react-query'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router'
+import { Bookmark, Copy, Pause, Play } from 'lucide-react'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
+import { ApiError } from '@/lib/api/errors'
+import { reviewApi, transcriptPage, type RestLine } from '@/lib/api/transcripts'
+import { formatDateTime } from '@/lib/format'
+
+function clock(ms: number) {
+  const s = Math.floor(ms / 1000)
+  return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(n => String(n).padStart(2, '0')).join(':')
+}
+
+async function loadReview(id: string, signal: AbortSignal) {
+  const meeting = await reviewApi.meeting(id, signal)
+  if (meeting.status !== 'ENDED') return { meeting, data: null }
+  const [bookmarks, labels, first] = await Promise.all([
+    reviewApi.bookmarks(id, signal), reviewApi.speakers(id, signal), transcriptPage(id, 0, signal),
+  ])
+  const lines = [...first.segments]
+  let page = first
+  let from = 0
+  while (page.hasMore) {
+    if (page.nextFromMs == null || page.nextFromMs <= from) throw new Error('Mốc phân trang không hợp lệ')
+    from = page.nextFromMs
+    page = await transcriptPage(id, from, signal)
+    lines.push(...page.segments)
+  }
+  const names = new Map(labels.filter(l => l.displayName).map(l => ['label:' + l.label, l.displayName]))
+  const speakers = new Map<string, string>()
+  for (const line of lines) {
+    const key = line.speaker.speakerKey
+    speakers.set(key, names.get(key) ?? line.speaker.displayName)
+  }
+  const marks = [
+    ...bookmarks.map(b => ({ id: b.bookmarkId, at: b.offsetMs, label: b.note || 'Đánh dấu', icon: Bookmark })),
+    ...(meeting.pauses ?? []).map(p => ({
+      id: 'pause-' + p.pausedAtMs, at: p.pausedAtMs, icon: Pause,
+      label: p.resumedAtMs == null ? 'Tạm dừng' : 'Tạm dừng đến ' + clock(p.resumedAtMs),
+    })),
+  ]
+  return { meeting, data: { lines, speakers, marks, audioEnd: first.audioExpiresAt, textEnd: first.transcriptExpiresAt } }
+}
+
+type Review = NonNullable<Awaited<ReturnType<typeof loadReview>>['data']>
+
+function failure(error: unknown) {
+  if (error instanceof ApiError) {
+    if (error.code === 'TRANSCRIPT_EXPIRED') return 'Phiên âm đã hết hạn lưu.'
+    if ([403, 404].includes(error.status)) return 'Không tìm thấy cuộc họp hoặc bạn không có quyền xem.'
+  }
+  return 'Chưa tải được phiên âm. Hãy kiểm tra kết nối.'
+}
+
+export function ReviewPage() {
+  const { meetingId = '' } = useParams()
+  const [params] = useSearchParams()
+  const review = useQuery({
+    queryKey: ['transcript-review', meetingId],
+    queryFn: ({ signal }) => loadReview(meetingId, signal),
+    gcTime: 0, staleTime: 0, retry: false,
+  })
+  if (review.isPending) return <Skeleton className="h-64" aria-label="Đang tải phiên âm" />
+  if (review.isError) return <div role="alert" className="space-y-3">
+    <p>{failure(review.error)}</p><Button onClick={() => void review.refetch()}>Thử lại</Button>
+  </div>
+  const { meeting, data } = review.data
+  return <section className="mx-auto max-w-4xl space-y-5">
+    <header>
+      <p className="text-sm text-muted-foreground">Chi tiết cuộc họp{meeting.startedAt && ' · ' + formatDateTime(meeting.startedAt)}</p>
+      <h1 className="text-2xl font-semibold">{meeting.title}</h1>
+    </header>
+    {data ? <Timeline key={meetingId + '/' + params.get('segmentId')} id={meetingId} data={data} target={params.get('segmentId')} /> :
+      <p>Phiên âm xem lại sẽ có khi cuộc họp kết thúc.{' '}
+        {['LIVE', 'PAUSED'].includes(meeting.status) &&
+          <Link className="underline" to="live">Xem phiên âm trực tiếp</Link>}
+      </p>}
+  </section>
+}
+
+function Timeline({ id, data, target }: { id: string; data: Review; target: string | null }) {
+  const { lines, speakers, marks, audioEnd, textEnd } = data
+  const [selected, select] = useState<string[]>([])
+  const [playing, play] = useState<{ id: string; url: string } | null>(null)
+  const [busy, setBusy] = useState('')
+  const [deleted, setDeleted] = useState<string | null>(null)
+  const [blocked, block] = useState('')
+  const pending = useRef<AbortController | null>(null)
+  const evidence = useRef<HTMLLIElement>(null)
+  useEffect(() => () => pending.current?.abort(), [])
+  useEffect(() => {
+    if (target) evidence.current?.scrollIntoView?.({ block: 'center' })
+  }, [target, data])
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const next = [audioEnd, textEnd].map(value => value ? Date.parse(value) : 0).filter(t => t > now)
+    if (!next.length) return
+    const delay = Math.min(2_000_000_000, Math.max(1, Math.min(...next) - Date.now()))
+    const timer = setTimeout(() => setNow(Date.now()), delay)
+    return () => clearTimeout(timer)
+  }, [now, audioEnd, textEnd])
+  const audioGone = deleted !== null || (audioEnd && Date.parse(audioEnd) <= now)
+  const unavailable = audioGone || lines.every(line => line.audioAvailable === false)
+  const visible = lines.filter(line => !selected.length || selected.includes(line.speaker.speakerKey))
+  const entries = [
+    ...visible.map(line => ({ at: line.startMs, line })),
+    ...marks.map(mark => ({ at: mark.at, mark })),
+  ].sort((a, b) => a.at - b.at)
+
+  async function listen(line: RestLine) {
+    pending.current?.abort()
+    const request = new AbortController()
+    pending.current = request
+    play(null)
+    setBusy(line.segmentId)
+    try {
+      const result = await reviewApi.audio(id, line.segmentId, request.signal)
+      if (!request.signal.aborted) play({ id: line.segmentId, url: result.url })
+    } catch (error) {
+      if (request.signal.aborted) return
+      if (error instanceof ApiError && error.code === 'AUDIO_EXPIRED') {
+        setDeleted(typeof error.body?.deletedAt === 'string' ? error.body.deletedAt : audioEnd ?? '')
+      } else if (error instanceof ApiError && [403, 404, 410].includes(error.status)) {
+        block(failure(error))
+      } else toast.error('Chưa tải được âm thanh. Hãy thử lại.')
+    } finally {
+      if (!request.signal.aborted) setBusy('')
+    }
+  }
+
+  async function copyAll() {
+    const text = lines.map(l => '[' + clock(l.startMs) + '] ' + speakers.get(l.speaker.speakerKey) + ': ' + l.text)
+    try {
+      await navigator.clipboard.writeText(text.join('\n'))
+      toast.success('Đã sao chép toàn bộ phiên âm.')
+    } catch {
+      toast.error('Không thể ghi vào bộ nhớ tạm.')
+    }
+  }
+
+  if (blocked) return <p role="alert">{blocked}</p>
+  if (textEnd && Date.parse(textEnd) <= now) return <p role="alert">Phiên âm đã hết hạn lưu.</p>
+  if (!lines.length) return <p>Chưa có đoạn phiên âm.</p>
+  const deletedAt = deleted || audioEnd
+  return <div className="space-y-4">
+    <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
+      <h2 className="text-lg font-semibold">Phiên âm <span className="text-sm font-normal text-muted-foreground">· {visible.length} đoạn</span></h2>
+      <Button size="sm" variant="outline" onClick={() => void copyAll()}><Copy />Sao chép toàn bộ</Button>
+    </div>
+    <div className="space-y-1 text-sm text-muted-foreground">
+      {unavailable ? <p>Audio đã bị xóa{deletedAt ? ' ngày ' + formatDateTime(deletedAt) : ''}.</p>
+        : audioEnd && <p>Audio được lưu đến {formatDateTime(audioEnd)}.</p>}
+      {textEnd && <p>Phiên âm được lưu đến {formatDateTime(textEnd)}.</p>}
+    </div>
+    <div role="group" aria-label="Lọc theo người nói" className="flex flex-wrap gap-2">
+      <Button size="sm" variant={selected.length ? 'outline' : 'default'} aria-pressed={!selected.length}
+        onClick={() => select([])}>Tất cả</Button>
+      {[...speakers].map(([key, name]) => <Button size="sm" key={key}
+        variant={selected.includes(key) ? 'default' : 'outline'} aria-pressed={selected.includes(key)}
+        onClick={() => {
+          pending.current?.abort()
+          setBusy('')
+          play(null)
+          select(keys => keys.includes(key) ? keys.filter(k => k !== key) : [...keys, key])
+        }}>{name}</Button>)}
+    </div>
+    {target && !lines.some(l => l.segmentId === target) && <p role="status">Không tìm thấy đoạn được dẫn.</p>}
+    <ol aria-label="Dòng thời gian phiên âm" className="divide-y rounded-lg border">
+      {entries.map(entry => {
+        if ('mark' in entry) {
+          const { mark } = entry
+          return <li key={mark.id} className="flex items-center gap-3 bg-muted/50 px-4 py-2 text-sm">
+            <span className="tabular-nums">{clock(mark.at)}</span><mark.icon size={15} />{mark.label}
+          </li>
+        }
+        const { line } = entry
+        const name = speakers.get(line.speaker.speakerKey)
+        const at = clock(line.startMs)
+        const active = target === line.segmentId
+        return <li key={line.segmentId} ref={active ? evidence : undefined} aria-current={active || undefined}
+          className="space-y-2 p-4 aria-current:bg-accent">
+          <div className="flex items-start gap-4">
+            <span className="pt-0.5 text-sm tabular-nums text-muted-foreground">{at}</span>
+            <div className="min-w-0 flex-1">
+              <strong className="text-sm">{name}</strong>
+              <p className={line.lowConfidence ? 'text-muted-foreground' : ''}>{line.text}</p>
+            </div>
+            {!unavailable && line.audioAvailable !== false &&
+              <Button variant="ghost" size="sm" aria-label={'Nghe ' + name + ' lúc ' + at}
+                disabled={busy === line.segmentId} onClick={() => void listen(line)}>
+                <Play />{busy === line.segmentId ? 'Đang tải…' : 'Nghe'}
+              </Button>}
+          </div>
+          {!unavailable && playing?.id === line.segmentId && <audio controls autoPlay key={playing.url} src={playing.url}
+            className="w-full" aria-label={'Audio lúc ' + at}
+            onError={() => { play(null); toast.error('Không thể phát audio. Bấm Nghe để lấy liên kết mới.') }} />}
+        </li>
+      })}
+    </ol>
+  </div>
+}

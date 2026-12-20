@@ -1,13 +1,17 @@
 # syntax=docker/dockerfile:1
 # Build: docker build -t meetmate/ai-service ./ai-service
-# Phase 1 dùng image slim, chạy CPU. Phase 2 (STT trên GPU, C16) đổi base sang image có CUDA runtime và cuDNN.
-FROM python:3.11-slim
+# C16: cùng phiên bản PyTorch với requirements.txt. Compose mặc định vẫn dùng CPU.
+FROM pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtime
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /app
+ENV LD_LIBRARY_PATH=/opt/conda/lib:/opt/conda/lib/python3.11/site-packages/nvidia/cublas/lib:/opt/conda/lib/python3.11/site-packages/nvidia/cudnn/lib:${LD_LIBRARY_PATH}
+RUN apt-get update && apt-get install -y --no-install-recommends libsndfile1 ffmpeg && rm -rf /var/lib/apt/lists/*
 COPY requirements.txt .
 RUN --mount=type=cache,target=/root/.cache/pip pip install -r requirements.txt
+# Wheel ninja 1.11.1.1 trong image gốc có nhãn manylinux bị pip check từ chối.
+RUN --mount=type=cache,target=/root/.cache/pip pip install --only-binary=:all: ninja==1.13.0 && pip check
 COPY alembic.ini .
 COPY alembic ./alembic
 COPY app ./app

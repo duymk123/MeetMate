@@ -31,6 +31,7 @@ class Settings(BaseSettings):
     team_service_url: str = "http://localhost:8082"
 
     minio_endpoint: str = "localhost:9000"
+    minio_public_endpoint: str = ""
     minio_access_key: str = "meetmate"
     minio_secret_key: str = "meetmate_dev_password"
     minio_audio_bucket: str = "meetmate-audio"
@@ -42,7 +43,7 @@ class Settings(BaseSettings):
     llm_internal_base_url: str = ""
     llm_internal_model: str = ""
 
-    # C16: STT trên GPU RTX 3050 4 GB. Phase 1 chưa nạp model.
+    # C16: nạp model khi có tiếng nói. Compose GPU đặt stt_device=cuda.
     stt_model: str = "small"
     stt_device: str = "cpu"
     stt_compute_type: str = "int8"
