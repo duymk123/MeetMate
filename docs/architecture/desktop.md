@@ -270,9 +270,9 @@ notification-service ghi `notifications.link` theo bảng này. Thêm loại th�
 | `meetings/{meetingId}` | SCR-08 chi tiết, SCR-10 khi cuộc họp `LIVE`, SCR-12 khi đã kết thúc | `MEETING_SCHEDULED`, `MEETING_UPDATED`, `MEETING_CANCELLED`, `MEETING_REMINDER`, `MEETING_STARTED`, `PROCESSING_FAILED` |
 | `meetings/{meetingId}/minutes` | SCR-13 | `MINUTES_DRAFT_READY`, `MINUTES_PUBLISHED` |
 | `meetings/{meetingId}/task-suggestions` | SCR-14 | `TASKS_SUGGESTED` |
-| `meetings/{meetingId}/focus-report` | SCR-16 | `FOCUS_REPORT_READY`, `FOCUS_DISPUTE_SUBMITTED` |
+| `meetings/{meetingId}/focus-report` | SCR-16 | `FOCUS_REPORT_READY` cho chủ trì, `FOCUS_DISPUTE_SUBMITTED` |
 | `tasks/{taskId}` | SCR-15 chi tiết | `TASK_ASSIGNED`, `TASK_DONE`, `TASK_DUE_SOON`, `TASK_OVERDUE` |
-| `focus/me` | SCR-17 | `FOCUS_DISPUTE_RESOLVED` |
+| `focus/me` | SCR-17 | `FOCUS_REPORT_READY` cho người có cảnh báo (BR-FOCUS-04, UC-FOCUS-06), `FOCUS_DISPUTE_RESOLVED` |
 | `notifications` | SCR-18 | Mở từ tray |
 
 Renderer vẫn gọi REST kiểm quyền khi mở màn hình. Link chỉ là điều hướng.
