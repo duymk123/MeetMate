@@ -48,7 +48,7 @@ Mã việc lấy theo file chia việc. Cột "Cần nền" là việc nền ph�
 | MINH-10 | UC-TEAM-05 | Rời nhóm | 1 | Đã merge | NEN-MEET-01, NEN-TASK-01 |
 | MINH-11 | UC-TEAM-06 | Đặt chính sách giám sát mặc định và ngoại lệ ứng dụng của nhóm | 1 | Đã merge | NEN-FOCUS-01 (focus-service) |
 | MINH-12 | UC-TEAM-07 | Chọn chế độ LLM và thời gian lưu của nhóm | 1 | Đã merge | |
-| MINH-31 | UC-ADM-05 | Xem thống kê sử dụng hệ thống | 5 | Đang làm | |
+| MINH-31 | UC-ADM-05 | Xem thống kê sử dụng hệ thống | 5 | Chờ review | |
 
 UC-TEAM-07 cần `/internal/llm-modes` của ai-service. Việc đó nằm trong NAM-16 (UC-ADM-02), không phải việc nền.
 

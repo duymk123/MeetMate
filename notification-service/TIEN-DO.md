@@ -45,9 +45,9 @@ Mã việc lấy theo file chia việc. Cột "Cần nền" là việc nền ph�
 | MINH-22 | UC-SUM-01 | Tự động tạo tóm tắt sau họp | 3 | Đã merge | |
 | MINH-23 | UC-TASK-02 | Duyệt công việc gợi ý | 3 | Đã merge | |
 | MINH-26 | UC-FOCUS-04 | Gửi cảnh báo khi vi phạm kéo dài, chủ trì thấy số người mất tập trung | 4 | Đã merge | |
-| MINH-32 | UC-TASK-07 | Nhắc hạn và báo quá hạn | 5 | Đang làm | DUY-34 (task-service phát sự kiện) |
-| MINH-33 | UC-NOTI-02 | Nhận email lời mời họp, biên bản, nhắc hạn | 5 | Đang làm | |
-| MINH-34 | UC-NOTI-03 | Cấu hình kênh nhận thông báo | 5 | Đang làm | |
+| MINH-32 | UC-TASK-07 | Nhắc hạn và báo quá hạn | 5 | Chờ review | DUY-34 (task-service phát sự kiện) |
+| MINH-33 | UC-NOTI-02 | Nhận email lời mời họp, biên bản, nhắc hạn | 5 | Chờ review | |
+| MINH-34 | UC-NOTI-03 | Cấu hình kênh nhận thông báo | 5 | Chờ review | |
 
 Chi tiết phần việc của từng dòng ở cột "Phần việc cần làm" của file chia việc.
 
