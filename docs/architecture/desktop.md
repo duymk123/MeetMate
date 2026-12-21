@@ -101,8 +101,8 @@ Mọi kênh có dạng `<miền>:<việc>`. Kiểu tham số và kết quả kha
 | `auth:logout` | invoke | R → M | Không tham số | Menu tài khoản, tray |
 | `auth:token-refreshed` | event | M → R | `{ accessToken, expiresIn }` | api client, `lib/realtime` |
 | `auth:session-ended` | event | M → R | `{ reason: 'REFRESH_FAILED' \| 'ACCOUNT_DISABLED' \| 'LOGGED_OUT' }` | Về SCR-01 |
-| `focus:start` | invoke | R → M | `{ sessionId, catalogVersion, appExceptions }` | Mở phiên giám sát |
-| `focus:stop` | invoke | R → M | Không tham số | Tạm dừng, rời phòng |
+| `focus:start` | invoke | R → M | `{ sessionId, catalogVersion, appExceptions }` → `{ started: boolean }` | Mở phiên giám sát, tiếp tục sau tạm dừng |
+| `focus:stop` | invoke | R → M | Không tham số | Tạm dừng, rời phòng, đăng xuất |
 | `focus:foreground` | event | M → R | `ForegroundSample` (focus-engine.md) | Focus engine |
 | `focus:idle` | event | M → R | `{ at, idleSeconds, locked }` | Focus engine |
 | `catalog:update` | invoke | R → M | Danh mục từ `GET /focus/app-catalog` | Khi `catalogVersion` đổi |
@@ -124,6 +124,8 @@ Kênh invoke trả `{ ok: true, value }` hoặc `{ ok: false, error: { code, sta
 `file:pick-recording` trả `fileId` thay vì đường dẫn. Main giữ bảng `fileId` sang đường dẫn, nên renderer không đọc được file nào ngoài file người dùng vừa chọn. Bảng bị xóa khi tải xong hoặc app đóng.
 
 `file:pick-recording` chỉ cho đuôi mp3, wav, m4a, webm và từ chối file trên 500 MB (V08). Kiểm này để báo lỗi sớm; ai-service vẫn kiểm lại.
+
+`focus:start` trả `started` sai khi main chưa có danh mục ứng dụng đúng `catalogVersion`. Renderer tải danh mục, gọi `catalog:update` rồi gọi lại. Main chỉ đọc cửa sổ và thời gian không thao tác giữa `focus:start` và `focus:stop`; trang tải lại, trang hỏng hoặc đăng xuất thì main tự ngừng.
 
 `notify:show` chỉ hiện thông báo, renderer quyết định có gọi hay không (mục "Cửa sổ, tray, thông báo"). Main kiểm `deepLink` theo bảng ở mục "Liên kết meetmate://", link sai thì bấm vào mở SCR-18. Bấm thông báo thì main gửi `link:open` kèm `notificationId` để renderer đánh dấu đã đọc (UC-NOTI-01 bước 5). Link từ Windows và mục "Thông báo" của tray không có `notificationId`.
 
@@ -295,7 +297,7 @@ Renderer vẫn gọi REST kiểm quyền khi mở màn hình. Link chỉ là đi
 |---|---|---|
 | Refresh token | `userData/session.bin`, mã hóa DPAPI | Đăng xuất, refresh thất bại |
 | Danh mục ứng dụng và `catalogVersion` | `userData/app-catalog.json` | Có bản mới |
-| Outbox cảnh báo tập trung | `userData/focus-outbox.json` | Phiên giám sát đóng |
+| Outbox cảnh báo tập trung, chỉ có trường gửi lên server | `localStorage`, khóa `meetmate.focus.outbox` | Gửi xong, hoặc 5 phút sau khi phiên giám sát đóng, hoặc người khác đăng nhập trên máy này |
 | Phiên tải file dang dở | `localStorage` của renderer | Tải xong hoặc hết 24 giờ |
 | Cài đặt giao diện (theme, ngôn ngữ) | `localStorage` | Người dùng đổi |
 | Mic đã chọn ở SCR-10 (`deviceId` Chromium cấp cho app, không phải tên thiết bị) | `localStorage`, khóa `meetmate.audio.inputDeviceId` | Người dùng chọn mic khác hoặc mic mặc định |
@@ -317,8 +319,8 @@ src/
 │   ├── auth/auth-client.ts      # gọi /auth/desktop/* qua Gateway
 │   ├── auth/token-store.ts      # safeStorage + session.bin
 │   ├── auth/auth-manager.ts     # login, refresh có khóa, logout
-│   ├── monitor/                 # window-watcher, app-classifier, idle-watcher, warning-outbox
-│   ├── platform/win32/          # đọc cửa sổ foreground, loopback.ts (C09)
+│   ├── monitor/                 # focus-monitor (đọc cửa sổ, idle mỗi 2 giây), app-classifier, catalog-store
+│   ├── platform/win32/          # foreground-window.ts (Win32 API qua koffi), loopback.ts (C09)
 │   ├── deep-link.ts             # lấy link meetmate:// từ argv
 │   ├── link-relay.ts            # giữ link:open tới khi trang tải xong
 │   ├── tray.ts, tray-icon.ts, notifications.ts, updater.ts
@@ -340,7 +342,7 @@ src/
 | `appId` | `vn.meetmate.desktop` |
 | Ký số | Chưa có chứng chỉ ở giai đoạn đầu. Windows SmartScreen sẽ cảnh báo khi cài; tài liệu cài đặt ghi cách bỏ qua |
 | Model MediaPipe | Đóng trong `resources/`, không tải lúc chạy |
-| Module native đọc cửa sổ | Build lại theo phiên bản Electron bằng `@electron/rebuild` |
+| Module native đọc cửa sổ | `koffi`, có sẵn bản dựng Node-API cho Windows x64 nên không build lại theo phiên bản Electron, máy dev không cần Visual Studio. `electron-builder` tự để `koffi.node` ở `app.asar.unpacked` |
 | Cập nhật | `electron-updater` với provider GitHub Releases của repo. Kiểm lúc khởi động và mỗi 6 giờ. Tải nền, hỏi người dùng cài khi không ở trong cuộc họp |
 | Phiên bản | SemVer, lấy từ `package.json`. Ghi vào header `X-Client-Version` để server log được. Hiện main đã gửi; renderer gửi khi CORS của Gateway cho phép (mục "Gọi REST") |
 

@@ -1,4 +1,5 @@
 import type { AppCategory, ParticipantReportDto, SignalType, WarningDto, WarningStatus } from '@/lib/api/focus'
+import type { FocusMonitorStatus } from '@/lib/focus/monitor'
 import { formatClockTime, formatDuration } from '@/lib/format'
 
 // Chữ hiển thị của giám sát tập trung, dùng chung cho SCR-07, SCR-11, SCR-16, SCR-17.
@@ -17,6 +18,16 @@ export const SIGNAL_LABELS: Record<SignalType, string> = {
   S2_ABSENT: 'Rời khỏi máy',
   S3_NOT_LOOKING: 'Không nhìn màn hình',
   S4_IDLE_SILENT: 'Không tương tác',
+}
+
+/** Trạng thái giám sát của chính người dùng, hiện ở đầu trang và SCR-11 (FE-5). */
+export const MONITOR_STATUS_LABELS: Record<Exclude<FocusMonitorStatus, 'off'>, string> = {
+  waiting: 'Sẽ được giám sát khi cuộc họp bắt đầu',
+  opening: 'Đang bật giám sát',
+  active: 'Đang được giám sát',
+  'self-paused': 'Bạn đã tạm dừng giám sát',
+  'meeting-paused': 'Giám sát tạm dừng cùng cuộc họp',
+  error: 'Chưa bật được giám sát',
 }
 
 export const WARNING_STATUS_LABELS: Record<WarningStatus, string> = {

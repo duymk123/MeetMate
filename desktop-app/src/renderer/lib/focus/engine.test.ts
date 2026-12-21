@@ -1,11 +1,6 @@
+import type { ForegroundSample } from '@shared/ipc'
 import { describe, expect, it } from 'vitest'
-import {
-  createFocusEngine,
-  type FocusEngineEvent,
-  type FocusEnginePolicy,
-  type FocusSamples,
-  type ForegroundSample,
-} from './engine'
+import { createFocusEngine, type FocusEngineEvent, type FocusEnginePolicy, type FocusSamples } from './engine'
 
 // Kịch bản ở mục "Kiểm thử" của focus-engine.md. Thời gian tính bằng giây từ 10:00:00.
 
@@ -24,11 +19,12 @@ const MEDIUM: FocusEnginePolicy = {
 }
 
 type App = Omit<ForegroundSample, 'at'>
-const ZOOM: App = { kind: 'MEETING', category: 'MEETING', itemKey: 'zoom' }
-const YOUTUBE: App = { kind: 'RESTRICTED', category: 'VIDEO', itemKey: 'youtube' }
-const FACEBOOK: App = { kind: 'RESTRICTED', category: 'SOCIAL', itemKey: 'facebook' }
-const TEAM_EXCEPTION: App = { kind: 'ALLOWED', category: 'SOCIAL', itemKey: 'zalo' }
-const UNLISTED: App = { kind: 'UNLISTED', category: null, itemKey: null }
+const ZOOM: App = { kind: 'MEETING', category: 'MEETING', itemKey: 'zoom', matchedBy: 'PROCESS' }
+const YOUTUBE: App = { kind: 'RESTRICTED', category: 'VIDEO', itemKey: 'youtube', matchedBy: 'TITLE' }
+const FACEBOOK: App = { kind: 'RESTRICTED', category: 'SOCIAL', itemKey: 'facebook', matchedBy: 'TITLE' }
+const STEAM: App = { kind: 'RESTRICTED', category: 'GAME', itemKey: 'steam', matchedBy: 'PROCESS' }
+const TEAM_EXCEPTION: App = { kind: 'ALLOWED', category: 'SOCIAL', itemKey: 'zalo', matchedBy: 'PROCESS' }
+const UNLISTED: App = { kind: 'UNLISTED', category: null, itemKey: null, matchedBy: null }
 
 type Face = { facePresent: boolean; yaw?: number; pitch?: number }
 type Scene = {
@@ -37,6 +33,7 @@ type Scene = {
   lastInput?: (second: number) => number
   lastSpeech?: (second: number) => number | null
   face?: (second: number) => Face | null
+  micInUse?: boolean
 }
 type Seen = FocusEngineEvent & { second: number }
 
@@ -53,6 +50,7 @@ function start(policy: FocusEnginePolicy = MEDIUM) {
       idle: { at: at(sampledAt), idleSeconds: Math.floor(sampledAt - (scene.lastInput?.(sampledAt) ?? sampledAt)) },
       vision: face && { at: at(second), facePresent: face.facePresent, yaw: face.yaw ?? 0, pitch: face.pitch ?? 0 },
       lastSpeechAt: speech === null ? null : at(speech),
+      micInUse: scene.micInUse ?? true,
     }
   }
   return {
@@ -83,6 +81,7 @@ describe('S1: ứng dụng ngoài cuộc họp', () => {
         startedAt: at(0),
         appCategory: 'VIDEO',
         catalogItemKey: 'youtube',
+        confidence: 0.85,
       },
       { second: 265, type: 'NUDGE_CLEARED', signal: 'S1_OFF_MEETING_APP' },
       { second: 265, type: 'WARNING_ENDED', signal: 'S1_OFF_MEETING_APP', clientEventId: 'event-1', endedAt: at(260) },
@@ -110,7 +109,7 @@ describe('S1: ứng dụng ngoài cuộc họp', () => {
   })
 
   it('không đọc được cửa sổ hoặc mẫu cửa sổ quá cũ thì không tạo S1', () => {
-    const unknown = start().run(0, 600, { app: () => ({ kind: 'UNKNOWN', category: null, itemKey: null }) })
+    const unknown = start().run(0, 600, { app: () => ({ ...UNLISTED, kind: 'UNKNOWN' }) })
     expect(unknown).toEqual([])
     const { engine, samples } = start()
     const seen = Array.from({ length: 300 }, (_, second) =>
@@ -133,10 +132,20 @@ describe('S4: không thao tác, không nói', () => {
         startedAt: at(20),
         appCategory: null,
         catalogItemKey: null,
+        confidence: 0.6,
       },
       { second: 660, type: 'NUDGE_CLEARED', signal: 'S4_IDLE_SILENT' },
       { second: 660, type: 'WARNING_ENDED', signal: 'S4_IDLE_SILENT', clientEventId: 'event-1', endedAt: at(660) },
     ])
+  })
+
+  it('độ tin cậy: S1 theo tên tiến trình chắc hơn theo tiêu đề, S4 có mic chắc hơn không có mic', () => {
+    const confidence = (scene: Scene): number[] =>
+      start().run(0, 700, scene).flatMap((event) => (event.type === 'WARNING_RAISED' ? [event.confidence] : []))
+    expect(confidence({ app: () => STEAM })).toEqual([0.95])
+    expect(confidence({ app: () => YOUTUBE })).toEqual([0.85])
+    expect(confidence({ lastInput: () => 0 })).toEqual([0.6])
+    expect(confidence({ lastInput: () => 0, micInUse: false })).toEqual([0.4])
   })
 
   it('mốc thao tác lẻ giây không làm bộ đếm về 0', () => {
