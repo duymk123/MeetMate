@@ -41,8 +41,12 @@ export default defineConfig(({ command, mode }) => {
 
   return {
     main: {
-      // Main gọi /auth/desktop/* tới cùng Gateway với renderer (C08).
-      define: { __MEETMATE_API_BASE_URL__: JSON.stringify(process.env.VITE_API_BASE_URL) },
+      define: {
+        // Main gọi /auth/desktop/* tới cùng Gateway với renderer (C08).
+        __MEETMATE_API_BASE_URL__: JSON.stringify(process.env.VITE_API_BASE_URL),
+        // Bộ lọc mạng của main cho đúng các địa chỉ CSP cho.
+        __MEETMATE_BACKEND_ORIGINS__: JSON.stringify(Object.values(origins)),
+      },
     },
     preload: {},
     renderer: {
@@ -54,6 +58,8 @@ export default defineConfig(({ command, mode }) => {
         },
       },
       server: { host: 'localhost', port: DEV_SERVER_PORT, strictPort: true },
+      // MediaPipe nạp file WASM bằng import(), chỉ chạy trong worker dạng ES module.
+      worker: { format: 'es' },
       plugins: [react(), tailwindcss(), cspPlugin(csp)],
     },
   }

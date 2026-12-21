@@ -1,11 +1,13 @@
 import type { ForegroundSample, IdleSample } from '@shared/ipc'
 import type { AppCategory, SignalType } from '@/lib/api/focus'
+import type { HeadPose } from '@/lib/focus/head-pose'
 
 // FocusEngine (mục "Tín hiệu", "Bộ đếm và ngưỡng" của focus-engine.md). Nhận đồng hồ và mẫu tín hiệu từ ngoài, trả
 // sự kiện; không đọc cửa sổ, camera, mic, không gọi API, không ghi log. Bên gọi chạy `tick` mỗi giây với mẫu mới nhất
 // của từng nguồn. Mọi mốc là epoch ms theo cùng một đồng hồ đã hiệu chỉnh.
 
-export type VisionSample = { at: number; facePresent: boolean; yaw: number; pitch: number }
+/** Kết quả nhận diện khuôn mặt trên khung hình camera mới nhất (lib/focus/camera.ts). */
+export type VisionSample = { at: number } & HeadPose
 
 /** Mẫu mới nhất của từng nguồn; `null` khi nguồn không chạy hoặc chưa có mẫu. */
 export type FocusSamples = {
@@ -73,6 +75,9 @@ type Counter = {
   clientEventId: string | null
   /** Lúc điều kiện bắt đầu sai; chưa đủ CLEAR_AFTER_MS thì lượt đếm còn giữ. */
   falseSince: number | null
+  /** Số nhịp của lượt đếm, và số nhịp điều kiện đúng. */
+  ticks: number
+  hits: number
 }
 
 /** Bảng "Độ tin cậy" của focus-engine.md. Giá trị khởi đầu, cần đo. */
@@ -81,9 +86,10 @@ const CONFIDENCE = {
   windowTitle: 0.85,
   idleWithMic: 0.6,
   idleOnly: 0.4,
-  // S2, S3 tính theo điểm nhận diện khuôn mặt, làm cùng phần camera. Tới lúc đó hai tín hiệu này không chạy.
-  camera: 0.5,
 }
+
+/** S2, S3: tỉ lệ nhịp mà khung hình khớp điều kiện trong lượt đếm. Làm tròn 2 chữ số. */
+const hitRatio = ({ hits, ticks }: Counter): number => Math.round((hits / ticks) * 100) / 100
 
 function fresh<T extends { at: number }>(sample: T | null, now: number): T | null {
   return sample && now - sample.at <= STALE_AFTER_MS ? sample : null
@@ -123,28 +129,34 @@ export function createFocusEngine(policy: FocusEnginePolicy, newEventId: () => s
     return events
   }
 
-  /** Một nhịp của một tín hiệu. `startAt`: mốc bắt đầu nếu nhịp này mở lượt đếm mới. */
+  /**
+   * Một nhịp của một tín hiệu. `startAt`: mốc bắt đầu nếu nhịp này mở lượt đếm mới. `confidence`: độ tin cậy nếu nhịp
+   * này tới ngưỡng cảnh báo, số cố định hoặc tính từ lượt đếm.
+   */
   function advance(
     signal: SignalType,
     active: boolean,
     startAt: number,
     now: number,
-    confidence: number,
+    confidence: number | ((counter: Counter) => number),
     app: ForegroundSample | null = null,
   ): FocusEngineEvent[] {
     let counter = counters.get(signal)
     if (!active) {
       if (!counter) return []
+      counter.ticks += 1
       counter.falseSince ??= now
       return now - counter.falseSince >= CLEAR_AFTER_MS ? finish(signal, counter.falseSince) : []
     }
     const threshold = policy.thresholds[signal]
     if (!threshold) return []
     if (!counter) {
-      counter = { startedAt: startAt, nudgedAt: null, clientEventId: null, falseSince: null }
+      counter = { startedAt: startAt, nudgedAt: null, clientEventId: null, falseSince: null, ticks: 0, hits: 0 }
       counters.set(signal, counter)
     }
     counter.falseSince = null
+    counter.ticks += 1
+    counter.hits += 1
     if (counter.nudgedAt === null) {
       if (now - counter.startedAt < threshold.nudgeAfterSeconds * 1000) return []
       counter.nudgedAt = now
@@ -160,7 +172,7 @@ export function createFocusEngine(policy: FocusEnginePolicy, newEventId: () => s
         startedAt: counter.startedAt,
         appCategory: app?.category ?? null,
         catalogItemKey: app?.itemKey ?? null,
-        confidence,
+        confidence: typeof confidence === 'number' ? confidence : confidence(counter),
       },
     ]
   }
@@ -184,13 +196,13 @@ export function createFocusEngine(policy: FocusEnginePolicy, newEventId: () => s
 
       const vision = fresh(samples.vision, now)
       const absent = enabled(S2) && vision !== null && !vision.facePresent
-      events.push(...advance(S2, absent, now, now, CONFIDENCE.camera))
+      events.push(...advance(S2, absent, now, now, hitRatio))
       const turnedAway =
         enabled(S3) &&
         vision !== null &&
         vision.facePresent &&
         (Math.abs(vision.yaw) > MAX_YAW_DEGREES || Math.abs(vision.pitch) > MAX_PITCH_DEGREES)
-      events.push(...advance(S3, turnedAway, now, now, CONFIDENCE.camera))
+      events.push(...advance(S3, turnedAway, now, now, hitRatio))
 
       const idle = fresh(samples.idle, now)
       const lastActivityAt = Math.min(

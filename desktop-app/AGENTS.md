@@ -27,6 +27,7 @@ desktop-app/
 ├── electron.vite.config.ts      # build main, preload, renderer; alias @ và @shared; CSP
 ├── electron-builder.yml         # đóng gói, fuses
 ├── tooling/csp.ts               # CSP theo môi trường
+├── resources/                   # model nhận diện khuôn mặt, đóng trong app
 └── src/
     ├── main/                    # cửa sổ, bảo mật, IPC handler
     ├── preload/index.ts         # window.meetmate
@@ -46,7 +47,8 @@ desktop-app/
         │                        # audio-stream.ts (/ws/audio, bộ đệm V09, nối lại), meeting-state.ts (kiểm MeetingStateMessage)
         ├── lib/notifications/   # khi nào hiện thông báo Windows, cuộc họp đang mở (A3)
         ├── lib/focus/           # monitor.ts (phiên giám sát), engine.ts (bộ đếm tín hiệu), outbox.ts (gửi cảnh báo),
-        │                        # nudges.ts (lời nhắc), labels.ts (chữ hiển thị)
+        │                        # camera.ts, head-pose.ts (S2, S3), nudges.ts (lời nhắc), labels.ts (chữ hiển thị)
+        ├── workers/             # focus-vision.worker.ts (MediaPipe)
         ├── lib/format.ts        # ngày giờ, thời lượng theo tiếng Việt
         ├── lib/deep-links.ts    # link:open từ main, RootLayout mở
         ├── lib/desktop.ts       # window.meetmate.notify, tray, link, capture, focus
@@ -161,7 +163,8 @@ Theo [focus-engine.md](../docs/architecture/focus-engine.md). `focusMonitor` c�
 |---|---|
 | Phần giám sát của SCR-11 (UC-FOCUS-02, 03, UC-FOCUS-06 A2) | `<LiveFocusPanel meetingId={...} />` từ `components/features/focus/live-focus-panel.tsx`: trạng thái, nút tạm dừng, lời nhắc, số người đang mất tập trung (chỉ chủ trì), "Cảnh báo của tôi". Component tự tải cuộc họp và bắt đầu giám sát khi `myStatus` là `JOINED` |
 | Vào phòng, rời phòng | Gọi `join`, `leave` như thường. Component nghe `PARTICIPANT_JOINED`, `PARTICIPANT_LEFT` của chính người dùng trên topic trạng thái. Muốn giám sát chạy ngay sau `join` thì invalidate `focusKeys.meeting(meetingId)` của `@/lib/api/focus` |
-| Biết đang giám sát hay không | `useStore(focusMonitor.state)`: `status`, `meetingId`, `signals`, `unavailable`. Đầu trang đã hiện sẵn bằng `components/features/focus/monitor-indicator.tsx` |
+| Biết đang giám sát hay không | `useStore(focusMonitor.state)`: `status`, `meetingId`, `signals`, `unavailable`, `cameraProblem`. Đầu trang đã hiện sẵn bằng `components/features/focus/monitor-indicator.tsx` |
+| Camera cho S2, S3 | Tự mở khi cuộc họp bật camera và giám sát đang chạy, tự tắt khi tạm dừng, rời phòng, kết thúc. Màn hình khác không mở camera để giám sát. Ô xem trước ở SCR-10 tự mở luồng riêng và tắt khi rời phòng chờ |
 | S4 biết người dùng đang nói | Tự đọc mức mic của `activeAudioSession()`. Màn hình không làm gì thêm |
 | Mở báo cáo của cuộc họp, SCR-16 (UC-FOCUS-05) | Link tới `/meetings/:meetingId/focus-report`, chỉ hiện cho chủ trì sau khi cuộc họp kết thúc. Một người: thêm `/:userId` |
 | Chủ trì xử lý giải trình trong SCR-16 (UC-FOCUS-08) | `<ResolveDisputeForm warning={...} onSettled={...} />` từ `components/features/focus/resolve-dispute-form.tsx`, chỉ cho cảnh báo `DISPUTED`. `onSettled` tải lại báo cáo |
@@ -188,7 +191,8 @@ Theo [focus-engine.md](../docs/architecture/focus-engine.md). `focusMonitor` c�
 | Sửa `src/main`, `src/preload`, `src/shared/ipc.ts`, `electron.vite.config.ts`, `electron-builder.yml`, `tooling/` | Cấu hình bảo mật và hợp đồng IPC dùng chung cho cả app |
 | Thêm kênh IPC (chọn file, thông báo Windows, ...) | Kênh phải có trong bảng IPC của desktop.md. Chưa có thì sửa desktop.md trước, trong cùng PR |
 | Dùng quyền trình duyệt khác mic, camera và ghi clipboard, ví dụ đọc clipboard, thông báo trình duyệt | Main từ chối mọi quyền khác `media` và `clipboard-sanitized-write`; `display-capture` chỉ cấp trong lượt `capture:loopback-allow` của phiên audio. Sửa bảng "Cấu hình bảo mật Electron" của desktop.md trước |
-| Gọi tới địa chỉ ngoài Gateway, nạp script hay ảnh từ mạng | CSP chặn. Sửa CSP trong desktop.md trước |
+| Gọi tới địa chỉ ngoài Gateway, nạp script hay ảnh từ mạng | CSP và bộ lọc mạng của main chặn. Sửa hai mục đó trong desktop.md trước |
+| Nâng phiên bản `@mediapipe/tasks-vision` | Từ bản 1.0.0 thư viện tự gửi số liệu về Google (focus-engine.md, mục "S2, S3. Camera") |
 
 ## Bản dev, preview và bản cài
 

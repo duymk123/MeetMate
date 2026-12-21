@@ -46,6 +46,7 @@ let meeting: MonitoredMeeting
 let warnings: WarningDto[]
 let live: LiveStatus
 let meetingFails: boolean
+let cameraEnabled: boolean
 let calls: string[]
 
 const called = (path: string) => calls.filter((call) => call === path).length
@@ -71,8 +72,10 @@ function respond(url: URL, options: RequestInit): Response {
     return Response.json({
       session: { ...opened, status: 'ACTIVE' },
       policy: {
-        meetingId: 'm1', level: 'MEDIUM', cameraEnabled: true, appExceptions: [],
-        enabledSignals: ['S1_OFF_MEETING_APP', 'S2_ABSENT', 'S3_NOT_LOOKING', 'S4_IDLE_SILENT'],
+        meetingId: 'm1', level: 'MEDIUM', cameraEnabled, appExceptions: [],
+        enabledSignals: cameraEnabled
+          ? ['S1_OFF_MEETING_APP', 'S2_ABSENT', 'S3_NOT_LOOKING', 'S4_IDLE_SILENT']
+          : ['S1_OFF_MEETING_APP', 'S4_IDLE_SILENT'],
         thresholds: { S1_OFF_MEETING_APP: now, S4_IDLE_SILENT: { nudgeAfterSeconds: 300, warnAfterSeconds: 300 } },
       },
       catalogVersion: 1,
@@ -101,6 +104,7 @@ beforeEach(() => {
   calls = []
   warnings = []
   meetingFails = false
+  cameraEnabled = true
   live = { meetingId: 'm1', distractedCount: 1, monitoredCount: 4, updatedAt: '2026-12-20T03:10:00Z' }
   meeting = {
     meetingId: 'm1', status: 'LIVE', startedAt: new Date(Date.now() - 60_000).toISOString(), myRole: 'PARTICIPANT',
@@ -129,9 +133,10 @@ it('đã vào phòng: hiện đang được giám sát, tín hiệu đang bật,
   const { router } = openPage()
   expect(await screen.findByRole('link', { name: 'Đang được giám sát' })).toHaveAttribute('href', PAGE)
   const signals = within(screen.getByRole('list', { name: 'Tín hiệu đang bật' }))
-  expect(signals.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+  // Trình duyệt giả của test không có camera.
+  await waitFor(() => expect(signals.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
     'Dùng ứng dụng ngoài cuộc họp', 'Không tương tác',
-  ])
+  ]))
   expect(screen.getByText('Máy này không đọc được: rời khỏi máy, không nhìn màn hình.')).toBeInTheDocument()
   // Người tham gia không thấy số người mất tập trung.
   expect(screen.queryByRole('region', { name: 'Số người mất tập trung' })).not.toBeInTheDocument()
@@ -157,6 +162,46 @@ it('cảnh báo được server nhận thì báo người dùng và hiện trong
   expect(await screen.findByText(/^Bạn đang mở ứng dụng ngoài cuộc họp/)).toBeInTheDocument()
   expect(await screen.findByText(ALERT)).toBeInTheDocument()
   expect(await within(mine).findByText('YouTube', { exact: false })).toBeInTheDocument()
+})
+
+it('camera hỏng thì nói lý do và cho thử lại; có camera thì theo dõi đủ bốn tín hiệu', async () => {
+  const { user } = openPage()
+  expect(await screen.findByText('Không tìm thấy camera trên máy này.')).toBeInTheDocument()
+  expect(screen.getByText(/Hình camera chỉ được xử lý trên máy bạn/)).toBeInTheDocument()
+
+  const track = Object.assign(new EventTarget(), { stop: vi.fn() })
+  const getUserMedia = vi.fn().mockRejectedValueOnce(new DOMException('x', 'NotAllowedError'))
+    .mockResolvedValue({ getTracks: () => [track], getVideoTracks: () => [track] })
+  const worker: { onmessage?: (event: { data: object }) => void; postMessage(): void; terminate(): void } = {
+    postMessage: () => undefined,
+    terminate: () => undefined,
+  }
+  vi.stubGlobal('Worker', function () {
+    return worker
+  })
+  vi.stubGlobal('MediaStreamTrackProcessor', class { readable = {} })
+  Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia } })
+  try {
+    await user.click(screen.getByRole('button', { name: 'Thử lại camera' }))
+    expect(await screen.findByText(/^Windows đang chặn camera/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Thử lại camera' }))
+    worker.onmessage?.({ data: { type: 'sample', at: Date.now(), facePresent: true, yaw: 0, pitch: 0 } })
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Thử lại camera' })).not.toBeInTheDocument())
+    expect(within(screen.getByRole('list', { name: 'Tín hiệu đang bật' })).getAllByRole('listitem')).toHaveLength(4)
+    await user.click(screen.getByRole('button', { name: 'Tạm dừng giám sát' }))
+    expect(track.stop).toHaveBeenCalled()
+  } finally {
+    Reflect.deleteProperty(navigator, 'mediaDevices')
+  }
+})
+
+it('cuộc họp tắt camera thì không nhắc gì tới camera', async () => {
+  cameraEnabled = false
+  openPage()
+  const signals = within(await screen.findByRole('list', { name: 'Tín hiệu đang bật' }))
+  expect(signals.getAllByRole('listitem')).toHaveLength(2)
+  await waitFor(() => expect(fake.focus.start).toHaveBeenCalled())
+  expect(screen.queryByText(/camera/i)).not.toBeInTheDocument()
 })
 
 it('tạm dừng rồi tiếp tục giám sát', async () => {

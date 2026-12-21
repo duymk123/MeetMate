@@ -17,6 +17,7 @@ import {
 import { unwrapIpc } from '@/lib/auth/bridge'
 import { session } from '@/lib/auth/session'
 import { focusBridge } from '@/lib/desktop'
+import { createCameraWatch, type CameraProblem, type CameraWatch } from '@/lib/focus/camera'
 import { createFocusEngine, type FocusEngine, type FocusEngineEvent } from '@/lib/focus/engine'
 import { showNudges } from '@/lib/focus/nudges'
 import { createWarningOutbox, type WarningOutbox, type WarningSaved } from '@/lib/focus/outbox'
@@ -62,10 +63,22 @@ export type FocusMonitorState = {
   signals: readonly SignalType[]
   /** Tín hiệu cuộc họp bật nhưng máy này không đọc được. */
   unavailable: readonly SignalType[]
+  /** Đang dùng camera để giám sát: cuộc họp bật camera và giám sát đang chạy. */
+  camera: boolean
+  /** Lý do S2, S3 không chạy; `null` khi camera chạy hoặc cuộc họp không dùng camera. */
+  cameraProblem: CameraProblem | null
   error: string | null
 }
 
-const OFF: FocusMonitorState = { status: 'off', meetingId: null, signals: [], unavailable: [], error: null }
+const OFF: FocusMonitorState = {
+  status: 'off',
+  meetingId: null,
+  signals: [],
+  unavailable: [],
+  camera: false,
+  cameraProblem: null,
+  error: null,
+}
 
 export interface FocusMonitorDeps {
   api: {
@@ -79,6 +92,7 @@ export interface FocusMonitorDeps {
   realtime: Pick<Realtime, 'subscribe'>
   bridge(): MeetmateFocusApi | undefined
   audioSession(): Pick<AudioSession, 'meetingId' | 'level'> | null
+  createCamera(): CameraWatch
   userId(): string | null
 }
 
@@ -91,6 +105,8 @@ export interface FocusMonitor {
   resume(): Promise<void>
   /** Nút "Thử lại" khi chưa mở được phiên. */
   retry(): void
+  /** Nút "Thử lại camera" khi S2, S3 không chạy. */
+  retryCamera(): Promise<void>
   /** Nút "Tôi đang nghe" của lời nhắc S4 (UC-FOCUS-03 A1). */
   confirmListening(): void
   /** Đăng xuất: ngừng ngay, không gọi API vì không còn token. */
@@ -133,6 +149,8 @@ type Run = {
   lastSpeechAt: number | null
   lastTickAt: number
 
+  camera: CameraWatch
+  cameraProblem: CameraProblem | null
   unavailable: SignalType[]
   /** Danh sách server đang giữ. */
   reported: string
@@ -188,6 +206,8 @@ export function createFocusMonitor(deps: FocusMonitorDeps): FocusMonitor {
       meetingId: run.meetingId,
       signals: status === 'active' ? (run.opened?.policy.enabledSignals.filter((s) => !run.unavailable.includes(s)) ?? []) : [],
       unavailable: run.unavailable,
+      camera: status === 'active' && run.opened?.policy.cameraEnabled === true,
+      cameraProblem: status === 'active' ? run.cameraProblem : null,
       error: status === 'error' ? run.error : null,
     })
   }
@@ -220,6 +240,8 @@ export function createFocusMonitor(deps: FocusMonitorDeps): FocusMonitor {
     const now = serverNow(run)
     run.foregroundSeenAt = now
     run.idleSeenAt = now
+    // Cuộc họp tắt camera thì không mở camera, không nạp MediaPipe (C05).
+    if (opened.policy.cameraEnabled) run.camera.start()
     const bridge = deps.bridge()
     if (!bridge) {
       run.stopInputs = () => undefined
@@ -263,11 +285,12 @@ export function createFocusMonitor(deps: FocusMonitorDeps): FocusMonitor {
     }
   }
 
-  /** Ngừng đếm và ngừng đọc cửa sổ. Tín hiệu đang chạy kết thúc ở `at`. */
+  /** Ngừng đếm, ngừng đọc cửa sổ, tắt camera. Tín hiệu đang chạy kết thúc ở `at`. */
   function halt(run: Run, at: number): void {
     if (run.opened) handle(run, run.opened.engine.stop(at))
     run.stopInputs?.()
     run.stopInputs = null
+    run.camera.stop()
     run.foreground = null
     run.idle = null
     run.lastSpeechAt = null
@@ -289,12 +312,12 @@ export function createFocusMonitor(deps: FocusMonitorDeps): FocusMonitor {
     return level !== null
   }
 
-  // Phần camera (S2, S3) chưa có: cuộc họp bật camera thì báo server là máy này không đọc được (UC-FOCUS-02 E1).
+  /** Tín hiệu máy này không đo được: không có camera, không đọc được cửa sổ (UC-FOCUS-02 E1, E2). */
   function findUnavailable(run: Run, now: number): SignalType[] {
     const lost = (seenAt: number): boolean => now - seenAt > SIGNAL_LOST_MS
     return (run.opened?.policy.enabledSignals ?? []).filter(
       (signal) =>
-        CAMERA_SIGNALS.includes(signal) ||
+        (CAMERA_SIGNALS.includes(signal) && run.cameraProblem !== null) ||
         (signal === S1 && lost(run.foregroundSeenAt)) ||
         (signal === S4 && lost(run.idleSeenAt)),
     )
@@ -302,11 +325,16 @@ export function createFocusMonitor(deps: FocusMonitorDeps): FocusMonitor {
 
   function refreshUnavailable(run: Run, now: number): void {
     if (!run.opened) return
+    const problem = run.camera.problem()
+    const problemChanged = problem !== run.cameraProblem
+    run.cameraProblem = problem
     const next = findUnavailable(run, now)
-    if (next.join() === run.unavailable.join()) return
-    run.unavailable = next
-    handle(run, run.opened.engine.setUnavailable(next, now))
-    publish(run)
+    const listChanged = next.join() !== run.unavailable.join()
+    if (listChanged) {
+      run.unavailable = next
+      handle(run, run.opened.engine.setUnavailable(next, now))
+    }
+    if (listChanged || problemChanged) publish(run)
   }
 
   async function reportUnavailable(run: Run): Promise<void> {
@@ -325,8 +353,8 @@ export function createFocusMonitor(deps: FocusMonitorDeps): FocusMonitor {
 
   // Phiên giám sát trên server
 
-  async function open(run: Run, meeting: MonitoredMeeting): Promise<void> {
-    const unavailable = run.opened ? run.unavailable : meeting.focusPolicy.cameraEnabled ? [...CAMERA_SIGNALS] : []
+  async function open(run: Run): Promise<void> {
+    const { unavailable } = run
     const bundle = await deps.api.openSession(
       { meetingId: run.meetingId, clientStartedAt: iso(serverNow(run)), unavailableSignals: unavailable },
       (info) => {
@@ -347,7 +375,6 @@ export function createFocusMonitor(deps: FocusMonitorDeps): FocusMonitor {
         catalogVersion,
         engine: createFocusEngine(policy, () => crypto.randomUUID()),
       }
-      run.unavailable = unavailable
       run.opened.engine.setUnavailable(unavailable, serverNow(run))
       // Mở lại app trong lúc đang tự tạm dừng: giữ nguyên lựa chọn đó.
       run.selfPaused = serverPaused
@@ -370,7 +397,7 @@ export function createFocusMonitor(deps: FocusMonitorDeps): FocusMonitor {
     }
     publish(run)
     if (meeting.status !== 'LIVE') return
-    await open(run, meeting)
+    await open(run)
     publish(run)
   }
 
@@ -492,13 +519,15 @@ export function createFocusMonitor(deps: FocusMonitorDeps): FocusMonitor {
       run.idleSeenAt = now
     }
     const micInUse = followMic(run)
+    run.camera.tick()
     refreshUnavailable(run, now)
+    const seen = run.camera.sample()
     handle(
       run,
       run.opened.engine.tick(now, {
         foreground: run.foreground,
         idle: run.idle,
-        vision: null,
+        vision: seen && { ...seen, at: seen.at + run.clockOffset },
         lastSpeechAt: run.lastSpeechAt,
         micInUse,
       }),
@@ -567,6 +596,8 @@ export function createFocusMonitor(deps: FocusMonitorDeps): FocusMonitor {
         idleSeenAt: now,
         lastSpeechAt: null,
         lastTickAt: now,
+        camera: deps.createCamera(),
+        cameraProblem: null,
         unavailable: [],
         reported: '',
         reporting: false,
@@ -610,6 +641,10 @@ export function createFocusMonitor(deps: FocusMonitorDeps): FocusMonitor {
       void sync(current)
     },
 
+    async retryCamera() {
+      await current?.camera.retry()
+    },
+
     confirmListening() {
       if (current?.opened) handle(current, current.opened.engine.confirmListening(serverNow(current)))
     },
@@ -644,6 +679,7 @@ export const focusMonitor = createFocusMonitor({
   realtime,
   bridge: focusBridge,
   audioSession: activeAudioSession,
+  createCamera: createCameraWatch,
   userId: () => session.get().user?.userId ?? null,
 })
 

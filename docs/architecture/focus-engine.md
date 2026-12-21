@@ -35,6 +35,7 @@ flowchart LR
         ENG[FocusEngine<br/>bộ đếm từng tín hiệu]
         Q[WarningOutbox<br/>hàng đợi gửi lại]
         SPK[SpeechActivity<br/>từ luồng mic]
+        CAM[CameraWatch<br/>mở camera, tự thử lại]
         UI[SCR-11: chỉ báo, lời nhắc]
         API[lib/api]
     end
@@ -45,7 +46,9 @@ flowchart LR
     CL -->|IPC: kind, category, itemKey, matchedBy| MON
     IDL -->|IPC: idleSeconds| MON
     SPK --> MON
-    VIS -->|facePresent, yaw, pitch, score| MON
+    CAM -->|luồng khung hình| VIS
+    VIS -->|facePresent, yaw, pitch| CAM
+    CAM --> MON
     MON <-->|mẫu tín hiệu, sự kiện| ENG
     MON --> UI
     MON -->|raise, end| Q
@@ -61,6 +64,7 @@ flowchart LR
 | `FocusMonitor` | Renderer | `src/renderer/lib/focus/monitor.ts` | Mở, tạm dừng, đóng phiên; mỗi giây đưa mẫu tín hiệu cho `FocusEngine`, chuyển kết quả tới lời nhắc và `WarningOutbox`. Chạy ở mức app: rời SCR-11 sang màn hình khác thì giám sát vẫn chạy, đầu trang vẫn ghi "Đang được giám sát" |
 | `WarningOutbox` | Renderer | `src/renderer/lib/focus/outbox.ts` | Gửi cảnh báo và mốc kết thúc, giữ lại khi mất mạng (UC-FOCUS-02 E3) |
 | `SpeechActivity` | Renderer | `src/renderer/audio/speech-activity.ts` | Đo năng lượng tiếng nói từ luồng mic đang thu, trả mốc nói gần nhất |
+| `CameraWatch` | Renderer | `src/renderer/lib/focus/camera.ts` | Mở camera, chuyển luồng khung hình sang worker, tự mở lại khi hỏng, giữ lý do không dùng được |
 | `focus-vision.worker` | Web Worker | `src/renderer/workers/focus-vision.worker.ts` | Chạy Face Landmarker trên khung hình camera, bỏ khung ngay sau khi xử lý |
 | `FocusEngine` | Renderer | `src/renderer/lib/focus/engine.ts` | Bộ đếm, ngưỡng, quyết định nhắc và cảnh báo. Hàm thuần nhận đồng hồ và tín hiệu từ ngoài vào, để test được |
 
@@ -83,8 +87,8 @@ type ForegroundSample = {
 | Sự kiện | Focus engine làm | API |
 |---|---|---|
 | Người dùng `JOINED` vào cuộc họp `LIVE` có bật giám sát, kể cả vào lại | Mở phiên, nhận chính sách đã khóa và `catalogVersion`. Khác bản cache thì tải danh mục. `INVALID_STATE` ngay sau khi cuộc họp bắt đầu thì thử lại sau vài giây: focus-service chưa nhận `meeting.started` | `POST /focus/sessions`, `GET /focus/app-catalog` |
-| Không có quyền camera, hoặc quá 10 giây không đọc được cửa sổ hay thời gian không thao tác | Tắt tín hiệu đó, báo server. Đọc lại được thì bật lại và báo lần nữa | `PATCH /focus/sessions/{id}` với `unavailableSignals` |
-| Cuộc họp `PAUSED` (nhận qua `/topic/meetings/{id}/state`) | Kết thúc mọi cảnh báo đang mở bằng mốc tạm dừng, xóa bộ đếm, ngừng đọc tín hiệu | `PATCH /focus/warnings/{id}` |
+| Không dùng được camera (chưa cấp quyền, không có, ứng dụng khác đang giữ, quá 10 giây không có hình), hoặc quá 10 giây không đọc được cửa sổ hay thời gian không thao tác | Tắt tín hiệu đó, báo server. Đọc lại được thì bật lại và báo lần nữa. Camera hỏng thì SCR-11 ghi lý do; app tự thử lại mỗi 30 giây, khi cắm camera và khi bấm "Thử lại camera" | `PATCH /focus/sessions/{id}` với `unavailableSignals` |
+| Cuộc họp `PAUSED` (nhận qua `/topic/meetings/{id}/state`) | Kết thúc mọi cảnh báo đang mở bằng mốc tạm dừng, xóa bộ đếm, ngừng đọc tín hiệu, tắt camera | `PATCH /focus/warnings/{id}` |
 | Cuộc họp `LIVE` lại | Đọc tín hiệu lại từ đầu | |
 | Người dùng bấm "Tạm dừng giám sát" | Như cuộc họp `PAUSED`: ngừng ngay trên máy rồi mới gọi API tạm dừng. Mất mạng thì gọi lại sau với đúng mốc đã bấm | `POST .../pause` |
 | Người dùng bấm "Tiếp tục" | Đọc tín hiệu lại từ đầu | `POST .../resume` |
@@ -138,13 +142,27 @@ Màn hình khóa (`powerMonitor` sự kiện `lock-screen`) cho mẫu `UNLISTED`
 
 | Mục | Giá trị khởi đầu | Ghi chú |
 |---|---|---|
-| Độ phân giải | 640x480 | Đủ cho Face Landmarker, giữ CPU thấp (NFR-04) |
-| Tần số xử lý | 2 khung mỗi giây | Worker bỏ khung đến khi xử lý xong khung trước |
-| Model | Face Landmarker của MediaPipe Tasks Vision, `numFaces = 1`, bật `outputFacialTransformationMatrixes` | File model đóng gói trong app, không tải từ CDN lúc chạy |
-| Khuôn mặt có mặt | Có kết quả với điểm từ 0,5 trở lên | |
-| Quay đi (S3) | Góc yaw quá 35 độ hoặc pitch quá 25 độ, tính từ ma trận biến đổi khuôn mặt | Người dùng nhìn màn hình thứ hai có thể bị tính là quay đi; xem "Giới hạn đã biết" |
+| Độ phân giải | 640x480, xin 10 khung mỗi giây | Đủ cho Face Landmarker, giữ CPU thấp (NFR-04) |
+| Tần số xử lý | 2 khung mỗi giây | Khung đến trong lúc chờ bị bỏ |
+| Thư viện | `@mediapipe/tasks-vision` ghim đúng bản 0.10.35 | Từ bản 1.0.0 thư viện tự gửi số liệu sử dụng về Google và bắt ứng dụng xin phép người dùng, trái với FE-1. `tooling/vision-package.test.ts` chặn việc nâng bản |
+| Model | Face Landmarker, `numFaces = 1`, chế độ `IMAGE` trên CPU, bật `outputFacialTransformationMatrixes` | File model ở `desktop-app/resources/`, đóng gói trong app, không tải từ CDN lúc chạy |
+| Khuôn mặt có mặt | Có kết quả với ngưỡng phát hiện và ngưỡng hiện diện 0,5 | Thư viện không trả điểm nhận diện, chỉ lọc theo ngưỡng |
+| Quay đi (S3) | Góc yaw quá 35 độ hoặc pitch quá 25 độ. Hai góc tính theo hướng mặt trong ma trận biến đổi khuôn mặt, nên nghiêng đầu sang vai không tính | Người dùng nhìn màn hình thứ hai có thể bị tính là quay đi; xem "Giới hạn đã biết" |
 
-Mọi giá trị trong bảng là giá trị khởi đầu để làm, chưa được đo. Nhóm đo trên máy thật và cập nhật bảng này. Worker chỉ gửi về renderer `{ at, facePresent, yaw, pitch, score }`, không gửi khung hình. Khung hình không được ghi ra đĩa, không vẽ lên đâu ngoài ô xem trước camera của chính người dùng nếu họ mở.
+Mọi giá trị trong bảng là giá trị khởi đầu. Ngưỡng góc đã đo thử ngày 2026-12-21 với một người, một webcam, mỗi tư thế 5 giây; số dưới đây là trung vị. Yaw dương là quay sang trái của người dùng, pitch âm là cúi xuống.
+
+| Tư thế | Yaw | Pitch | S3 |
+|---|---|---|---|
+| Nhìn giữa màn hình | 2 | -1 | Không |
+| Nhìn mép trái, mép phải, mép trên màn hình | 8, -11, -1 | -2, -1, 3 | Không |
+| Nhìn bàn phím | 0 | -10 | Không |
+| Quay sang màn hình thứ hai bên trái, bên phải | 19, -27 | -3, -4 | Không |
+| Cúi xem điện thoại trên bàn | -2 | -27 | Có, chỉ hơn ngưỡng 1 đến 3 độ |
+| Ra khỏi khung hình | | | S2: 9 trên 10 khung không thấy khuôn mặt |
+
+Giữ 35 và 25 độ: không tư thế làm việc nào bị tính nhầm, và khi không chắc thì không phát tín hiệu (FE-4). Cần đo thêm với người khác và chỗ đặt webcam khác trước khi siết ngưỡng.
+
+Worker chỉ gửi về renderer `{ at, facePresent, yaw, pitch }`, không gửi khung hình. Khung hình không được ghi ra đĩa, không vẽ lên đâu ngoài ô xem trước camera của chính người dùng nếu họ mở.
 
 ### S4. Không tương tác
 
@@ -233,8 +251,8 @@ Mức `MEDIUM`. Minh mở YouTube lúc 10:00:00 và quay lại Zoom lúc 10:04:2
 |---|---|
 | S1 khớp theo tên tiến trình | 0,95 |
 | S1 khớp theo tiêu đề cửa sổ | 0,85 |
-| S2 | 1 trừ điểm phát hiện khuôn mặt trung bình trong khoảng tín hiệu |
-| S3 | Tỉ lệ khung hình quay đi trong khoảng tín hiệu |
+| S2 | Tỉ lệ khung hình không thấy khuôn mặt từ lúc tín hiệu bắt đầu tới lúc cảnh báo, lấy theo nhịp mỗi giây của engine |
+| S3 | Như S2, với tỉ lệ khung hình quay đi |
 | S4 có dùng luồng mic | 0,6 |
 | S4 chỉ dựa vào thao tác | 0,4 |
 
@@ -318,7 +336,7 @@ Số liệu không tên giữ lại sau `review_deadline` (`anonymous_summary`) 
 | Dữ liệu | Ở đâu | Đi đâu |
 |---|---|---|
 | Tiêu đề cửa sổ, tên tiến trình | Bộ nhớ main process, chỉ mẫu mới nhất | Không đi đâu. Không ghi log, không qua IPC sang renderer |
-| Khung hình camera | Bộ nhớ Web Worker, từng khung | Không đi đâu. Bỏ ngay sau khi xử lý |
+| Khung hình camera | Bộ nhớ Web Worker, từng khung | Không đi đâu. Bỏ ngay sau khi xử lý. Main chặn mọi yêu cầu mạng của worker ra ngoài Gateway, MinIO (mục "Cấu hình bảo mật Electron" của desktop.md) |
 | Kết quả nhận diện khuôn mặt | Bộ nhớ renderer | Không đi đâu, chỉ dùng cho bộ đếm |
 | Âm lượng tiếng nói | Bộ nhớ renderer | Không đi đâu |
 | Cảnh báo: loại, category, `itemKey`, thời điểm, `confidence` | Outbox trên máy, focus-service | focus-service; chủ trì thấy số người trong lúc họp, chi tiết sau họp (C06) |
@@ -336,10 +354,11 @@ Các quy tắc khác:
 
 | Giới hạn | Ảnh hưởng | Cách giảm |
 |---|---|---|
-| Người dùng hai màn hình | Nhìn màn hình phụ có ứng dụng họp bị tính S3 | Giải trình; ngưỡng góc đo lại trên máy thật |
+| Người dùng hai màn hình | Nhìn màn hình phụ có ứng dụng họp bị tính S3 nếu màn hình đó đặt lệch quá 35 độ | Ngưỡng 35 độ chừa đủ cho màn hình đặt cạnh nhau (đo được 19 và 27 độ); giải trình |
 | Cửa sổ foreground không phải cửa sổ người dùng đang xem | Xem video ở màn hình phụ trong khi cửa sổ họp đang foreground không bị bắt | Chấp nhận. Engine không liệt kê mọi cửa sổ đang mở vì sẽ đọc nhiều dữ liệu riêng hơn |
 | Tiêu đề tab bị trang web đổi | Trang không có tên trong tiêu đề thì không bị nhận | Chấp nhận theo FE-4 |
 | Người nghe chăm chú nhưng không nói, không thao tác | S4 nhắc nhầm | Ngưỡng dài, nút "Tôi đang nghe", giải trình |
+| Cúi nhìn giấy để ghi chép | Góc cúi như xem điện thoại nên bị tính S3 | Chỉ nhắc khi kéo dài tới ngưỡng; giải trình |
 | Ánh sáng yếu, đeo khẩu trang | S2 báo nhầm vì không thấy khuôn mặt | `confidence` thấp, giải trình |
 | Chỉ có Windows (C09) | Module đọc cửa sổ dùng Win32 API | Làm macOS sau, cần quyền trợ năng và ghi màn hình |
 
@@ -359,5 +378,9 @@ Các quy tắc khác:
 | Cuộc họp `PAUSED` giữa lúc có cảnh báo mở | Cảnh báo kết thúc bằng mốc tạm dừng; sau `LIVE` lại, đếm từ đầu |
 | Mất mạng lúc gửi cảnh báo, có mạng lại sau 2 phút | Cảnh báo gửi một lần với cùng `clientEventId` |
 | Camera bị tắt quyền giữa họp | Gọi `PATCH /focus/sessions/{id}`, S2 và S3 ngừng, cảnh báo S2 đang mở được kết thúc |
+
+`CameraWatch` và `openCamera` test bằng camera, worker giả (`lib/focus/camera.test.ts`). Phần nhận diện thật chạy trong Chromium: mở app với `--use-fake-device-for-media-stream --use-file-for-fake-video-capture=<file.mjpeg>` để phát hình mẫu thay webcam.
+
+Đo ngày 2026-12-20 trên bản đóng gói, máy 20 nhân logic, camera giả 640x480, chưa bật thu âm: cả app dùng 6,7% một nhân, khi tắt camera còn 0,2%.
 
 Kiểm CPU theo NFR-04 trên máy 4 nhân với camera bật, đo trung bình trong một cuộc họp 30 phút.

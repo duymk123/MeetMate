@@ -1,7 +1,8 @@
 import type { ForegroundSample, IdleSample, MeetmateFocusApi } from '@shared/ipc'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/lib/api/errors'
-import type { FocusSessionBundle, MonitoredMeeting, RaiseWarningBody, SignalType, WarningDto } from '@/lib/api/focus'
+import type { FocusSessionBundle, MonitoredMeeting, RaiseWarningBody, WarningDto } from '@/lib/api/focus'
+import type { CameraProblem, CameraWatch } from '@/lib/focus/camera'
 import { createFocusMonitor, type FocusMonitorDeps } from '@/lib/focus/monitor'
 import { activeNudges } from '@/lib/focus/nudges'
 import { createWarningOutbox } from '@/lib/focus/outbox'
@@ -11,6 +12,8 @@ import { createStore } from '@/lib/store'
 const T0 = Date.parse('2026-12-20T03:00:00Z')
 const iso = (seconds: number): string => new Date(T0 + seconds * 1000).toISOString()
 const S1 = 'S1_OFF_MEETING_APP'
+const S2 = 'S2_ABSENT'
+const S3 = 'S3_NOT_LOOKING'
 const S4 = 'S4_IDLE_SILENT'
 const SHORT = { nudgeAfterSeconds: 60, warnAfterSeconds: 120 }
 
@@ -71,16 +74,31 @@ function fakeMain() {
   return main
 }
 
-function setup(options: { signals?: SignalType[]; withoutMain?: boolean } = {}) {
-  const meeting = { ...MEETING }
+/** Camera giả: đang bật và không hỏng thì mỗi lần hỏi có mẫu mới. */
+function fakeCamera() {
+  const scene = { on: false, ticks: 0, face: { facePresent: true, yaw: 0, pitch: 0 }, broken: null as CameraProblem | null }
+  const watch: CameraWatch = {
+    start: () => void (scene.on = true),
+    stop: () => void (scene.on = false),
+    tick: () => void (scene.ticks += 1),
+    retry: async () => undefined,
+    sample: () => (scene.on && !scene.broken ? { at: Date.now(), ...scene.face } : null),
+    problem: () => scene.broken,
+  }
+  return Object.assign(scene, { start: vi.fn(watch.start), retry: vi.fn(watch.retry) }, { watch })
+}
+
+function setup(options: { camera?: boolean; withoutMain?: boolean } = {}) {
+  const cameraEnabled = options.camera ?? false
+  const meeting: MonitoredMeeting = { ...MEETING, focusPolicy: { enabled: true, level: 'MEDIUM', cameraEnabled } }
   const bundle: FocusSessionBundle = {
     session: { sessionId: 's-1', meetingId: 'm-1', userId: 'u-1', status: 'ACTIVE', openedAt: iso(0) },
     policy: {
       meetingId: 'm-1',
       level: 'MEDIUM',
-      cameraEnabled: false,
-      enabledSignals: options.signals ?? [S1, S4],
-      thresholds: { [S1]: SHORT, [S4]: { nudgeAfterSeconds: 300, warnAfterSeconds: 300 } },
+      cameraEnabled,
+      enabledSignals: cameraEnabled ? [S1, S2, S3, S4] : [S1, S4],
+      thresholds: { [S1]: SHORT, [S2]: SHORT, [S3]: SHORT, [S4]: { nudgeAfterSeconds: 300, warnAfterSeconds: 300 } },
       appExceptions: ['zalo'],
     },
     catalogVersion: 4,
@@ -108,6 +126,7 @@ function setup(options: { signals?: SignalType[]; withoutMain?: boolean } = {}) 
   const hub = { topic: '', deliver: (payload: unknown): void => void payload, options: {} as SubscribeOptions, subscribed: 0 }
   const main = fakeMain()
   const audio: { current: { meetingId: string; level: ReturnType<typeof createStore<number>> } | null } = { current: null }
+  const camera = fakeCamera()
   const monitor = createFocusMonitor({
     api,
     outbox,
@@ -120,10 +139,11 @@ function setup(options: { signals?: SignalType[]; withoutMain?: boolean } = {}) 
     },
     bridge: () => (options.withoutMain ? undefined : main),
     audioSession: () => audio.current,
+    createCamera: () => ({ ...camera.watch, start: camera.start, retry: camera.retry }),
     userId: () => 'u-1',
   })
   return {
-    monitor, meeting, bundle, api, raise, end, calls, hub, main, audio, outbox,
+    monitor, meeting, bundle, api, raise, end, calls, hub, main, audio, camera, outbox,
     state: () => monitor.state.get(),
     status: (status: string, offsetMs?: number) => {
       meeting.status = status as MonitoredMeeting['status']
@@ -158,7 +178,9 @@ describe('mở phiên', () => {
     expect(main.start).toHaveBeenCalledWith({ sessionId: 's-1', catalogVersion: 4, appExceptions: ['zalo'] })
     expect(api.appCatalog).not.toHaveBeenCalled()
     expect(hub.topic).toBe('/topic/meetings/m-1/state')
-    expect(state()).toEqual({ status: 'active', meetingId: 'm-1', signals: [S1, S4], unavailable: [], error: null })
+    expect(state()).toEqual({
+      status: 'active', meetingId: 'm-1', signals: [S1, S4], unavailable: [], camera: false, cameraProblem: null, error: null,
+    })
     // SCR-11 tải lại cuộc họp không mở thêm phiên.
     monitor.enter(MEETING)
     await seconds(5)
@@ -446,15 +468,6 @@ describe('tín hiệu không đọc được', () => {
     expect(state()).toMatchObject({ signals: [S1, S4], unavailable: [] })
   })
 
-  it('cuộc họp bật camera: báo S2, S3 không dùng được ngay lúc mở phiên', async () => {
-    const { monitor, api, state } = setup({ signals: [S1, 'S2_ABSENT', 'S3_NOT_LOOKING', S4] })
-    monitor.enter({ ...MEETING, focusPolicy: { enabled: true, level: 'MEDIUM', cameraEnabled: true } })
-    await seconds(5)
-    expect(api.openSession.mock.calls[0]![0].unavailableSignals).toEqual(['S2_ABSENT', 'S3_NOT_LOOKING'])
-    expect(state()).toMatchObject({ signals: [S1, S4], unavailable: ['S2_ABSENT', 'S3_NOT_LOOKING'] })
-    expect(api.updateSignals).not.toHaveBeenCalled()
-  })
-
   it('máy vừa thức dậy không bị coi là mất tín hiệu', async () => {
     const { monitor, api } = setup()
     monitor.enter(MEETING)
@@ -469,6 +482,145 @@ describe('tín hiệu không đọc được', () => {
     monitor.enter(MEETING)
     await seconds(15)
     expect(state()).toMatchObject({ status: 'active', signals: [], unavailable: [S1, S4] })
+  })
+})
+
+describe('camera: S2, S3', () => {
+  it('cuộc họp tắt camera thì không mở camera', async () => {
+    const { monitor, camera, state } = setup()
+    monitor.enter(MEETING)
+    await seconds(10)
+    expect(camera.start).not.toHaveBeenCalled()
+    expect(state()).toMatchObject({ camera: false, cameraProblem: null })
+  })
+
+  it('rời khỏi máy: nhắc, gửi cảnh báo S2 kèm độ tin cậy, quay lại thì gửi mốc kết thúc', async () => {
+    const { monitor, meeting, camera, api, raise, end, state } = setup({ camera: true })
+    monitor.enter(meeting)
+    await seconds(10)
+    expect(api.openSession.mock.calls[0]![0].unavailableSignals).toEqual([])
+    expect(state()).toMatchObject({ signals: [S1, S2, S3, S4], unavailable: [], camera: true, cameraProblem: null })
+    camera.face.facePresent = false
+    await seconds(61)
+    expect(activeNudges.get()).toEqual([S2])
+    expect(raise).not.toHaveBeenCalled()
+    await seconds(120)
+    expect(raise).toHaveBeenCalledWith('s-1', {
+      clientEventId: expect.any(String), signal: S2, startedAt: iso(11), confidence: 1,
+    })
+    camera.face.facePresent = true
+    await seconds(7)
+    expect(end).toHaveBeenCalledWith(expect.any(String), iso(192))
+    expect(activeNudges.get()).toEqual([])
+  })
+
+  it('đồng hồ máy lệch: mẫu camera tính theo giờ server như các nguồn khác', async () => {
+    const { monitor, meeting, bundle, camera, api, raise } = setup({ camera: true })
+    api.openSession.mockImplementation(async (_, onResponse) => {
+      const at = Date.now()
+      onResponse({ headers: new Headers({ Date: new Date(at + 3_600_000).toUTCString() }), sentAt: at, receivedAt: at })
+      return structuredClone(bundle)
+    })
+    camera.face.facePresent = false
+    monitor.enter(meeting)
+    await seconds(185)
+    expect(raise).toHaveBeenCalledTimes(1)
+    const startedAt = Date.parse(raise.mock.calls[0]![1].startedAt)
+    expect(Math.abs(startedAt - T0 - 3_600_000)).toBeLessThan(5_000)
+  })
+
+  it('quay đi chỗ khác là S3', async () => {
+    const { monitor, meeting, camera } = setup({ camera: true })
+    monitor.enter(meeting)
+    camera.face.yaw = 50
+    await seconds(65)
+    expect(activeNudges.get()).toEqual([S3])
+  })
+
+  it('camera hỏng: báo lý do và báo server, S1 S4 vẫn chạy; chạy lại thì báo lần nữa', async () => {
+    const { monitor, meeting, camera, api, main, state } = setup({ camera: true })
+    camera.broken = 'PERMISSION_DENIED'
+    monitor.enter(meeting)
+    await seconds(2)
+    expect(api.updateSignals).toHaveBeenLastCalledWith('s-1', [S2, S3])
+    expect(state()).toMatchObject({ signals: [S1, S4], unavailable: [S2, S3], cameraProblem: 'PERMISSION_DENIED' })
+    camera.broken = 'IN_USE'
+    await seconds(1)
+    expect(state().cameraProblem).toBe('IN_USE')
+    expect(api.updateSignals).toHaveBeenCalledTimes(1)
+    main.app = YOUTUBE
+    await seconds(65)
+    expect(activeNudges.get()).toEqual([S1])
+    await monitor.retryCamera()
+    expect(camera.retry).toHaveBeenCalledTimes(1)
+    camera.broken = null
+    await seconds(1)
+    expect(api.updateSignals).toHaveBeenLastCalledWith('s-1', [])
+    expect(state()).toMatchObject({ signals: [S1, S2, S3, S4], unavailable: [], cameraProblem: null })
+  })
+
+  it('camera hỏng lúc đang có cảnh báo S2: cảnh báo kết thúc ngay', async () => {
+    const { monitor, meeting, camera, end } = setup({ camera: true })
+    camera.face.facePresent = false
+    monitor.enter(meeting)
+    await seconds(185)
+    camera.broken = 'NO_FRAMES'
+    await seconds(2)
+    expect(end).toHaveBeenCalledTimes(1)
+  })
+
+  it('tự tạm dừng, cuộc họp tạm dừng thì tắt camera; tiếp tục thì bật lại', async () => {
+    const { monitor, meeting, camera, status, state } = setup({ camera: true })
+    monitor.enter(meeting)
+    await seconds(5)
+    expect(camera.on).toBe(true)
+    await monitor.pause()
+    expect(camera.on).toBe(false)
+    expect(state()).toMatchObject({ camera: false, cameraProblem: null })
+    await seconds(60)
+    expect(camera.on).toBe(false)
+    await monitor.resume()
+    await seconds(0)
+    expect(camera.on).toBe(true)
+    status('PAUSED')
+    expect(camera.on).toBe(false)
+    status('LIVE')
+    await seconds(1)
+    expect(camera.on).toBe(true)
+  })
+
+  it('camera hỏng rồi tự tạm dừng: thôi báo lỗi camera, không thử mở lại trong lúc tạm dừng', async () => {
+    const { monitor, meeting, camera, state } = setup({ camera: true })
+    camera.broken = 'NOT_FOUND'
+    monitor.enter(meeting)
+    await seconds(5)
+    expect(camera.ticks).toBe(5)
+    expect(state().cameraProblem).toBe('NOT_FOUND')
+    await monitor.pause()
+    expect(state().cameraProblem).toBeNull()
+    await seconds(5)
+    expect(camera.ticks).toBe(5)
+  })
+
+  it.each<[string, (context: ReturnType<typeof setup>) => void]>([
+    ['cuộc họp kết thúc', ({ status }) => status('ENDED')],
+    ['rời phòng', ({ hub }) => hub.deliver({ meetingId: 'm-1', kind: 'PARTICIPANT_LEFT', userId: 'u-1', occurredAt: iso(0) })],
+    ['đăng xuất', ({ monitor }) => monitor.signedOut()],
+  ])('%s thì tắt camera', async (_, leave) => {
+    const context = setup({ camera: true })
+    context.monitor.enter(context.meeting)
+    await seconds(5)
+    leave(context)
+    expect(context.camera.on).toBe(false)
+    await seconds(60)
+    expect(context.camera.on).toBe(false)
+  })
+
+  it('không có phần main vẫn chạy được camera', async () => {
+    const { monitor, meeting, state } = setup({ camera: true, withoutMain: true })
+    monitor.enter(meeting)
+    await seconds(15)
+    expect(state()).toMatchObject({ signals: [S2, S3], unavailable: [S1, S4] })
   })
 })
 
