@@ -26,6 +26,10 @@ public enum ErrorCode {
     DISPUTE_ALREADY_EXISTS(409),
     /** Hết hạn xử lý giải trình (UC-FOCUS-08). */
     DISPUTE_REVIEW_CLOSED(409),
+    /** Khóa mục danh mục đã có (UC-ADM-03). */
+    CATALOG_ITEM_EXISTS(409),
+    /** Mục hệ thống nhóm MEETING, không xóa được (BR-FOCUS-06). */
+    CATALOG_ITEM_PROTECTED(409),
     /** Cùng Idempotency-Key, nội dung khác. */
     IDEMPOTENCY_KEY_REUSED(409),
     /** Sai version (khóa lạc quan), lock timeout hoặc deadlock; thử lại an toàn. */

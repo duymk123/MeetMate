@@ -483,8 +483,10 @@ paths:
       operationId: adminUpdateFocusSettings
       summary: Sửa ngưỡng và thời hạn
       description: |
-        Quyền: ADMIN. Ghi nhật ký (BR-ADM-03).
-        Với mỗi tín hiệu phải có STRICT nhỏ hơn hoặc bằng MEDIUM, MEDIUM nhỏ hơn hoặc bằng LIGHT. Cuộc họp đã bắt đầu giữ ngưỡng đã khóa; thời hạn mới áp dụng cho báo cáo tạo sau lúc lưu.
+        Quyền: ADMIN. Ghi nhật ký (BR-ADM-03), chỉ phần đã đổi.
+        Phải đủ ba mức, mỗi mức đủ bốn tín hiệu. Với mỗi tín hiệu, từng ngưỡng (`nudgeAfterSeconds`, `warnAfterSeconds`) so riêng: STRICT nhỏ hơn hoặc bằng MEDIUM, MEDIUM nhỏ hơn hoặc bằng LIGHT. Cuộc họp đã bắt đầu giữ ngưỡng đã khóa; thời hạn mới áp dụng cho báo cáo tạo sau lúc lưu.
+        `version` bắt buộc. Gửi đúng như đang lưu thì trả cấu hình hiện tại, không tăng `version`, không ghi nhật ký. Lưu ngưỡng không đổi `catalogVersion`.
+        Lỗi 400 có `fieldErrors` với `field` dạng `levels.STRICT.S1_OFF_MEETING_APP.nudgeAfterSeconds`, `code` là `NOT_NULL` (thiếu mức, tín hiệu hoặc ngưỡng), `MIN`, `MAX`, hoặc `LEVEL_ORDER` (báo ở mức ngắn hơn của cặp sai thứ tự).
       x-use-cases: [UC-ADM-03, UC-ADM-04]
       requestBody:
         required: true
@@ -521,7 +523,10 @@ paths:
       tags: [Admin]
       operationId: adminCreateCatalogItem
       summary: Thêm mục, tăng phiên bản danh mục
-      description: 'Quyền: ADMIN.'
+      description: |
+        Quyền: ADMIN. Ghi nhật ký (BR-ADM-03).
+        Phải có ít nhất một tên tiến trình hoặc một từ khóa (`IDENTIFIER_REQUIRED` ở `processNames`). Tên tiến trình bỏ khoảng trắng hai đầu, so không phân biệt hoa thường; từ khóa so ở dạng NFC, không phân biệt hoa thường. Dòng lặp trong cùng mục tự bỏ. Một tên tiến trình hay từ khóa chỉ thuộc một mục đang dùng: trùng mục khác thì 400, `fieldErrors` có `field` dạng `processNames[2]`, `code` `DUPLICATE`.
+        Khóa của mục đã xóa thì dùng lại: mục được bật lại với nội dung mới. `CATALOG_ITEM_EXISTS` chỉ khi khóa thuộc mục đang dùng.
       x-use-cases: [UC-ADM-03]
       requestBody:
         required: true
@@ -550,7 +555,10 @@ paths:
       tags: [Admin]
       operationId: adminUpdateCatalogItem
       summary: Sửa mục, tăng phiên bản danh mục
-      description: 'Quyền: ADMIN. Không đổi được `itemKey`.'
+      description: |
+        Quyền: ADMIN. Ghi nhật ký (BR-ADM-03), chỉ phần đã đổi. Luật tên tiến trình và từ khóa như lúc thêm.
+        Không đổi được `itemKey`: khác khóa trên đường dẫn thì 400 `KEY_MISMATCH`. `version` bắt buộc (`NOT_NULL`), lệch thì 409 `CONCURRENT_UPDATE`. Mục hệ thống sửa được tên, tên tiến trình, từ khóa nhưng phải giữ `MEETING` (`SYSTEM_ITEM` ở `category`).
+        Gửi đúng như đang lưu thì trả mục hiện tại, không tăng phiên bản danh mục. 404 khi khóa không có, đã xóa hoặc sai dạng.
       x-use-cases: [UC-ADM-03]
       requestBody:
         required: true
@@ -572,7 +580,8 @@ paths:
       tags: [Admin]
       operationId: adminDeleteCatalogItem
       summary: Xóa mục; ngoại lệ của nhóm trỏ tới mục này tự mất
-      description: 'Quyền: ADMIN. Không xóa được mục hệ thống nhóm `MEETING` (MeetMate, Meet, Zoom, Teams).'
+      description: |
+        Quyền: ADMIN. Ghi nhật ký (BR-ADM-03). Không xóa được mục hệ thống nhóm `MEETING` (Meet, Zoom, Teams). Xóa chỉ tắt mục: cảnh báo cũ vẫn hiện tên, team-service và desktop không còn thấy mục. 404 khi khóa không có, đã xóa hoặc sai dạng.
       x-use-cases: [UC-ADM-03]
       responses:
         '204':
@@ -972,7 +981,7 @@ components:
           description: Dùng cho trình duyệt, ví dụ `YouTube`
           items: { type: string, maxLength: 100 }
         system: { type: boolean, readOnly: true, description: Mục nhóm MEETING, không xóa được }
-        version: { type: integer }
+        version: { type: integer, description: Bắt buộc khi sửa mục; bỏ qua khi thêm }
 
     FocusSettings:
       type: object
