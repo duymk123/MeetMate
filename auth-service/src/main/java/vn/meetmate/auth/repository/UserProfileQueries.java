@@ -92,6 +92,89 @@ public class UserProfileQueries {
                 new MapSqlParameterSource().addValue("at", DbTime.utc(at)).addValue("email", email));
     }
 
+    private static final String ADMIN_COLUMNS = """
+            id, email, full_name, display_name, status, created_at, disabled_at, disabled_by, disabled_reason,
+            last_login_at
+            """;
+    private static final RowMapper<AdminRow> ADMIN_ROW = (row, index) -> new AdminRow(
+            UUID.fromString(row.getString("id")), row.getString("email"), row.getString("full_name"),
+            row.getString("display_name"), row.getString("status"), DbTime.instant(row, "created_at"),
+            DbTime.instant(row, "disabled_at"),
+            row.getString("disabled_by") == null ? null : UUID.fromString(row.getString("disabled_by")),
+            row.getString("disabled_reason"), DbTime.instant(row, "last_login_at"));
+
+    /**
+     * Trang người dùng cho admin (UC-ADM-01 bước 1). q tìm trong họ tên hoặc email, không phân biệt hoa thường; null là
+     * không lọc. orderBy là mệnh đề ORDER BY đã kiểm ở service, chỉ gồm tên cột cho phép.
+     */
+    public List<AdminRow> search(String q, String status, String orderBy, int offset, int limit) {
+        return jdbc.query("SELECT " + ADMIN_COLUMNS + " FROM user_profiles WHERE " + adminFilter(q, status)
+                        + " ORDER BY " + orderBy + " LIMIT :limit OFFSET :offset",
+                adminParams(q, status).addValue("limit", limit).addValue("offset", offset), ADMIN_ROW);
+    }
+
+    public long count(String q, String status) {
+        Long total = jdbc.queryForObject("SELECT COUNT(*) FROM user_profiles WHERE " + adminFilter(q, status),
+                adminParams(q, status), Long.class);
+        return total == null ? 0 : total;
+    }
+
+    public Optional<AdminRow> findAdminRow(UUID id) {
+        return jdbc.query("SELECT " + ADMIN_COLUMNS + " FROM user_profiles WHERE id = :id",
+                Map.of("id", id.toString()), ADMIN_ROW).stream().findFirst();
+    }
+
+    /**
+     * ACTIVE sang DISABLED, lưu người khóa và lý do (UC-ADM-01 bước 4). Không tăng version vì không phải sửa hồ sơ.
+     * @return 1 khi vừa khóa, 0 khi đã bị khóa trước đó
+     */
+    public int disable(UUID id, UUID adminId, String reason, Instant at) {
+        return jdbc.update("""
+                UPDATE user_profiles SET status = 'DISABLED', disabled_at = :at, disabled_by = :adminId,
+                    disabled_reason = :reason, updated_at = :at
+                WHERE id = :id AND status = 'ACTIVE'
+                """, new MapSqlParameterSource().addValue("id", id.toString()).addValue("adminId", adminId.toString())
+                .addValue("reason", reason).addValue("at", DbTime.utc(at)));
+    }
+
+    /** DISABLED sang ACTIVE, xóa thông tin khóa; lịch sử nằm ở admin_audit_logs. @return 1 khi vừa mở khóa */
+    public int enable(UUID id, Instant at) {
+        return jdbc.update("""
+                UPDATE user_profiles SET status = 'ACTIVE', disabled_at = NULL, disabled_by = NULL,
+                    disabled_reason = NULL, updated_at = :at
+                WHERE id = :id AND status = 'DISABLED'
+                """, new MapSqlParameterSource().addValue("id", id.toString()).addValue("at", DbTime.utc(at)));
+    }
+
+    /** Thống kê UC-ADM-05: tổng hồ sơ, hồ sơ tạo từ since, hồ sơ đang bị khóa. */
+    public long[] stats(Instant since) {
+        return jdbc.queryForObject("""
+                SELECT COUNT(*) AS total,
+                       COALESCE(SUM(CASE WHEN created_at >= :since THEN 1 ELSE 0 END), 0) AS created,
+                       COALESCE(SUM(CASE WHEN status = 'DISABLED' THEN 1 ELSE 0 END), 0) AS disabled
+                FROM user_profiles
+                """, Map.of("since", DbTime.utc(since)), (row, index) -> new long[]{row.getLong("total"),
+                row.getLong("created"), row.getLong("disabled")});
+    }
+
+    private static String adminFilter(String q, String status) {
+        return "1 = 1" + (q == null ? "" : " AND (LOWER(full_name) LIKE :q ESCAPE '!' OR email LIKE :q ESCAPE '!')")
+                + (status == null ? "" : " AND status = :status");
+    }
+
+    private static MapSqlParameterSource adminParams(String q, String status) {
+        String pattern = q == null ? null
+                : "%" + q.toLowerCase(java.util.Locale.ROOT).replace("!", "!!").replace("%", "!%").replace("_", "!_")
+                + "%";
+        return new MapSqlParameterSource().addValue("q", pattern).addValue("status", status);
+    }
+
+    /** Dòng user_profiles cho API admin. disabledBy là admin đã khóa. */
+    public record AdminRow(UUID id, String email, String fullName, String displayName, String status,
+                           Instant createdAt, Instant disabledAt, UUID disabledBy, String disabledReason,
+                           Instant lastLoginAt) {
+    }
+
     /** Một dòng user_profiles. avatarObjectKey là key trên bucket meetmate-avatars, null khi chưa có ảnh. */
     public record Profile(UUID id, String email, String fullName, String displayName, String avatarObjectKey,
                           String status, Instant createdAt, long version) {
