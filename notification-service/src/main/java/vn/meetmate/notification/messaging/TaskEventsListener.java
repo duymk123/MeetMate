@@ -7,13 +7,14 @@ import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 import vn.meetmate.notification.messaging.event.BusinessEvent;
 import vn.meetmate.notification.messaging.event.TaskAssigned;
+import vn.meetmate.notification.messaging.event.TaskDue;
 import vn.meetmate.notification.messaging.event.TaskStatusChanged;
 import vn.meetmate.notification.messaging.event.TasksSuggested;
 import vn.meetmate.notification.messaging.event.TasksUnassigned;
 import vn.meetmate.notification.service.TaskNotificationService;
 
 /**
- * Nghe sự kiện công việc (MINH-23). Payload sai hợp đồng ném InvalidEventException, KafkaConfig đưa thẳng vào
+ * Nghe sự kiện công việc (MINH-23, MINH-32). Payload sai hợp đồng ném InvalidEventException, KafkaConfig đưa thẳng vào
  * notification.dlq; lỗi khác retry 1, 2, 4 giây rồi vào DLQ. Log chỉ ghi messageId và key (P13).
  */
 @Component
@@ -30,7 +31,7 @@ public class TaskEventsListener {
 
     @KafkaListener(id = "task-events",
             topics = {KafkaTopics.TASKS_SUGGESTED, KafkaTopics.TASKS_UNASSIGNED, KafkaTopics.TASK_ASSIGNED,
-                    KafkaTopics.TASK_STATUS_CHANGED},
+                    KafkaTopics.TASK_STATUS_CHANGED, KafkaTopics.TASK_DUE_SOON, KafkaTopics.TASK_OVERDUE},
             autoStartup = "${meetmate.kafka.listener-auto-startup:true}")
     public void onMessage(ConsumerRecord<String, String> record) {
         BusinessEvent event = switch (record.topic()) {
@@ -53,6 +54,16 @@ public class TaskEventsListener {
                 var changed = decode(record, TaskStatusChanged.class);
                 tasks.statusChanged(changed);
                 yield changed;
+            }
+            case KafkaTopics.TASK_DUE_SOON -> {
+                var due = decode(record, TaskDue.class);
+                tasks.dueSoon(due);
+                yield due;
+            }
+            case KafkaTopics.TASK_OVERDUE -> {
+                var overdue = decode(record, TaskDue.class);
+                tasks.overdue(overdue);
+                yield overdue;
             }
             default -> throw new InvalidEventException("Unexpected topic");
         };

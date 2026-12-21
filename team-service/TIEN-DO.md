@@ -48,7 +48,7 @@ Mã việc lấy theo file chia việc. Cột "Cần nền" là việc nền ph�
 | MINH-10 | UC-TEAM-05 | Rời nhóm | 1 | Đã merge | NEN-MEET-01, NEN-TASK-01 |
 | MINH-11 | UC-TEAM-06 | Đặt chính sách giám sát mặc định và ngoại lệ ứng dụng của nhóm | 1 | Đã merge | NEN-FOCUS-01 (focus-service) |
 | MINH-12 | UC-TEAM-07 | Chọn chế độ LLM và thời gian lưu của nhóm | 1 | Đã merge | |
-| MINH-31 | UC-ADM-05 | Xem thống kê sử dụng hệ thống | 5 | Chưa bắt đầu | |
+| MINH-31 | UC-ADM-05 | Xem thống kê sử dụng hệ thống | 5 | Chờ review | |
 
 UC-TEAM-07 cần `/internal/llm-modes` của ai-service. Việc đó nằm trong NAM-16 (UC-ADM-02), không phải việc nền.
 
@@ -71,3 +71,5 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | 2026-12-19 | Duy | NEN-TEAM-01 | Làm thay Minh trên `dev/duy`. `InternalTeamController`, `InternalTeamServiceImpl`: `GET /internal/teams/{id}/members` (chủ nhóm đứng đầu), `/members/{userId}`, `/meeting-defaults` (tên, múi giờ nhóm, `team_settings`, `team_focus_policies`). Tên, email lấy qua `MemberDirectory` (timeout 2 giây kết nối, 5 giây đọc), hồ sơ cache 60 giây trong bộ nhớ. Nhóm không có thì 404 `NOT_FOUND`; không phải thành viên thì `NOT_A_TEAM_MEMBER` với HTTP 404 theo OpenAPI, trả ngay ở controller vì mã này ở API người dùng là 400. auth-service không trả lời thì 503 `SERVICE_UNAVAILABLE`. Kiểm: `.\mvnw.cmd -pl team-service verify` qua, 6 test mới trong `InternalTeamApiTest`. Chưa gọi thử từ meeting-service thật |
 | 2026-12-20 | Duy | NEN-TEAM-01 | PR #19 đã merge vào `main` |
 | 2026-12-20 | Duy | DUY-19, DUY-21 | Cho task-service gọi `GET /internal/teams/{teamId}/meeting-defaults` để chụp `teamName` vào `tasks.team_name` (cột bắt buộc, không nguồn nào khác có tên nhóm). Thêm `task-service` vào `x-allowed-callers` trong OpenAPI, SVC_TASK vào luật `SecurityConfig`. Kiểm: `InternalTeamApiTest` thêm trường hợp SVC_TASK; `.\mvnw.cmd -pl team-service verify` qua. Cần báo Minh |
+| 2026-12-21 | Duy | MINH-31 | Làm thay Minh. `AdminTeamController` `GET /admin/teams/stats?period=7d\|30d\|90d` (mặc định 30d), `TeamStatsQueries` một câu SQL đếm: `totalTeams` mọi nhóm, `newTeams` nhóm tạo trong kỳ, `averageMembers` tổng `team_members` chia tổng nhóm lúc gọi, làm tròn 1 chữ số, 0 khi chưa có nhóm. Không trả tên nhóm (BR-ADM-01). Cách đếm ghi trong OpenAPI. Kiểm: `AdminTeamStatsTest` 3 test (không có nhóm, đếm theo kỳ và trung bình, period sai, không phải admin, không token); `.\mvnw.cmd -pl team-service verify` qua 57 test |
+| 2026-12-21 | Duy | MINH-31 | Mở PR #37 vào `main` |

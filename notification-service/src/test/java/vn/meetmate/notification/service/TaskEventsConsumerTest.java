@@ -180,6 +180,69 @@ class TaskEventsConsumerTest {
         assertThat(count("email_deliveries")).isZero();
     }
 
+    @Test
+    void dueSoonRemindsAssigneeOnceInGroupTimezone() throws Exception {
+        String due = NotificationTestSupport.sample("task.due-soon");
+        consume("task.due-soon", TASK, due);
+        consume("task.due-soon", TASK, due);
+
+        var row = db.queryForMap("SELECT user_id, type, title, body, link, task_id FROM notifications");
+        assertThat(row).containsEntry("USER_ID", MINH).containsEntry("TYPE", "TASK_DUE_SOON")
+                .containsEntry("TITLE", "Sắp đến hạn: Hoàn thiện màn hình biên bản")
+                .containsEntry("BODY", "Việc \"Hoàn thiện màn hình biên bản\" bạn phụ trách đến hạn lúc 17:00 ngày 17/12/2026.")
+                .containsEntry("LINK", "meetmate://tasks/" + TASK).containsEntry("TASK_ID", TASK);
+        var email = db.queryForMap("SELECT user_id, type, template_key, template_data FROM email_deliveries");
+        assertThat(email).containsEntry("USER_ID", MINH).containsEntry("TYPE", "TASK_DUE_SOON")
+                .containsEntry("TEMPLATE_KEY", "task-due-soon");
+        assertThat(json.readValue((String) email.get("TEMPLATE_DATA"), Map.class))
+                .containsEntry("dueAt", "17:00 ngày 17/12/2026").containsEntry("assignee", true);
+
+        // Múi giờ nhóm khác thì hạn theo múi giờ đó.
+        consume("task.due-soon", TASK, event("task.due-soon", node -> node.put("timezone", "Asia/Tokyo")));
+        assertThat(db.queryForList("SELECT body FROM notifications ORDER BY created_at, body", String.class))
+                .anyMatch(body -> body.endsWith("đến hạn lúc 19:00 ngày 17/12/2026."));
+    }
+
+    @Test
+    void overdueTellsAssigneeAndMeetingHostOrCreator() throws Exception {
+        consume("task.overdue", TASK, NotificationTestSupport.sample("task.overdue"));
+
+        List<Map<String, Object>> rows = db.queryForList(
+                "SELECT user_id, type, title FROM notifications ORDER BY user_id");
+        assertThat(rows).extracting(row -> row.get("USER_ID")).containsExactly(LAN, MINH);
+        assertThat(rows).extracting(row -> row.get("TYPE")).containsOnly("TASK_OVERDUE");
+        assertThat(rows.get(0)).containsEntry("TITLE", "Việc quá hạn: Hoàn thiện màn hình biên bản");
+        assertThat(rows.get(1)).containsEntry("TITLE", "Đã quá hạn: Hoàn thiện màn hình biên bản");
+        assertThat(db.queryForList("SELECT user_id FROM email_deliveries ORDER BY user_id", String.class))
+                .containsExactly(LAN, MINH);
+
+        // Việc không có cuộc họp nguồn: báo người tạo. Người tạo cũng là người phụ trách: chỉ một thông báo.
+        consume("task.overdue", TASK, event("task.overdue", node -> node.putNull("meetingId")
+                .putNull("meetingHostId").put("createdBy", HA)));
+        consume("task.overdue", TASK, event("task.overdue", node -> node.putNull("meetingHostId")
+                .put("createdBy", MINH)));
+        assertThat(db.queryForList("SELECT user_id FROM notifications ORDER BY user_id", String.class))
+                .containsExactly(LAN, MINH, MINH, MINH, HA);
+    }
+
+    @Test
+    void dueRemindersFollowEmailPreferenceAndRejectBrokenPayloads() throws Exception {
+        db.update("INSERT INTO notification_preferences (user_id, type, email_enabled, os_notification_enabled, "
+                + "updated_at) VALUES (?, 'TASK_DUE_SOON', FALSE, TRUE, ?)", MINH, Timestamp.from(Instant.now()));
+        consume("task.due-soon", TASK, NotificationTestSupport.sample("task.due-soon"));
+        assertThat(count("notifications")).isEqualTo(1);
+        assertThat(count("email_deliveries")).isZero();
+
+        assertThatThrownBy(() -> consume("task.due-soon", TASK,
+                event("task.due-soon", node -> node.put("timezone", "Sao/Hoa"))))
+                .isInstanceOf(InvalidEventException.class);
+        assertThatThrownBy(() -> consume("task.overdue", TASK, event("task.overdue", node -> node.putNull("dueAt"))))
+                .isInstanceOf(InvalidEventException.class);
+        assertThatThrownBy(() -> consume("task.overdue", TASK, NotificationTestSupport.sample("task.due-soon")))
+                .isInstanceOf(InvalidEventException.class);
+        assertThat(count("processed_events")).isEqualTo(1);
+    }
+
     private void consume(String topic, String key, String body) {
         listener.onMessage(new ConsumerRecord<>(topic, 0, 0, key, body));
     }
