@@ -254,7 +254,7 @@ public class MeetingNotificationServiceImpl implements MeetingNotificationServic
     }
 
     /** Múi giờ IANA sai là message sai hợp đồng: vào DLQ ngay, không retry. */
-    private static ZoneId zone(String timezone) {
+    static ZoneId zone(String timezone) {
         try {
             return ZoneId.of(timezone);
         } catch (DateTimeException error) {
