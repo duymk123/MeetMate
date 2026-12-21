@@ -45,11 +45,11 @@ Xong khi ai-service chạy trên GPU bằng docker-compose.gpu.yml.
 
 Làm trước UC-SUM-01 và UC-TASK-01.
 
-- [ ] Lớp `LlmProvider` cho hai chế độ `EXTERNAL_API` và `INTERNAL` (C04), có timeout, retry
-- [ ] Prompt có phiên bản, đọc từ bảng `prompt_templates` theo docs/database/ai và docs/ai/prompts
+- [x] Lớp `LlmProvider` cho hai chế độ `EXTERNAL_API` và `INTERNAL` (C04), có timeout, retry
+- [x] Prompt có phiên bản, đọc từ bảng `prompt_templates` theo docs/database/ai và docs/ai/prompts
 - [x] Lưu và đọc audio trên MinIO bucket `meetmate-audio`, URL ký tạm khi trả về
-- [ ] Test cho provider (giả lập API lỗi, hết thời gian), đọc prompt theo phiên bản
-- [ ] Không log nội dung phiên âm hay biên bản (P13)
+- [x] Test cho provider (giả lập API lỗi, hết thời gian), đọc prompt theo phiên bản
+- [x] Không log nội dung phiên âm hay biên bản (P13)
 
 Xong khi `pytest` trong ai-service qua.
 
@@ -61,8 +61,8 @@ Mã việc lấy theo file chia việc. Cột "Cần nền" là việc nền ph�
 |---|---|---|---|---|---|
 | NAM-03 | UC-TRANS-01 | Phiên âm trực tiếp, hiển thị theo người nói | 2 | Đang làm | NEN-AI-01, NEN-AI-02; NEN-MEET-02 (meeting-service); NEN-DESK-04 (desktop-app) |
 | NAM-04 | UC-TRANS-02 | Xem lại bản phiên âm, nghe lại đoạn audio | 2 | Đang làm | NEN-AI-03 (phần lưu audio); NEN-MEET-02 |
-| NAM-07 | UC-TRANS-03 | Tìm kiếm trong bản phiên âm | 3 | Chưa bắt đầu | NEN-MEET-02 (`/viewable`) |
-| NAM-08 | UC-SUM-01 | Tự động tạo tóm tắt sau họp | 3 | Chưa bắt đầu | NEN-AI-03 |
+| NAM-07 | UC-TRANS-03 | Tìm kiếm trong bản phiên âm | 3 | Đang làm | NEN-MEET-02 (`/viewable`) |
+| NAM-08 | UC-SUM-01 | Tự động tạo tóm tắt sau họp | 3 | Đang làm | NEN-AI-03 |
 | NAM-09 | UC-TASK-01 | Tự động trích xuất công việc từ cuộc họp | 3 | Chưa bắt đầu | NEN-AI-03 |
 | NAM-10 | UC-SUM-04 | Tạo lại tóm tắt | 3 | Chưa bắt đầu | NEN-AI-03 |
 | NAM-13 | UC-TRANS-04 | Sửa lỗi phiên âm, gán tên người nói | 5 | Chưa bắt đầu | |
@@ -87,3 +87,5 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | 2026-12-19 | Nam | NEN-AI-02 | Build và chạy riêng ai-service bằng Compose GPU vì Docker Hub từ chối tải `minio/minio` khi chạy toàn hệ thống. `nvidia-smi` nhận RTX 4050 Laptop 6 GB, PyTorch báo CUDA 12.4 và cuDNN 9.1. `pip check` đạt, health trả UP. `SpeechEngine.recognize` với faster-whisper small trên mẫu 1.wav trả 1 đoạn bằng CUDA `int8_float16`. Đã kiểm import pyannote, chưa chạy phân tách người nói do thiếu HF_TOKEN. |
 | 2026-12-19 | Nam | NAM-03 | Đã kiểm JWT ký bằng khóa thử và MeetingClient với phản hồi HTTP giả lập, WebSocket, VAD, faster-whisper small trên WAV tiếng Việt, MySQL 8.4, Kafka, outbox, REST đọc bù và thu hồi quyền. Đã chạy `alembic upgrade head` và `python -m pytest -q` với DB và Kafka riêng, đủ 17 test qua. Dùng S3rver cục bộ thay MinIO. Chưa kiểm cả hệ thống với Keycloak, meeting-service, notification-service, MinIO và trọng số pyannote thật. |
 | 2026-12-19 | Nam | NAM-04, NEN-AI-03 | Kiểm quyền meeting internal cho segments, speakers và audio. Cắt WAV đúng đoạn, ký URL tối đa 5 phút và dọn object tạm. Đã chạy `alembic upgrade head`, `python -m pytest -q` (22 test qua với MySQL, Kafka, Whisper, S3rver và HTTP meeting giả lập), kiểm thêm hai luồng nói cùng lúc bằng `pytest tests/test_playback.py` và cắt WAV nhập bằng FFmpeg trong Docker. Chưa thử với MinIO và meeting-service thật. Phần LLM và prompt của NEN-AI-03 chưa làm. |
+| 2026-12-20 | Nam | NAM-07 | Tìm trong một cuộc họp và các cuộc họp được xem của nhóm qua `/internal/meetings/viewable`. Kiểm quyền, dấu tiếng Việt, ký tự tổ hợp, giới hạn 500 đoạn và phân trang theo cuộc họp. Chạy `alembic upgrade head` và `python -m pytest -q` với `NAM07_TEST_DB_URL` trỏ tới MySQL riêng. 24 test qua, gồm 4 test NAM-07. Bỏ qua 2 test audio cần Kafka và S3. Kiểm HTTP meeting-service bằng MockTransport. |
+| 2026-12-20 | Nam | NAM-08, NEN-AI-03 | Tạo job từ meeting.ended, phiên âm bù, xử lý luồng trộn và file nhập, prompt v1, LLM theo chế độ đã chụp, chia phần, kiểm bằng chứng, outbox. Sau tóm tắt chuyển EXTRACTING chờ NAM-09. Chạy `alembic upgrade head` và `python -m pytest -q --ignore=tests/test_summary_kafka.py` trên MySQL riêng (35 qua, bỏ qua 2 test audio). `python -m pytest -q tests/test_summary_kafka.py` qua trên Kafka và MySQL riêng. HTTP LLM, STT và đọc audio trong test mới dùng giả lập. Chưa thử với meeting-service và notification-service thật. |

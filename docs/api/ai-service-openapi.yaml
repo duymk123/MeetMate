@@ -846,7 +846,7 @@ components:
         text: { type: string }
         highlights:
           type: array
-          description: Vị trí ký tự khớp trong `text`
+          description: Vị trí trong văn bản gốc theo điểm mã Unicode, đếm từ 0, gồm start và không gồm end.
           items:
             type: object
             required: [start, end]

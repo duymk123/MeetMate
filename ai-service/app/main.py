@@ -9,11 +9,12 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app import errors
-from app.api import audio, health, transcripts
+from app.api import audio, health, search, transcripts
 from app.config import get_settings
 from app.db import SessionLocal, engine
 from app.messaging.outbox import OutboxPublisher
 from app.live.events import consume
+from app.summary.jobs import run_worker
 from app.live.meeting import MeetingClient
 from app.live.playback import clean_playback
 from app.live.speech import SpeechEngine
@@ -33,13 +34,14 @@ async def lifespan(app: FastAPI):
     app.state.speech = SpeechEngine(settings)
     task = asyncio.create_task(publisher.run(), name="outbox-publisher")
     consumer = asyncio.create_task(consume(SessionLocal, settings.kafka_bootstrap_servers), name="meeting-consumer")
+    worker = asyncio.create_task(run_worker(app.state, settings), name="summary-worker")
     cleanup = asyncio.create_task(clean_playback(app.state.audio_store.objects), name="playback-cleanup")
     try:
         yield
     finally:
-        for job in (consumer, task, cleanup):
+        for job in (consumer, task, cleanup, worker):
             job.cancel()
-        await asyncio.gather(consumer, task, cleanup, return_exceptions=True)
+        await asyncio.gather(consumer, task, cleanup, worker, return_exceptions=True)
         await app.state.meetings.http.aclose()
         await publisher.close()
         await engine.dispose()
@@ -51,3 +53,4 @@ errors.install(app)
 app.include_router(health.router)
 app.include_router(audio.router)
 app.include_router(transcripts.router)
+app.include_router(search.router)

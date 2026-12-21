@@ -99,7 +99,7 @@ erDiagram
 |---|---|---|
 | `ai_settings` | Cấu hình LLM, STT, prompt, thời gian lưu audio | Một dòng `global` |
 | `prompt_templates` | Prompt theo phiên bản | Seed `summary-v1`, `extraction-v1` trong migration |
-| `meeting_contexts` | Bản chụp cuộc họp và mốc xóa | Tạo từ `meeting.started`; cuộc họp nhập tạo từ `meeting.ended` |
+| `meeting_contexts` | Bản chụp cuộc họp và mốc xóa, gồm cả participants và bookmarks từ meeting.ended (migration 0003_summary) | Tạo từ `meeting.started`; cuộc họp nhập tạo từ `meeting.ended` |
 | `audio_streams` | Kết nối `/ws/audio` của từng máy | Mỗi người tối đa một luồng mở |
 | `audio_state_boundaries` | Mốc tạm dừng, tiếp tục và kết thúc để lọc khung gửi lại | Khóa theo cuộc họp và phiên bản. Có thể nhận sự kiện trước `meeting.started` |
 | `audio_chunks` | Khúc audio trên MinIO | `transcribed = FALSE` là phần chờ phiên âm bù |
@@ -131,7 +131,7 @@ Trạng thái `recordings.status` gộp `Upload.status` và `Recording.status` c
 |---|---|
 | Nhận khung audio | Bỏ khung có `seq <= last_acked_seq`. Ghép khung thành khúc, lưu MinIO, thêm `audio_chunks`, rồi mới cập nhật `last_acked_seq` và gửi `ack` |
 | Chốt đoạn (`PER_DEVICE`) | So với đoạn của người khác chồng thời gian; trùng thì đoạn độ tin cậy thấp hơn sang `DUPLICATE` với `duplicate_of_id`. Đoạn `FINAL` mới ghi outbox `transcript.segment-finalized` |
-| Tìm kiếm | `MATCH(text) AGAINST (? IN BOOLEAN MODE)` kèm `status = 'FINAL'`, rồi lọc cuộc họp người dùng xem được qua meeting-service `/internal/meetings/viewable` |
+| Tìm kiếm | Kiểm quyền trước khi truy vấn. Trong nhóm, giới hạn theo `team_id` và ID từ `/internal/meetings/viewable`. Chỉ tìm đoạn `FINAL` còn hạn của cuộc họp `ENDED`. Dùng `MATCH(text) AGAINST (? IN BOOLEAN MODE)` và bổ sung `LIKE` theo `utf8mb4_0900_ai_ci` cho từ ngắn, dấu câu và từ bị bỏ qua. Kiểm lại cụm từ và vị trí trên văn bản gốc, kể cả dấu tổ hợp. |
 | Worker nhận job | `SELECT ... WHERE status IN (...) AND next_attempt_at <= now AND (locked_until IS NULL OR locked_until < now) FOR UPDATE SKIP LOCKED`, đặt `locked_by`, `locked_until` |
 | Đổi bước job | Tăng `sequence`, ghi outbox `processing.progressed` cùng transaction |
 | Tạo lại (`/internal/meetings/{id}/reprocess`) | Tăng `generation`, `reprocess_count`; đặt `reextract_tasks`; về `SUMMARIZING` |

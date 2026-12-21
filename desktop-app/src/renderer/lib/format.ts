@@ -13,6 +13,12 @@ export function formatClockTime(iso: string): string {
   return new Date(iso).toLocaleTimeString('vi-VN')
 }
 
+/** Mốc tính từ đầu cuộc họp, không phụ thuộc múi giờ. */
+export function formatOffset(ms: number) {
+  const s = Math.floor(ms / 1000)
+  return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(n => String(n).padStart(2, '0')).join(':')
+}
+
 const percent = new Intl.NumberFormat('vi-VN', { style: 'percent', maximumFractionDigits: 1 })
 
 /** 0.747 thành "74,7%". */

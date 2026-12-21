@@ -1,0 +1,22 @@
+Cuộc họp: {{meetingTitle}}
+Ngày họp: {{meetingDate}}
+
+Đây là phần {{partIndex}} trên {{partCount}} của phiên âm, khoảng thời gian {{partRange}}. Chỉ tóm tắt phần này. Các phần khác được tóm tắt riêng rồi gộp lại sau.
+
+Chương trình họp:
+{{agenda}}
+
+Người tham gia:
+{{participants}}
+
+<phien_am>
+{{transcript}}
+</phien_am>
+
+Trả về JSON theo schema. "partSummary" là 1 đến 3 câu về phần này. Chủ đề bị cắt ngang ở đầu hoặc cuối phần vẫn ghi bình thường, bước gộp sẽ nối lại.
+{
+  "partSummary": "string",
+  "topics": [{ "title": "string", "points": [{ "text": "string", "evidence": ["S001"] }], "evidence": ["S001"] }],
+  "decisions": [{ "text": "string", "evidence": ["S001"] }],
+  "openIssues": [{ "text": "string", "mentioned": ["P1"] }]
+}

@@ -5,6 +5,11 @@ import { z } from 'zod'
 /** Đếm ký tự như server: một emoji là một ký tự, không phải hai. */
 const characters = (value: string) => [...value].length
 
+export const transcriptSearchSchema = z.object({
+  q: z.string().trim().normalize().refine(q => characters(q) >= 2 && characters(q) <= 100,
+    'Nhập từ 2 đến 100 ký tự.'),
+})
+
 /** UC-FOCUS-07 bước 1. */
 export const disputeSchema = z.object({
   reason: z.string().trim().refine(

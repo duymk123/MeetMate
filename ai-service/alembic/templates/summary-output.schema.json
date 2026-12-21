@@ -1,0 +1,68 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://meetmate.local/ai/summary-output.schema.json",
+  "title": "Đầu ra LLM của prompt tóm tắt và prompt gộp (summary-v1)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["overview", "topics", "decisions", "openIssues"],
+  "properties": {
+    "overview": { "type": "string", "minLength": 1, "maxLength": 1000 },
+    "topics": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "points"],
+        "properties": {
+          "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "points": {
+            "type": "array",
+            "maxItems": 30,
+            "items": { "$ref": "#/definitions/evidencedText" }
+          },
+          "evidence": { "$ref": "#/definitions/evidence" }
+        }
+      }
+    },
+    "decisions": {
+      "type": "array",
+      "maxItems": 50,
+      "items": { "$ref": "#/definitions/evidencedText" }
+    },
+    "openIssues": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["text"],
+        "properties": {
+          "text": { "type": "string", "minLength": 1, "maxLength": 1000 },
+          "mentioned": {
+            "type": "array",
+            "maxItems": 50,
+            "items": { "type": "string", "pattern": "^P[0-9]+$" }
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "evidence": {
+      "description": "Mã ngắn của đoạn phiên âm. Được phép rỗng ở schema; bước kiểm bằng chứng loại ý rỗng (BR-SUM-01), để LLM không bị ép bịa mã.",
+      "type": "array",
+      "maxItems": 50,
+      "items": { "type": "string", "pattern": "^S[0-9]{3,}$" }
+    },
+    "evidencedText": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "evidence"],
+      "properties": {
+        "text": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "evidence": { "$ref": "#/definitions/evidence" }
+      }
+    }
+  }
+}

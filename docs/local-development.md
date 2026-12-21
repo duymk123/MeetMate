@@ -317,3 +317,17 @@ Kết quả đo NFR-01 và NFR-03 lấy trên máy demo (C16).
 - Không dùng tài khoản demo hay secret dev ở môi trường khác.
 - Thêm biến môi trường mới thì thêm vào `.env.sample` kèm chú thích, và vào bảng ở mục "Lần đầu".
 - Đổi cổng, thêm service hoặc thêm container thì sửa bảng cổng ở README, mục 4.5 SYSTEM-OVERVIEW và tài liệu này trong cùng commit.
+
+## Tóm tắt sau họp (NAM-08)
+
+Chạy `alembic upgrade head` trong `ai-service` trước khi chạy ứng dụng ngoài Docker. Migration `0003_summary` nạp bản sao prompt và schema v1 từ `alembic/templates`. Phiên bản mới cần migration riêng.
+
+- `EXTERNAL_API` dùng `LLM_PROVIDER=openai` hoặc `groq` cùng `LLM_MODEL` và `LLM_API_KEY`. Chỉ đặt khóa trong môi trường chạy.
+- `INTERNAL` dùng `LLM_INTERNAL_BASE_URL` (đến hết `/v1`) và `LLM_INTERNAL_MODEL`. Máy chủ cần hỗ trợ Chat Completions. Trong Docker Desktop có thể dùng `http://host.docker.internal:1234/v1` nếu máy chủ nội bộ chạy trên máy host ở cổng 1234.
+- Nếu có bản ghi `ai_settings.global`, cấu hình bật/tắt, model và phiên bản prompt lấy từ đó. Không chuyển chế độ khi có lỗi.
+- Đặt `LLM_CONTEXT_TOKENS` theo giới hạn ngữ cảnh nhỏ nhất của các model đã bật (mặc định 16384). `LLM_OUTPUT_TOKENS` dành cho đầu ra (2048). `SUMMARY_CHUNK_OVERLAP_SEGMENTS` là số đoạn lặp giữa hai phần (2).
+- Sau `meeting.ended`, worker đợi 5 giây để chốt âm thanh cuối. SCR-08 tải tiến độ mỗi 5 giây tới khi hoàn tất hoặc thất bại. Sau `summary.generated` job chờ bước `EXTRACTING` của NAM-09.
+
+### Kiểm thử độc lập
+
+Đặt `DB_URL` và `NAM08_TEST_DB_URL` trỏ tới cùng một MySQL **riêng cho test**, chạy `alembic upgrade head`, sau đó `python -m pytest -q tests/test_summary.py`. Muốn chạy thêm `tests/test_summary_kafka.py`, đặt `NAM08_TEST_KAFKA` trỏ tới broker thử nghiệm riêng cho phép tự tạo topic. Test dùng đúng tên topic và consumer group của ứng dụng, chạy worker và publisher trên toàn bộ DB thử nghiệm. Không trỏ vào dữ liệu hoặc broker dùng chung.
