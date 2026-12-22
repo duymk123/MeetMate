@@ -9,8 +9,8 @@ from uuid import UUID, uuid4
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.errors import BusinessError
 from app.messaging import outbox, topics
+from app.errors import BusinessError
 from app.summary.backfill import transcribe, persist
 from app.summary.extraction import extract
 from app.summary.prompts import prepare, summarize, verify
@@ -136,7 +136,9 @@ async def generate(state, settings, job):
             LEFT JOIN speaker_labels l ON s.meeting_id=l.meeting_id AND l.label=s.speaker_label
             WHERE s.meeting_id=:meeting_id AND s.status='FINAL' ORDER BY s.start_ms,s.id"""), job)).all()
         config = (await db.execute(text("SELECT * FROM ai_settings WHERE config_key='global'"))).mappings().first()
-        version = config[kind.lower() + "_prompt_version"] if config else kind.lower() + "-v1"
+        version = config["summary_prompt_version"] if config else "summary-v1"
+        if extracting:
+            version = config["extraction_prompt_version"] if config else "extraction-v1"
         template = (await db.execute(text("""SELECT * FROM prompt_templates
             WHERE prompt_version=:v AND kind=:kind"""), {"v": version, "kind": kind})).mappings().first()
     if not template:
