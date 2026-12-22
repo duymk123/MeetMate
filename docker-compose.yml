@@ -208,6 +208,23 @@ services:
     networks:
       - meetmate
 
+  # Tài khoản của 4 thành viên nhóm (TAI-KHOAN.txt). Chạy một lần rồi thoát, chạy lại an toàn.
+  keycloak-init:
+    image: quay.io/keycloak/keycloak:26.8.2
+    entrypoint: ["/bin/bash", "/scripts/init-users.sh"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin_dev_password
+    volumes:
+      - ./infrastructure/keycloak/init-users.sh:/scripts/init-users.sh:ro
+      - ./infrastructure/keycloak/team-users.json:/scripts/team-users.json:ro
+    depends_on:
+      keycloak:
+        condition: service_healthy
+    restart: "no"
+    networks:
+      - meetmate
+
   # Audio cuộc họp và avatar. Bucket private, service trả URL ký tạm thời.
   # minio/minio và minio/mc không còn tải công khai được từ Docker Hub và Quay, nên dùng bản legacy của Bitnami,
   # có sẵn cả minio lẫn mc. Gọi thẳng minio thay cho script của Bitnami, chạy root để ghi được volume /data.

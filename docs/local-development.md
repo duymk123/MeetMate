@@ -125,6 +125,22 @@ Biến khi chạy ngoài Docker, mặc định trong `app/config.py`:
 
 Trong Docker, các biến này dùng tên container (`ai-db:3306`, `kafka:9092`, `minio:9000`, `keycloak:8080`). `KEYCLOAK_ISSUER` luôn là `http://localhost:8180/...` vì issuer phải trùng với giá trị trong token desktop nhận được.
 
+## Cách 3: bật tất cả bằng một lệnh
+
+Dùng khi MySQL cài trên máy và muốn nhẹ hơn cách 1. `chay-local.bat` ở gốc repo bật hạ tầng bằng Docker (không bật 7 MySQL và Kafka UI), build service Java có thay đổi, rồi chạy 7 service Java, ai-service và desktop trực tiếp trên máy. Service đang chạy sẵn, ví dụ bằng IDE, được bỏ qua.
+
+Cần có trước: `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD` trong `.env` (không đặt `DB_NAME`, `DB_URL` ở đây vì mọi service sẽ dùng chung một database); `ai-service\.venv`; database `meetmate_ai` và `DB_URL` trong `ai-service\.env`.
+
+| Lệnh | Việc |
+|---|---|
+| `.\chay-local.bat` | Bật tất cả |
+| `.\chay-local.bat -KhongAi` | Không bật ai-service, nhẹ máy hơn |
+| `.\chay-local.bat -KhongDesktop` | Không mở desktop |
+| `.\chay-local.bat -Build` | Luôn build lại service Java |
+| `.\tat-local.bat` | Tắt những gì script đã bật và dừng hạ tầng, giữ dữ liệu. Thêm `-GiuDocker` để hạ tầng chạy tiếp |
+
+Log nằm ở `logs\local`.
+
 ## Địa chỉ dev
 
 | Công cụ | Địa chỉ | Đăng nhập |
@@ -165,7 +181,18 @@ Chỉ dùng khi dev. Realm JSON tạo các tài khoản này trong Keycloak. H�
 
 Mật khẩu theo V02 (từ 8 ký tự, có chữ và số). Tên người khớp cuộc họp mẫu ở [docs/ai/examples/sprint-3](ai/examples/sprint-3/transcript.txt).
 
-Seed của team-service tạo "Nhóm demo" với ba người dùng trên và cài đặt nhóm mặc định (giám sát mức `MEDIUM`, LLM `EXTERNAL_API`). Seed của notification-service chép email và tên hiển thị của 4 tài khoản vào `user_directory`. Không seed cuộc họp; tạo cuộc họp qua desktop để thử đúng luồng.
+Bốn thành viên nhóm có tài khoản riêng trong "Nhóm MeetMate", mật khẩu ở [TAI-KHOAN.txt](../TAI-KHOAN.txt):
+
+| Email | Vai trò | ID cố định |
+|---|---|---|
+| `duy@meetmate.vn` | `USER`, trưởng nhóm | `d0000000-0000-4000-8000-000000000001` |
+| `minh@meetmate.vn` | `USER`, thành viên | `d0000000-0000-4000-8000-000000000002` |
+| `truong@meetmate.vn` | `USER`, thành viên | `d0000000-0000-4000-8000-000000000003` |
+| `nam@meetmate.vn` | `USER`, thành viên | `d0000000-0000-4000-8000-000000000004` |
+
+Các tài khoản này nằm ở `infrastructure/keycloak/team-users.json`, do container `keycloak-init` nạp mỗi lần bật. Máy đã có dữ liệu Keycloak không cần `docker compose down -v`. Tài khoản đã có thì giữ nguyên mật khẩu.
+
+Seed của team-service tạo "Nhóm demo" với Lan, Minh, Hà và cài đặt nhóm mặc định (giám sát mức `MEDIUM`, LLM `EXTERNAL_API`). Seed của notification-service chép email và tên hiển thị của các tài khoản vào `user_directory`. Không seed cuộc họp; tạo cuộc họp qua desktop để thử đúng luồng.
 
 | Đối tượng | ID cố định |
 |---|---|
@@ -183,10 +210,10 @@ ID của Lan, Minh, Hà và nhóm trùng mẫu ID ở [docs/kafka/events.md](kaf
 
 | Kiểm | Cách | Kết quả đúng |
 |---|---|---|
-| Container | `docker compose ps` | Mọi container `healthy` hoặc `running`; `kafka-init` là `exited (0)` |
+| Container | `docker compose ps` | Mọi container `healthy` hoặc `running`; `kafka-init`, `keycloak-init`, `minio-init` là `exited (0)` |
 | Topic | Kafka UI, mục Topics | 29 topic nghiệp vụ và 5 DLQ; `transcript.segment-finalized` có 6 partition |
 | Gateway | `Invoke-RestMethod http://localhost:8080/actuator/health` | `status` là `UP` |
-| Keycloak | Mở admin console, chọn realm `meetmate` | Có 4 user demo |
+| Keycloak | Mở admin console, chọn realm `meetmate` | Có 4 user demo và 4 user của nhóm |
 | Đăng nhập | Desktop, đăng nhập `lan@meetmate.local` | Vào SCR-05, thấy "Nhóm demo" |
 | Email | Bấm quên mật khẩu với `minh@meetmate.local` | Mailpit có email OTP |
 | Realtime | Mở SCR-18 | Không có lỗi kết nối `/ws/realtime` trong DevTools |

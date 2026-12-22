@@ -27,6 +27,8 @@ services:
     extends: { <<: *infra, service: keycloak-db }
   keycloak:
     extends: { <<: *infra, service: keycloak }
+  keycloak-init:
+    extends: { <<: *infra, service: keycloak-init }
   minio:
     extends: { <<: *infra, service: minio }
   minio-init:
