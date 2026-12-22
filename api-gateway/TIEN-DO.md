@@ -19,7 +19,7 @@ Việc nền không có dòng riêng trên file chia việc. Người phụ trá
 | NEN-GW-01 | 1 | Nhận và đối chiếu Gateway | M | Đã merge |
 | NEN-GW-02 | 1 | Chạy thử Gateway ở mốc M1 | M | Chưa bắt đầu |
 | NEN-GW-03 | 2 đến 5 | Giữ route Gateway trong cả dự án | M | Chưa bắt đầu |
-| NEN-GW-04 | 5 | Hoàn thiện Gateway | S | Đang làm |
+| NEN-GW-04 | 5 | Hoàn thiện Gateway | S | Chờ review |
 
 ### NEN-GW-01 Nhận và đối chiếu Gateway
 
@@ -73,3 +73,4 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 |---|---|---|---|
 | 2026-12-13 | Duy | NEN-GW-01 | Thêm `If-None-Match`, `ETag` vào CORS; thêm `GatewayRouteSecurityTest`, `BusinessRoleConverterTest`; sửa bảng route ở docs/api/README.md |
 | 2026-12-22 | Duy | NEN-GW-04 | Quyền theo đúng method và path của 7 file OpenAPI; route timeout 120 giây thêm API nghe lại đoạn audio; CORS thêm origin `file://`, header `X-Client-Version`, `Date`. `GatewayRouteSecurityTest` đọc thẳng OpenAPI để đối chiếu. `.\mvnw.cmd -pl api-gateway verify` qua 207 test. Còn thiếu: thử WebSocket trên bộ cài thật cùng NEN-DESK-05 |
+| 2026-12-22 | Duy | NEN-GW-04 | Mở PR vào `main` |
