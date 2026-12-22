@@ -1,0 +1,89 @@
+# NEN-INFRA-02: mỗi PR vào main chạy build và test của cả ba phần, theo bảng "Kiểm tra trước khi mở PR" của WORKFLOW.md.
+# Test cần dịch vụ thật (Kafka, MinIO, file WAV, khóa LLM) tự bỏ qua khi không có biến môi trường tương ứng.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  java:
+    name: Service Java
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - run: bash ./mvnw -B verify
+
+  ai:
+    name: ai-service
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: meetmate_ai_test
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval 5s --health-timeout 5s --health-retries 30
+    env:
+      TEST_DB: mysql+aiomysql://root:root@127.0.0.1:3306/meetmate_ai_test
+    defaults:
+      run:
+        working-directory: ai-service
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg libsndfile1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: ai-service/requirements*.txt
+      # Bản torch chỉ dùng CPU, nhẹ hơn bản CUDA vài GB.
+      - run: pip install --extra-index-url https://download.pytorch.org/whl/cpu torch==2.5.1+cpu torchaudio==2.5.1+cpu
+      - run: pip install -r requirements-dev.txt
+      - name: Migrate database test
+        run: DB_URL="$TEST_DB" alembic upgrade head
+      - name: pytest
+        run: |
+          for name in AI_API NAM03 NAM04 NAM07 NAM08 NAM09 NAM10 NAM13 NAM14 NAM15 NAM16 NAM17 NAM18; do
+            export "${name}_TEST_DB_URL=$TEST_DB"
+          done
+          pytest
+
+  desktop:
+    name: desktop-app
+    # Windows vì app chỉ chạy trên Windows và một phần test dùng API của Windows.
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: desktop-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: desktop-app/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - run: npm test
