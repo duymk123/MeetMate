@@ -80,3 +80,4 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | 2026-12-22 | Duy | NEN-GW-04 | Làm thay Minh, cần báo Minh. Thêm `file://` vào `allowed-origins` mặc định của `/ws/realtime`, vì bản desktop đóng gói gửi `Origin: file://` khi mở WebSocket. Thêm test vào `RealtimeHubTest`; `.\mvnw.cmd -pl notification-service verify` qua 81 test |
 | 2026-12-22 | Duy | NEN-INFRA-01 | Làm thay Minh. Seed `demo` thêm 4 thành viên nhóm. Kiểm: chạy migration và seed hai lần trên database trống, `verify` của service đạt |
 | 2026-12-22 | Duy | MINH-16, MINH-34 | Màn hình thông báo và cài đặt kênh nhận trên desktop (chi tiết ở `desktop-app/TIEN-DO.md`). Chạy thật: thông báo giao việc, phát hành biên bản hiện trong app và về Mailpit |
+| 2026-12-23 | Duy | MINH-18 | Làm thay Minh, cần báo Minh. Chưa merge. Nghe `participant.media-changed`, đẩy `/topic/meetings/{id}/state` kind `PARTICIPANT_MEDIA_CHANGED`. Kiểm: `mvnw -pl notification-service verify` qua |

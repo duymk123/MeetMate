@@ -23,6 +23,7 @@ import vn.meetmate.meeting.common.ParticipantStatus;
 import vn.meetmate.meeting.common.TermsSection;
 import vn.meetmate.meeting.config.SecurityConfig;
 import vn.meetmate.meeting.config.SecurityProperties;
+import vn.meetmate.meeting.dto.request.HeartbeatRequest;
 import vn.meetmate.meeting.dto.response.ConsentResponse;
 import vn.meetmate.meeting.dto.response.FocusPolicyResponse;
 import vn.meetmate.meeting.dto.response.MeetingTermsResponse;
@@ -146,14 +147,21 @@ class ParticipantControllerTest {
                 .andExpect(content().string(""));
         mvc.perform(post("/api/v1/meetings/{id}/leave", MEETING).with(user()))
                 .andExpect(status().isNoContent());
-        verify(participationService).heartbeat(ACTOR, MEETING);
+        mvc.perform(post("/api/v1/meetings/{id}/heartbeat", MEETING).with(user())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"micOn\":true,\"cameraOn\":false}"))
+                .andExpect(status().isNoContent());
+        mvc.perform(post("/api/v1/meetings/{id}/heartbeat", MEETING).with(user())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"micOn\":true}"))
+                .andExpect(status().isBadRequest());
+        verify(participationService).heartbeat(ACTOR, MEETING, null);
+        verify(participationService).heartbeat(ACTOR, MEETING, new HeartbeatRequest(true, false));
         verify(participationService).leave(ACTOR, MEETING);
     }
 
     @Test
     void heartbeatWhenNotJoinedIs409() throws Exception {
         doThrow(new BusinessException(ErrorCode.INVALID_STATE, "Participant is not in the meeting room"))
-                .when(participationService).heartbeat(ACTOR, MEETING);
+                .when(participationService).heartbeat(ACTOR, MEETING, null);
 
         mvc.perform(post("/api/v1/meetings/{id}/heartbeat", MEETING).with(user()))
                 .andExpect(status().isConflict())
@@ -164,11 +172,13 @@ class ParticipantControllerTest {
     void participantsHaveNoConsentField() throws Exception {
         when(participationService.listParticipants(ACTOR, MEETING)).thenReturn(List.of(
                 new ParticipantResponse(MINH, "Minh", null, ParticipantRole.PARTICIPANT, ParticipantStatus.JOINED,
-                        AT, true)));
+                        AT, true, false, true)));
 
         mvc.perform(get("/api/v1/meetings/{id}/participants", MEETING).with(user()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].status").value("JOINED"))
+                .andExpect(jsonPath("$[0].micOn").value(false))
+                .andExpect(jsonPath("$[0].cameraOn").value(true))
                 .andExpect(jsonPath("$[0].joinedAt").value("2026-12-15T01:50:00Z"))
                 .andExpect(jsonPath("$[0].consentRequired").doesNotExist());
     }

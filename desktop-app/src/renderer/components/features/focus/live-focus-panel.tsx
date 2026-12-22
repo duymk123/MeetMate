@@ -1,6 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
-import { FocusNudges } from '@/components/features/focus/focus-nudges'
 import { LiveFocusCount } from '@/components/features/focus/live-focus-count'
 import { MyWarningsPanel } from '@/components/features/focus/my-warnings-panel'
 import { Badge } from '@/components/ui/badge'
@@ -86,7 +85,6 @@ function MonitoredRoom({ meeting }: { meeting: MonitoredMeeting }) {
   }
   return (
     <>
-      <FocusNudges onListening={() => focusMonitor.confirmListening()} />
       <MonitorStatus meeting={meeting} />
       {myRole === 'HOST' && (status === 'LIVE' || status === 'PAUSED') && <LiveFocusCount meetingId={meetingId} />}
       <MyWarningsPanel meetingId={meetingId} />
@@ -113,7 +111,7 @@ export function LiveFocusPanel({ meetingId }: { meetingId: string }) {
     const onMessage = (payload: unknown): void => {
       const message = parseMeetingState(payload, meetingId)
       if (!message) return
-      const mine = message.kind.startsWith('PARTICIPANT_') && message.userId === userId
+      const mine = (message.kind === 'PARTICIPANT_JOINED' || message.kind === 'PARTICIPANT_LEFT') && message.userId === userId
       if (mine || message.kind === 'STATUS_CHANGED' || message.kind === 'POLICY_UPDATED') refresh()
     }
     return realtime.subscribe(meetingStateTopic(meetingId), onMessage, { onResync: refresh })

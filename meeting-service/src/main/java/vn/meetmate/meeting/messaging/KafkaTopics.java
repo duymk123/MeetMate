@@ -20,6 +20,7 @@ public final class KafkaTopics {
     public static final String MEETING_ENDED = "meeting.ended";
     public static final String PARTICIPANT_JOINED = "participant.joined";
     public static final String PARTICIPANT_LEFT = "participant.left";
+    public static final String PARTICIPANT_MEDIA_CHANGED = "participant.media-changed";
     public static final String MINUTES_PUBLISHED = "minutes.published";
     public static final String TRANSCRIPT_SEGMENT_FINALIZED = "transcript.segment-finalized";
     public static final String PROCESSING_PROGRESSED = "processing.progressed";
@@ -51,6 +52,7 @@ public final class KafkaTopics {
             MEETING_ENDED,
             PARTICIPANT_JOINED,
             PARTICIPANT_LEFT,
+            PARTICIPANT_MEDIA_CHANGED,
             MINUTES_PUBLISHED);
 
     /** Topic meeting-service nghe (consumer group meetmate-meeting). */

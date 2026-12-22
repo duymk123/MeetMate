@@ -27,7 +27,7 @@ flowchart LR
     MEET -->|meeting.started| NOTI
     MEET -->|meeting.paused, meeting.resumed| AI
     MEET -->|meeting.paused, meeting.resumed| NOTI
-    MEET -->|participant.joined| NOTI
+    MEET -->|participant.joined, participant.media-changed| NOTI
     MEET -->|participant.left| AI
     MEET -->|participant.left| FOCUS
     MEET -->|participant.left| NOTI

@@ -26,6 +26,8 @@ export class CameraError extends Error {
 export type CameraSample = { at: number } & HeadPose
 
 export interface CameraHandlers {
+  /** Camera đã mở. Chỉ dùng để vẽ ô "Camera của bạn" trên chính máy này, không gửi đi (P14). */
+  onStream?(stream: MediaStream): void
   onSample(sample: CameraSample): void
   /** Đang chạy thì hỏng. Không gọi nữa sau hàm này. */
   onFailed(problem: CameraProblem): void
@@ -43,8 +45,8 @@ declare class MediaStreamTrackProcessor {
 const CONSTRAINTS: MediaTrackConstraints = {
   width: { ideal: 640 },
   height: { ideal: 480 },
-  // Worker chỉ lấy 2 khung mỗi giây: xin tốc độ thấp để máy đỡ phải giải mã hình.
-  frameRate: { ideal: 10 },
+  // Worker chỉ lấy 2 khung mỗi giây; tốc độ này đủ cho ô xem camera mà máy đỡ phải giải mã hình.
+  frameRate: { ideal: 15 },
 }
 
 function problemOf(error: unknown): CameraProblem {
@@ -54,7 +56,7 @@ function problemOf(error: unknown): CameraProblem {
   return 'IN_USE'
 }
 
-export const openCamera: OpenCamera = async ({ onSample, onFailed }) => {
+export const openCamera: OpenCamera = async ({ onStream, onSample, onFailed }) => {
   if (!navigator.mediaDevices?.getUserMedia) throw new CameraError('NOT_FOUND')
   let stream: MediaStream
   try {
@@ -90,6 +92,7 @@ export const openCamera: OpenCamera = async ({ onSample, onFailed }) => {
     const { readable } = new MediaStreamTrackProcessor({ track, maxBufferSize: 1 })
     const request: VisionRequest = { frames: readable }
     opened.postMessage(request, [readable])
+    onStream?.(stream)
     return close
   } catch (error) {
     close()
@@ -116,6 +119,8 @@ export interface CameraWatch {
   retry(): Promise<void>
   /** Mẫu mới nhất của lượt đang chạy. */
   sample(): CameraSample | null
+  /** Luồng hình đang mở, để vẽ ô "Camera của bạn". `null` khi camera tắt hoặc hỏng. */
+  stream(): MediaStream | null
   /** Lý do camera không dùng được. Giữ nguyên tới khi có hình lại, để không báo chập chờn trong lúc thử lại. */
   problem(): CameraProblem | null
 }
@@ -126,6 +131,7 @@ export function createCameraWatch(open: OpenCamera = openCamera): CameraWatch {
   let attempt = 0
   let close: (() => void) | null = null
   let sample: CameraSample | null = null
+  let stream: MediaStream | null = null
   let problem: CameraProblem | null = null
   let reopenAt: number | null = null
   let seenAt = 0
@@ -136,6 +142,7 @@ export function createCameraWatch(open: OpenCamera = openCamera): CameraWatch {
     close?.()
     close = null
     sample = null
+    stream = null
   }
 
   function fail(reason: CameraProblem): void {
@@ -151,6 +158,9 @@ export function createCameraWatch(open: OpenCamera = openCamera): CameraWatch {
     seenAt = Date.now()
     try {
       const opened = await open({
+        onStream(next) {
+          if (attempt === mine) stream = next
+        },
         onSample(next) {
           if (attempt !== mine) return
           sample = next
@@ -208,6 +218,7 @@ export function createCameraWatch(open: OpenCamera = openCamera): CameraWatch {
     },
 
     sample: () => sample,
+    stream: () => stream,
     problem: () => problem,
   }
 }

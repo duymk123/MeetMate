@@ -10,7 +10,7 @@ import { ApiError } from '@/lib/api/errors'
 import type { FocusLevel, SignalType } from '@/lib/api/focus'
 import {
   FOCUS_LEVELS, LEVEL_LABELS, SIGNALS, THRESHOLD_MAX, THRESHOLD_MIN, fromThresholdDraft, parseSeconds, sameThresholds,
-  thresholdErrors, thresholdPath, toThresholdDraft, type ThresholdDraft, type ThresholdField,
+  thresholdErrors, thresholdMin, thresholdPath, toThresholdDraft, type ThresholdDraft, type ThresholdField,
 } from '@/lib/focus/admin-rules'
 import { SIGNAL_LABELS } from '@/lib/focus/labels'
 import { formatDuration } from '@/lib/format'
@@ -82,7 +82,8 @@ function ThresholdsEditor({ saved }: { saved: FocusSettings }) {
       <h2 id={id + '-title'} className="text-lg font-semibold">Ngưỡng theo mức</h2>
       <p className="text-sm text-muted-foreground">
         Nhắc sau: tín hiệu kéo dài bấy nhiêu giây thì nhắc riêng người tham gia. Cảnh báo thêm: sau lời nhắc thêm bấy
-        nhiêu giây thì ghi cảnh báo vào báo cáo. Mỗi ô từ {THRESHOLD_MIN} đến {THRESHOLD_MAX} giây. Mức Chặt không dài
+        nhiêu giây thì ghi cảnh báo vào báo cáo. Mỗi ô từ {THRESHOLD_MIN} đến {THRESHOLD_MAX} giây; hai tín hiệu
+        camera được để cảnh báo thêm là 0, tức cảnh báo ngay khi nhắc. Mức Chặt không dài
         hơn mức Vừa, mức Vừa không dài hơn mức Nhẹ.
       </p>
       {FOCUS_LEVELS.map(level => (
@@ -106,7 +107,7 @@ function ThresholdsEditor({ saved }: { saved: FocusSettings }) {
           <tbody>
             {SIGNALS.map(signal => {
               const nudge = parseSeconds(draft[level][signal].nudgeAfterSeconds)
-              const warn = parseSeconds(draft[level][signal].warnAfterSeconds)
+              const warn = parseSeconds(draft[level][signal].warnAfterSeconds, thresholdMin(signal, 'warnAfterSeconds'))
               return (
                 <tr key={signal} className="align-top">
                   <th scope="row" className="py-1 pr-2 text-left font-normal">{SIGNAL_LABELS[signal]}</th>
@@ -115,7 +116,7 @@ function ThresholdsEditor({ saved }: { saved: FocusSettings }) {
                     const error = errors[path]
                     return (
                       <td key={field} className="py-1 pr-2">
-                        <Input type="number" inputMode="numeric" min={THRESHOLD_MIN} max={THRESHOLD_MAX} step={1}
+                        <Input type="number" inputMode="numeric" min={thresholdMin(signal, field)} max={THRESHOLD_MAX} step={1}
                           className="w-28" disabled={busy}
                           aria-label={`Mức ${LEVEL_LABELS[level]}, ${SIGNAL_LABELS[signal]}: ${label}`}
                           aria-invalid={error ? true : undefined}

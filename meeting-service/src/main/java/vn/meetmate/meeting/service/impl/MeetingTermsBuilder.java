@@ -78,7 +78,8 @@ public class MeetingTermsBuilder {
                 .append(levelName(meeting.getFocusLevel()))
                 .append(": dùng ứng dụng ngoài cuộc họp và không tương tác trong thời gian dài.");
         if (meeting.isCameraEnabled()) {
-            body.append(" Cuộc họp có dùng camera để nhận biết bạn rời khỏi máy hoặc không nhìn màn hình.");
+            body.append(" Cuộc họp có dùng camera để nhận biết bạn rời khỏi máy hoặc không nhìn màn hình."
+                    + " Người trong phòng thấy bạn đang bật hay tắt camera của MeetMate, không thấy hình.");
         } else {
             body.append(" Cuộc họp không dùng camera.");
         }

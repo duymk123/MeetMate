@@ -129,7 +129,7 @@ Màn hình: SCR-09, SCR-08.
 
 Luồng chính:
 
-1. Desktop gọi danh sách cuộc họp mà người dùng được mời, mặc định tab "Sắp tới" (`SCHEDULED`) sắp theo giờ bắt đầu tăng dần.
+1. Desktop gọi danh sách cuộc họp mà người dùng được mời, mặc định tab "Tất cả" (mọi trạng thái) sắp theo giờ hẹn, mới nhất lên đầu.
 2. Mỗi dòng hiện tiêu đề, nhóm, giờ bắt đầu theo múi giờ nhóm, chủ trì, trạng thái, nhãn "Cần đồng ý điều khoản" nếu người dùng chưa đồng ý phiên bản hiện tại.
 3. Người dùng chọn một cuộc họp để xem chi tiết: mô tả, chương trình, người được mời, chế độ thu âm, giám sát, link họp ngoài.
 
@@ -140,10 +140,11 @@ Luồng thay thế:
 - A3. Dạng lịch: xem theo tuần hoặc tháng.
 - A4. Lọc theo nhóm, tìm theo tiêu đề. Phân trang `size` tối đa 50.
 - A5. Cuộc họp vừa đổi trạng thái: desktop nhận `/topic/meetings/{id}/state` và cập nhật dòng tương ứng mà không cần tải lại.
+- A6. Tab "Sắp tới" (`SCHEDULED`): sắp theo giờ hẹn tăng dần.
 
 Ngoại lệ: không có ngoại lệ riêng.
 
-Quy tắc nghiệp vụ: người dùng chỉ thấy cuộc họp mình có trong `meeting_participants` (trừ `REMOVED`). Biên bản đã phát hành xem được bởi mọi thành viên nhóm theo V10, nên tab "Đã kết thúc" của SCR-06 hiện cả cuộc họp người dùng không được mời, chỉ kèm nút xem biên bản.
+Quy tắc nghiệp vụ: người dùng chỉ thấy cuộc họp mình có trong `meeting_participants` (trừ `REMOVED`). Biên bản đã phát hành xem được bởi mọi thành viên nhóm theo V10, nên tab "Tất cả" và "Đã kết thúc" của SCR-06 hiện cả cuộc họp người dùng không được mời, chỉ kèm nút xem biên bản.
 
 Màn hình: SCR-08, SCR-06.
 
@@ -167,7 +168,7 @@ Nội dung điều khoản sinh theo chính sách cuộc họp, gồm:
 1. Cuộc họp được ghi âm theo chế độ nào và audio được giữ bao lâu (C13).
 2. Lời nói được phiên âm trên máy chủ của MeetMate (C03).
 3. Nếu chế độ LLM là `EXTERNAL_API`: nội dung phiên âm được gửi tới nhà cung cấp LLM bên ngoài để tóm tắt và trích xuất công việc (C04).
-4. Nếu bật giám sát: các tín hiệu được theo dõi, camera có được dùng không, ảnh camera và tên cửa sổ không rời máy, chủ trì chỉ thấy số người mất tập trung trong lúc họp, báo cáo theo từng người có sau họp, quyền giải trình, thời hạn xóa dữ liệu giám sát (C05, C06, C13).
+4. Nếu bật giám sát: các tín hiệu được theo dõi, camera có được dùng không, ảnh camera và tên cửa sổ không rời máy, người trong phòng thấy camera đang bật hay tắt, chủ trì chỉ thấy số người mất tập trung trong lúc họp, báo cáo theo từng người có sau họp, quyền giải trình, thời hạn xóa dữ liệu giám sát (C05, C06, C13).
 
 Luồng chính:
 
@@ -217,6 +218,7 @@ Luồng thay thế:
 - A3. Rời phòng: người dùng bấm "Rời phòng". Desktop đóng `/ws/audio`, kết thúc phiên giám sát. meeting-service chuyển sang `LEFT`, ghi outbox `participant.left`. Người dùng vào lại được bằng luồng chính, không phải đồng ý lại nếu điều khoản không đổi.
 - A4. Mất kết nối: desktop tự nối lại. Quá 2 phút không nối lại được, meeting-service coi như rời phòng (`LEFT`).
 - A5. Tắt mic MeetMate: SCR-11 luôn hiện nút "Tắt mic MeetMate". Bấm thì desktop ngừng gửi audio. Nút này độc lập với nút tắt mic của ứng dụng họp ngoài; desktop nhắc điều này khi người dùng vào phòng lần đầu.
+- A6. Trạng thái mic, camera: khi mic hoặc camera của MeetMate trên máy đổi giữa bật và tắt, desktop gửi heartbeat ngay kèm `micOn`, `cameraOn`. meeting-service lưu và ghi outbox `participant.media-changed` khi giá trị thật sự đổi; notification-service đẩy `/topic/meetings/{id}/state` kind `PARTICIPANT_MEDIA_CHANGED`, desktop của mọi người tải lại danh sách "Trong phòng". Mic chỉ hiện với máy được gửi audio (A2), camera chỉ hiện khi cuộc họp bật camera. Đây là mic, camera của MeetMate, không phải của ứng dụng họp ngoài. Vào phòng thì cả hai về tắt; người không `JOINED` luôn là tắt.
 
 Ngoại lệ:
 

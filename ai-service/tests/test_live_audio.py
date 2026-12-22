@@ -19,7 +19,7 @@ from app.live.events import envelope
 from app.live.protocol import AudioError, Frame, validate_access
 from app.live.store import captured_part
 from app.live.speech import SpeechEngine, Voices
-from app.live.store import Chunk
+from app.live.store import Chunk, Stream
 
 SAMPLES = Path(__file__).resolve().parents[2] / "docs/kafka/samples"
 
@@ -121,6 +121,104 @@ def test_mixed_audio_assigns_different_labels_within_one_whisper_segment():
     result = engine.recognize([Chunk("mixed", 1000, 2000, bytes(32000))], voices, False)
     assert [(w.start, w.text, w.voice) for w in result] == [(1000, "Xin", 0), (1500, "chào", 1)]
     assert voices.match(np.eye(2)[::-1]) == {0: 1, 1: 0}
+
+
+def mixed_engine(labels=(), turns=(), vectors=()):
+    """Engine với model giả. Trả thêm danh sách tùy chọn đã gửi cho Whisper."""
+    engine = SpeechEngine(SimpleNamespace(stt_model="small", stt_device="cpu", stt_compute_type="int8"))
+    annotation = SimpleNamespace(labels=lambda: list(labels), itertracks=lambda yield_label: iter(
+        [(SimpleNamespace(start=start, end=end), None, label) for start, end, label in turns]))
+    engine.diarizer = lambda data, return_embeddings: (annotation, vectors)
+    word = SimpleNamespace(word=" Đồng ý", start=0, end=0.5)
+    segment = SimpleNamespace(start=0, end=0.5, no_speech_prob=0.0, avg_logprob=-0.1, text=" Đồng ý", words=[word])
+    calls = []
+    engine.whisper = SimpleNamespace(transcribe=lambda *_args, **options: (calls.append(options) or iter([segment]), None))
+    return engine, calls
+
+
+def test_short_mixed_utterance_keeps_text_and_last_speaker():
+    chunks = [Chunk("short", 1000, 1600, bytes(19200))]
+    engine, calls = mixed_engine()
+    voices = Voices()
+    voices.last = 1
+    assert [(w.text, w.voice) for w in engine.recognize(chunks, voices, False)] == [("Đồng ý", 1)]
+    assert "vad_filter" not in calls[-1]
+    # Sau họp: luồng ngắn không tách được người nói không còn làm hỏng cả job, im lặng do VAD lọc.
+    assert engine.recognize(chunks, Voices(live=False), False)[0].voice == 0
+    assert calls[-1]["vad_filter"]
+    assert engine.recognize(chunks, Voices(live=False, allow_silence=True), False) == []
+
+
+def test_long_speech_of_one_person_stays_split_by_sentence():
+    engine, _ = mixed_engine(["A"], [(0, 9, "A")], [[1.0, 0]])
+
+    def sentence(start, *words):
+        return SimpleNamespace(start=start, end=start + 1, no_speech_prob=0.0, avg_logprob=-0.1, text="".join(words),
+                               words=[SimpleNamespace(word=w, start=start + i / 2, end=start + i / 2 + 0.4)
+                                      for i, w in enumerate(words)])
+
+    engine.whisper = SimpleNamespace(transcribe=lambda *_args, **_options: (
+        iter([sentence(0, " Chào", " cả nhà."), sentence(4, " Bắt", " đầu nhé.")]), None))
+    result = engine.recognize([Chunk("", 0, 9000, bytes(288000))], Voices(live=False), False)
+    assert [(w.start, w.end, w.text, w.voice) for w in result] == [
+        (0, 900, "Chào cả nhà.", 0), (4000, 4900, "Bắt đầu nhé.", 0)]
+
+
+def test_noisy_embeddings_do_not_invent_speakers():
+    import numpy as np
+    voices = Voices()
+    assert voices.match(np.array([[1.0, 0, 0]]), [3]) == {0: 0}
+    assert voices.match(np.array([[np.nan] * 3]), [0.3]) == {0: 0}
+    assert voices.match(np.zeros((1, 3)), [0.3]) == {0: 0}
+    assert voices.match(np.array([[0, 1.0, 0]]), [0.6]) == {0: 0}
+    assert len(voices.centers) == 1 and voices.centers[0].tolist() == [1, 0, 0]
+    # Nói đủ lâu mới được tính là người mới.
+    assert voices.match(np.array([[0, 1.0, 0]]), [2]) == {0: 1}
+    # Hai người trong cùng một cửa sổ thì vẫn là hai người dù nói ngắn.
+    assert Voices().match(np.eye(2), [0.4, 0.6]) == {0: 0, 1: 1}
+
+
+def test_live_text_does_not_wait_for_finished_meeting():
+    chunks = [Chunk("live", 0, 1000, bytes(32000))]
+    engine, _ = mixed_engine(["A"], [(0, 0.5, "A")], [[1.0, 0]])
+    # Phiên âm sau họp đang tách người nói cho một file dài.
+    with engine.diarizer_lock:
+        assert engine.recognize(chunks, None, False)[0].text == "Đồng ý"
+        assert engine.recognize(chunks, Voices(), False)[0].voice == 0
+    # Whisper chỉ bị giữ theo từng câu: giữa hai câu, cuộc họp khác chen vào được.
+    long_file = engine._transcribe(None, "small")
+    next(long_file)
+    assert engine.recognize(chunks, None, False)[0].text == "Đồng ý"
+
+
+def test_slow_notice_clears_after_catching_up(monkeypatch):
+    from app.live import pipeline
+
+    async def saved(*_args):
+        pass
+    monkeypatch.setattr(pipeline, "save_segments", saved)
+    failing = [True]
+
+    def recognize(*_args):
+        if failing.pop() if failing else False:
+            raise RuntimeError()
+        return []
+
+    async def run():
+        sent = []
+
+        async def send(message):
+            sent.append(message)
+        stream = Stream("s", "m", "u", "Duy", "PER_DEVICE", None, -1)
+        live = pipeline.Transcriber(SimpleNamespace(slot=asyncio.Lock(), recognize=recognize), None, stream, send)
+        for start in (0, 1000):
+            live.queue.put_nowait(([Chunk("", start, start + 1000, bytes(32000))], True))
+            while not live.queue.empty() or live.engine.slot.locked():
+                await asyncio.sleep(0.01)
+            await asyncio.sleep(0.05)
+        await live.finish()
+        return [message["transcriptionLagging"] for message in sent]
+    assert asyncio.run(run()) == [True, False]
 
 
 def test_labels_survive_short_reconnect():

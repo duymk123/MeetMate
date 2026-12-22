@@ -1,6 +1,7 @@
 import { cn } from 'cn'
 import { NavLink, Outlet } from 'react-router'
 import { navItems, visibleNavItems } from '@/app/nav'
+import { FocusNudges } from '@/components/features/focus/focus-nudges'
 import { MonitorIndicator } from '@/components/features/focus/monitor-indicator'
 import { AccountMenu } from '@/components/features/shell/account-menu'
 import { Brand } from '@/components/features/shell/brand'
@@ -8,11 +9,14 @@ import { LiveNotifications } from '@/components/features/shell/live-notification
 import { NotificationBell } from '@/components/features/shell/notification-bell'
 import { RoomIndicator } from '@/components/features/shell/room-indicator'
 import { useSession } from '@/hooks/use-api'
+import { focusMonitor } from '@/lib/focus/monitor'
+import { useStore } from '@/lib/store'
 
 /** Khung của màn hình sau đăng nhập: thanh bên (bìa vở), đầu trang, vùng nội dung. */
 export function AppLayout() {
   const state = useSession()
   const user = state.status === 'authenticated' ? state.user : null
+  const monitoring = useStore(focusMonitor.state).status !== 'off'
   const items = visibleNavItems(navItems, user?.roles ?? [])
 
   return (
@@ -42,6 +46,7 @@ export function AppLayout() {
         </nav>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
+        {user && monitoring && <FocusNudges onListening={() => focusMonitor.confirmListening()} />}
         <header className="flex h-14 shrink-0 items-center justify-end gap-2 px-6">
           {user && <RoomIndicator />}
           {user && <MonitorIndicator />}

@@ -2,6 +2,8 @@
 import asyncio
 import math
 import re
+import threading
+import time
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -30,28 +32,43 @@ class WordGroup:
     voice: int | None = None
 
 
-class Voices:
-    """Ghép embedding giữa các cửa sổ bằng cosine. Chỉ giữ trong RAM của luồng."""
-    def __init__(self, *, allow_silence=False):
-        self.allow_silence = allow_silence
-        self.centers = []
+# Giọng quá ngắn cho embedding rất nhiễu, đủ để một người bị tính thành nhiều người.
+MIN_NEW_VOICE_SECONDS = 1.5
 
-    def match(self, embeddings):
+
+class Voices:
+    """Ghép embedding giữa các cửa sổ bằng cosine. Chỉ giữ trong RAM của luồng.
+
+    live: đang họp. Lúc này chữ phải ra ngay nên không chờ bộ tách người nói đang bận; nhãn được gán lại sau họp
+    (UC-TRANS-01 A5).
+    """
+    def __init__(self, *, allow_silence=False, live=True):
+        self.allow_silence = allow_silence
+        self.live = live
+        self.centers = []
+        self.last = 0
+
+    def match(self, embeddings, seconds=None):
+        """Số thứ tự embedding -> số giọng. seconds: thời lượng nói của từng embedding, bỏ trống khi không biết."""
         result = {}
         taken = set()
         for index, vector in enumerate(embeddings):
-            vector = np.nan_to_num(vector)
-            vector = vector / max(np.linalg.norm(vector), 1e-8)
+            norm = np.linalg.norm(vector)
+            if not np.isfinite(norm) or norm < 1e-8:
+                # pyannote trả NaN khi đoạn quá ngắn: không đủ để biết là ai, coi như người vừa nói.
+                result[index] = self.last
+                continue
+            vector = vector / norm
             scores = [(float(v @ vector), i) for i, v in enumerate(self.centers) if i not in taken]
             score, label = max(scores, default=(-1, -1))
-            if score < 0.72:
-                label = len(self.centers)
-                self.centers.append(vector)
-            else:
+            if score >= 0.72:
                 center = self.centers[label] + vector
                 self.centers[label] = center / max(np.linalg.norm(center), 1e-8)
+            elif not scores or seconds is None or seconds[index] >= MIN_NEW_VOICE_SECONDS:
+                label = len(self.centers)
+                self.centers.append(vector)
             taken.add(label)
-            result[index] = label
+            result[index] = self.last = label
         return result
 
 
@@ -70,7 +87,11 @@ class SpeechEngine:
         self.whisper = None
         self.loaded_model = settings.stt_model
         self.diarizer = None
+        # slot xếp hàng các luồng đang họp. Phiên âm sau họp không giữ slot: nó chỉ giữ whisper_lock theo từng câu và
+        # diarizer_lock lúc tách người nói, để cuộc họp khác vẫn ra chữ trong khi chờ.
         self.slot = asyncio.Lock()
+        self.whisper_lock = threading.Lock()
+        self.diarizer_lock = threading.Lock()
         self.mixed = {}
 
     def join_mixed(self, meeting):
@@ -89,54 +110,87 @@ class SpeechEngine:
             # Giữ nhãn qua khoảng nối lại V09 rồi giải phóng embedding khỏi RAM.
             room.release_timer = asyncio.get_running_loop().call_later(60, self.mixed.pop, meeting, None)
 
-    def recognize(self, chunks, voices, partial, model=None):
-        from faster_whisper import WhisperModel
-
-        # Các luồng dùng chung slot. Giải phóng model cũ trước khi nạp để hạn chế VRAM.
-        target = model or self.settings.stt_model
-        if self.whisper is None or target != self.loaded_model:
-            self.whisper = None
-            self.loaded_model = target
-            self.whisper = WhisperModel(target, device=self.settings.stt_device,
-                                        compute_type=self.settings.stt_compute_type)
-        waveform = np.frombuffer(b"".join(c.pcm for c in chunks), dtype="<i2").astype("float32") / 32768
-        origin = chunks[0].start
-        turns = []
-        if voices is not None and not partial:
+    def _diarize(self, waveform, voices):
+        """Các lượt nói (bắt đầu, kết thúc, giọng). Rỗng khi không tách được, None khi bộ tách đang bận."""
+        if not self.diarizer_lock.acquire(blocking=not voices.live):
+            return None
+        try:
             import torch
-            from pyannote.audio import Pipeline
             if self.diarizer is None:
+                from pyannote.audio import Pipeline
                 pipeline = Pipeline.from_pretrained("pyannote/speaker-diarization-3.1",
                                                     use_auth_token=self.settings.hf_token or None)
                 pipeline.to(torch.device(self.settings.diarization_device))
                 self.diarizer = pipeline
             annotation, vectors = self.diarizer({"waveform": torch.from_numpy(waveform[None, :]),
                                                  "sample_rate": 16000}, return_embeddings=True)
-            if voices.allow_silence and not annotation.labels():
-                # File nhập có thể chứa cả một cửa sổ im lặng.
-                return []
-            matches = voices.match(vectors)
-            labels = {label: matches[i] for i, label in enumerate(annotation.labels())}
-            turns = [(turn.start, turn.end, labels[label]) for turn, _, label in annotation.itertracks(yield_label=True)]
+        finally:
+            self.diarizer_lock.release()
+        names = annotation.labels()
+        if not names:
+            return []
+        tracks = [(turn.start, turn.end, name) for turn, _, name in annotation.itertracks(yield_label=True)]
+        seconds = [sum(end - start for start, end, owner in tracks if owner == name) for name in names]
+        matches = voices.match(vectors, seconds)
+        labels = {name: matches[i] for i, name in enumerate(names)}
+        return [(start, end, labels[name]) for start, end, name in tracks]
+
+    def _transcribe(self, waveform, target, **options):
+        from faster_whisper import WhisperModel
+
+        with self.whisper_lock:
+            # Giải phóng model cũ trước khi nạp để hạn chế VRAM.
+            if self.whisper is None or target != self.loaded_model:
+                self.whisper = None
+                self.loaded_model = target
+                self.whisper = WhisperModel(target, device=self.settings.stt_device,
+                                            compute_type=self.settings.stt_compute_type)
+            segments = iter(self.whisper.transcribe(waveform, language="vi", condition_on_previous_text=False,
+                                                    **options)[0])
+        while True:
+            with self.whisper_lock:
+                segment = next(segments, None)
+            if segment is None:
+                return
+            yield segment
+            # threading.Lock không xếp hàng: nhường một nhịp để luồng đang họp lấy được khóa.
+            time.sleep(0.005)
+
+    def recognize(self, chunks, voices, partial, model=None):
+        waveform = np.frombuffer(b"".join(c.pcm for c in chunks), dtype="<i2").astype("float32") / 32768
+        origin = chunks[0].start
+        turns = []
+        guess = None
+        if voices is not None and not partial:
+            turns = self._diarize(waveform, voices)
             if not turns:
-                raise RuntimeError("Chưa tách được người nói trong đoạn có tiếng")
-        segments, _ = self.whisper.transcribe(waveform, language="vi", beam_size=1 if partial else 3,
-                                              condition_on_previous_text=False, word_timestamps=bool(turns))
+                if turns is not None and voices.allow_silence:
+                    # File nhập có thể chứa cả một cửa sổ im lặng.
+                    return []
+                # Câu quá ngắn hoặc bộ tách đang bận: vẫn ra chữ, tạm gán cho người vừa nói.
+                turns, guess = [], voices.last
+        options = dict(beam_size=1 if partial else 3, word_timestamps=bool(turns))
+        if guess is not None and not voices.live:
+            # Sau họp không có VAD của luồng trực tiếp chặn trước, tự lọc im lặng để Whisper không bịa chữ.
+            options["vad_filter"] = True
         result = []
-        for seg in segments:
+        for seg in self._transcribe(waveform, model or self.settings.stt_model, **options):
             if invented(seg.text, seg.no_speech_prob):
                 continue
             confidence = min(1.0, math.exp(min(0, seg.avg_logprob)))
             if not turns:
                 if seg.text.strip():
                     result.append(WordGroup(origin + round(seg.start*1000), origin + round(seg.end*1000),
-                                            seg.text.strip(), confidence))
+                                            seg.text.strip(), confidence, guess))
                 continue
+            # Chỉ gộp từ trong cùng một câu của Whisper. Gộp qua nhiều câu thì cả buổi một người nói thành một đoạn duy
+            # nhất: không nghe lại được từng câu, bằng chứng của biên bản trỏ về cả buổi.
+            first = len(result)
             for word in seg.words or ():
                 # Gán theo khoảng chồng lấn của từng từ, kể cả khi đổi người giữa một câu Whisper.
                 _, _, label = max(turns, key=lambda t: min(t[1], word.end) - max(t[0], word.start))
                 start, end = origin + round(word.start*1000), origin + round(word.end*1000)
-                if result and result[-1].voice == label:
+                if len(result) > first and result[-1].voice == label:
                     prev = result.pop()
                     result.append(WordGroup(prev.start, end, prev.text + word.word, confidence, label))
                 else:

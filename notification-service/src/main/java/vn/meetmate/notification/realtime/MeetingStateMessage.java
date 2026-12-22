@@ -24,6 +24,7 @@ public record MeetingStateMessage(UUID meetingId,
     public static final String POLICY_UPDATED = "POLICY_UPDATED";
     public static final String PARTICIPANT_JOINED = "PARTICIPANT_JOINED";
     public static final String PARTICIPANT_LEFT = "PARTICIPANT_LEFT";
+    public static final String PARTICIPANT_MEDIA_CHANGED = "PARTICIPANT_MEDIA_CHANGED";
     public static final String PROCESSING_CHANGED = "PROCESSING_CHANGED";
 
     public static MeetingStateMessage status(UUID meetingId, String status, Instant autoEndAt, Long offsetMs,
@@ -43,7 +44,7 @@ public record MeetingStateMessage(UUID meetingId,
                 null, occurredAt);
     }
 
-    /** status là trạng thái cuộc họp lúc người đó vào hoặc rời. */
+    /** status là trạng thái cuộc họp lúc người đó vào, rời hoặc đổi mic, camera. */
     public static MeetingStateMessage participant(UUID meetingId, String kind, UUID userId, String meetingStatus,
                                                   Instant occurredAt) {
         return new MeetingStateMessage(meetingId, kind, meetingStatus, null, userId, null, null, null, null,

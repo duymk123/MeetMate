@@ -18,6 +18,7 @@ import vn.meetmate.meeting.common.ParticipantRole;
 import vn.meetmate.meeting.common.ParticipantStatus;
 import vn.meetmate.meeting.common.TermsSection;
 import vn.meetmate.meeting.config.ParticipationProperties;
+import vn.meetmate.meeting.dto.request.HeartbeatRequest;
 import vn.meetmate.meeting.dto.response.ConsentResponse;
 import vn.meetmate.meeting.dto.response.JoinResultResponse;
 import vn.meetmate.meeting.dto.response.MeetingTermsResponse;
@@ -44,12 +45,14 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -104,6 +107,7 @@ class ParticipationServiceImplTest {
         assertThat(body(terms, TermsSection.Key.RECORDING)).contains("7 ngày").contains("Tắt mic MeetMate");
         assertThat(body(terms, TermsSection.Key.TRANSCRIPTION)).contains("90 ngày").contains("không tự xóa");
         assertThat(body(terms, TermsSection.Key.FOCUS)).contains("mức Vừa").contains("có dùng camera")
+                .contains("bật hay tắt camera")
                 .contains("figma").contains("7 ngày").contains("14 ngày").contains("không thấy tên");
         assertThat(terms.focusPolicy().cameraEnabled()).isTrue();
         assertThat(terms.myConsent()).isNull();
@@ -356,14 +360,44 @@ class ParticipationServiceImplTest {
     void heartbeatTouchesJoinedParticipant() {
         participant(MINH).setStatus(ParticipantStatus.JOINED);
 
-        service(AFTER_OPEN).heartbeat(MINH_ACTOR, MEETING);
+        service(AFTER_OPEN).heartbeat(MINH_ACTOR, MEETING, null);
 
         verify(participants).touchHeartbeat(participant(MINH).getId(), AFTER_OPEN);
     }
 
     @Test
+    void heartbeatPublishesMediaOnlyWhenChanged() {
+        participant(MINH).setStatus(ParticipantStatus.JOINED);
+        HeartbeatRequest media = new HeartbeatRequest(false, true);
+        when(participants.updateMedia(participant(MINH).getId(), false, true)).thenReturn(1, 0);
+
+        service(AFTER_OPEN).heartbeat(MINH_ACTOR, MEETING, media);
+        service(AFTER_OPEN).heartbeat(MINH_ACTOR, MEETING, media);
+        service(AFTER_OPEN).heartbeat(MINH_ACTOR, MEETING, null);
+
+        verify(outbox, times(1)).append(KafkaTopics.PARTICIPANT_MEDIA_CHANGED, MEETING, AFTER_OPEN,
+                Map.of("meetingId", MEETING, "userId", MINH, "micOn", false, "cameraOn", true,
+                        "meetingStatus", meeting.getStatus().name()));
+        verify(participants, times(2)).updateMedia(any(), anyBoolean(), anyBoolean());
+    }
+
+    @Test
+    void mediaIsHiddenOnceTheParticipantLeft() {
+        MeetingParticipant minh = participant(MINH);
+        minh.setMicOn(true);
+        minh.setCameraOn(true);
+        minh.setStatus(ParticipantStatus.JOINED);
+        assertThat(ParticipantResponse.from(minh).micOn()).isTrue();
+        assertThat(ParticipantResponse.from(minh).cameraOn()).isTrue();
+
+        minh.setStatus(ParticipantStatus.LEFT);
+        assertThat(ParticipantResponse.from(minh).micOn()).isFalse();
+        assertThat(ParticipantResponse.from(minh).cameraOn()).isFalse();
+    }
+
+    @Test
     void heartbeatWhenNotJoinedIsInvalidState() {
-        assertCode(() -> service(AFTER_OPEN).heartbeat(MINH_ACTOR, MEETING), ErrorCode.INVALID_STATE);
+        assertCode(() -> service(AFTER_OPEN).heartbeat(MINH_ACTOR, MEETING, null), ErrorCode.INVALID_STATE);
         verify(participants, never()).touchHeartbeat(any(), any());
     }
 
@@ -372,7 +406,7 @@ class ParticipationServiceImplTest {
         participant(MINH).setStatus(ParticipantStatus.JOINED);
         when(participants.touchHeartbeat(any(), any())).thenReturn(0);
 
-        assertCode(() -> service(AFTER_OPEN).heartbeat(MINH_ACTOR, MEETING), ErrorCode.INVALID_STATE);
+        assertCode(() -> service(AFTER_OPEN).heartbeat(MINH_ACTOR, MEETING, null), ErrorCode.INVALID_STATE);
     }
 
     @Test
@@ -380,7 +414,7 @@ class ParticipationServiceImplTest {
         participant(MINH).setStatus(ParticipantStatus.JOINED);
         meeting.setStatus(MeetingStatus.ENDED);
 
-        BusinessException error = catchBusiness(() -> service(AFTER_OPEN).heartbeat(MINH_ACTOR, MEETING));
+        BusinessException error = catchBusiness(() -> service(AFTER_OPEN).heartbeat(MINH_ACTOR, MEETING, null));
         assertThat(error.getErrorCode()).isEqualTo(ErrorCode.INVALID_STATE);
         assertThat(error.getExtra()).containsEntry("currentStatus", "ENDED");
     }

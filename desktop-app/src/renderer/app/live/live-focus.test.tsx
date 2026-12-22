@@ -188,6 +188,15 @@ it('camera hỏng thì nói lý do và cho thử lại; có camera thì theo dõ
     worker.onmessage?.({ data: { type: 'sample', at: Date.now(), facePresent: true, yaw: 0, pitch: 0 } })
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Thử lại camera' })).not.toBeInTheDocument())
     expect(within(screen.getByRole('list', { name: 'Tín hiệu đang bật' })).getAllByRole('listitem')).toHaveLength(4)
+    // Ô camera của tôi: có hình, đổi nhãn ngay khi không thấy mặt, ẩn hình thì vẫn theo dõi.
+    const mine = within(await screen.findByRole('region', { name: 'Camera của bạn' }))
+    expect(await mine.findByLabelText('Hình camera của bạn')).toBeInTheDocument()
+    worker.onmessage?.({ data: { type: 'sample', at: Date.now(), facePresent: false, yaw: 0, pitch: 0 } })
+    expect(await mine.findByText('Không thấy bạn', {}, { timeout: 3_000 })).toBeInTheDocument()
+    await user.click(mine.getByRole('button', { name: 'Ẩn hình' }))
+    expect(mine.queryByLabelText('Hình camera của bạn')).not.toBeInTheDocument()
+    expect(mine.getByText('Không thấy bạn')).toBeInTheDocument()
+    expect(track.stop).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: 'Tạm dừng giám sát' }))
     expect(track.stop).toHaveBeenCalled()
   } finally {

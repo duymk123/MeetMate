@@ -118,3 +118,7 @@ erDiagram
 ### Hạn audio theo điều khoản
 
 Flyway V3 thêm `meetings.audio_retention_days` cho hạn audio lúc đọc điều khoản. Khi bắt đầu, khóa giá trị này và gửi lại qua `meeting.ended`. NULL dành cho bản ghi cũ hoặc cuộc họp chưa đồng bộ.
+
+### Trạng thái mic, camera trong phòng
+
+Flyway V4 thêm `meeting_participants.mic_on`, `camera_on` cho danh sách "Trong phòng" (UC-MEET-05 A6). Hai cột chỉ có nghĩa khi `status = 'JOINED'`; ghi không tăng `version`, như `last_heartbeat_at`. V4 cũng tăng `terms_version` của cuộc họp `SCHEDULED` có dùng camera vì điều khoản thêm một câu, nên mọi người đồng ý lại.

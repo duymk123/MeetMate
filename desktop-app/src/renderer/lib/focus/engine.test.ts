@@ -215,6 +215,36 @@ describe('S2, S3: camera', () => {
     expect(confidence(sometimes({ facePresent: true, yaw: 60 }))).toMatchObject({ signal: 'S3_NOT_LOOKING', confidence: 0.75 })
   })
 
+  describe('ngưỡng 10 giây, cảnh báo cùng lúc với nhắc (V14)', () => {
+    const now = { nudgeAfterSeconds: 10, warnAfterSeconds: 0 }
+    const policy = { ...MEDIUM, thresholds: { ...MEDIUM.thresholds, S2_ABSENT: now, S3_NOT_LOOKING: now } }
+    const seen = (face: (second: number) => Face, until = 60) =>
+      start(policy).run(0, until, { face }).map((event) => [event.second, event.type, event.signal])
+
+    it('không thấy mặt đủ 10 giây thì nhắc và cảnh báo ở cùng nhịp', () => {
+      expect(seen(() => ({ facePresent: false }))).toEqual([
+        [10, 'NUDGE', 'S2_ABSENT'],
+        [10, 'WARNING_RAISED', 'S2_ABSENT'],
+      ])
+    })
+
+    it('liếc đi vài giây rồi nhìn lại thì các lần liếc không cộng dồn', () => {
+      expect(seen((second) => ({ facePresent: true, yaw: second % 10 < 6 ? 60 : 0 }))).toEqual([])
+    })
+
+    it('một khung hình nhận nhầm không làm đếm lại', () => {
+      expect(seen((second) => ({ facePresent: second === 5 }), 12)).toEqual([
+        [10, 'NUDGE', 'S2_ABSENT'],
+        [10, 'WARNING_RAISED', 'S2_ABSENT'],
+      ])
+    })
+
+    it('quay đầu nhiều nên mặt lúc thấy lúc không: vẫn cảnh báo', () => {
+      const flicker = seen((second) => ({ facePresent: second % 6 < 3, yaw: 70 }), 14)
+      expect(flicker.some(([, type]) => type === 'WARNING_RAISED')).toBe(true)
+    })
+  })
+
   it('chưa có hình camera thì không phát S2, S3', () => {
     expect(start().run(0, 200, { face: () => null })).toEqual([])
   })

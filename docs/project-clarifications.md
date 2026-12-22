@@ -87,6 +87,7 @@ Muốn đổi một quyết định đã chốt thì thêm mục mới, ghi rõ 
   - focus-service phát `focus.live-status` thay cho `focus.warning-raised`. Client gửi cảnh báo khi bắt đầu vượt ngưỡng và cập nhật khi tín hiệu kết thúc.
   - Chi tiết theo từng người chỉ có trong báo cáo sau họp (UC-FOCUS-05).
   - Người bị cảnh báo vẫn được nhắc riêng trên máy như trước.
+  - Bổ sung ngày 2026-12-23, chủ dự án xác nhận: người trong phòng thấy mic và camera của MeetMate trên máy từng người đang bật hay tắt (UC-MEET-05 A6). Không ai thấy hình của người khác, và không thấy ai đang mất tập trung. Điều khoản đồng ý ghi rõ khi cuộc họp dùng camera.
 
 ## C07. Thời gian lưu dữ liệu
 
@@ -214,7 +215,7 @@ Muốn đổi một quyết định đã chốt thì thêm mục mới, ghi rõ 
   | V11 | Tạo lại tóm tắt tối đa 5 lần một cuộc họp |
   | V12 | Gọi LLM khi phiên âm từ 50 từ trở lên |
   | V13 | Nhắc hạn một lần khi còn 24 giờ, một lần khi vừa quá hạn |
-  | V14 | Mức Vừa: S1, S2, S3 nhắc sau 60 giây, cảnh báo sau thêm 120 giây; S4 nhắc sau 5 phút, cảnh báo sau thêm 5 phút. Mức Nhẹ nhân đôi, mức Chặt giảm một nửa |
+  | V14 | Mức Vừa: S1: nhắc sau 60 giây, cảnh báo sau thêm 120 giây. S2, S3 (camera): kéo dài 10 giây thì nhắc và cảnh báo cùng lúc, ở cả ba mức. S4: nhắc sau 5 phút, cảnh báo sau thêm 5 phút. Với S1, S4: mức Nhẹ nhân đôi, mức Chặt giảm một nửa. Sửa ngày 2026-12-23, chủ dự án xác nhận: trước đó S2, S3 dùng chung ngưỡng với S1 |
   | V15 | Hỏi đáp tối đa 20 câu mỗi người mỗi cuộc họp mỗi ngày; không lưu câu hỏi và câu trả lời |
   | V16 | Thông báo trong app lưu 90 ngày |
 

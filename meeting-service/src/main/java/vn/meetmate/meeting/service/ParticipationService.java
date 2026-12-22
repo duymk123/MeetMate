@@ -1,6 +1,7 @@
 package vn.meetmate.meeting.service;
 
 import vn.meetmate.meeting.common.Actor;
+import vn.meetmate.meeting.dto.request.HeartbeatRequest;
 import vn.meetmate.meeting.dto.response.ConsentResponse;
 import vn.meetmate.meeting.dto.response.JoinResultResponse;
 import vn.meetmate.meeting.dto.response.MeetingTermsResponse;
@@ -21,8 +22,11 @@ public interface ParticipationService {
     /** UC-MEET-05 bước 3: vào phòng, phát participant.joined khi đổi sang JOINED. */
     JoinResultResponse join(Actor actor, UUID meetingId);
 
-    /** UC-MEET-05 A4: desktop báo còn trong phòng. */
-    void heartbeat(Actor actor, UUID meetingId);
+    /**
+     * UC-MEET-05 A4: desktop báo còn trong phòng. media khác trạng thái đang lưu thì lưu và phát
+     * participant.media-changed (A6); media null thì giữ nguyên.
+     */
+    void heartbeat(Actor actor, UUID meetingId, HeartbeatRequest media);
 
     /** UC-MEET-05 A3: rời phòng, phát participant.left khi đổi từ JOINED. */
     void leave(Actor actor, UUID meetingId);

@@ -338,11 +338,17 @@ paths:
       tags: [Participants]
       operationId: meetingHeartbeat
       summary: Báo desktop còn trong phòng
-      description: 'Desktop gửi mỗi 30 giây khi `JOINED`. Quá 2 phút không có heartbeat thì meeting-service chuyển người đó sang `LEFT` (UC-MEET-05 A4).'
+      description: 'Desktop gửi mỗi 30 giây khi `JOINED`. Quá 2 phút không có heartbeat thì meeting-service chuyển người đó sang `LEFT` (UC-MEET-05 A4). Gửi ngay khi mic hoặc camera của MeetMate đổi trạng thái (A6); giá trị khác bản đang lưu thì phát `participant.media-changed`. Không có body thì giữ trạng thái đang lưu.'
       x-use-cases: [UC-MEET-05]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RoomMedia' }
       responses:
         '204':
           description: Đã ghi
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
@@ -1239,7 +1245,16 @@ components:
         role: { $ref: '#/components/schemas/ParticipantRole' }
         status: { $ref: '#/components/schemas/ParticipantStatus' }
         joinedAt: { type: string, format: date-time, nullable: true }
-        sendsAudio: { type: boolean, description: Máy người này gửi audio theo chế độ thu âm }
+        sendsAudio: { type: boolean, description: Máy người này được gửi audio theo chế độ thu âm }
+        micOn: { type: boolean, description: MeetMate đang gửi audio từ máy người này; luôn false khi không JOINED }
+        cameraOn: { type: boolean, description: MeetMate đang mở camera trên máy người này để giám sát; luôn false khi không JOINED }
+    RoomMedia:
+      type: object
+      description: Mic, camera của MeetMate trên máy người gọi, không phải của ứng dụng họp ngoài
+      required: [micOn, cameraOn]
+      properties:
+        micOn: { type: boolean }
+        cameraOn: { type: boolean }
 
     MeetingTerms:
       type: object

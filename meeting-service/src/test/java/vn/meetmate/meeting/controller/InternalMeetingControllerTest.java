@@ -179,8 +179,8 @@ class InternalMeetingControllerTest {
                 new FocusPolicyResponse(true, FocusLevel.MEDIUM, false, List.of("figma")),
                 List.of(new AgendaItemResponse(1, "Demo")),
                 List.of(new ParticipantResponse(LAN, "Lan", null, ParticipantRole.HOST, ParticipantStatus.LEFT,
-                                STARTED, true),
+                                STARTED, true, false, false),
                         new ParticipantResponse(HA, "Hà", null, ParticipantRole.PARTICIPANT,
-                                ParticipantStatus.REMOVED, null, true)));
+                                ParticipantStatus.REMOVED, null, true, false, false)));
     }
 }

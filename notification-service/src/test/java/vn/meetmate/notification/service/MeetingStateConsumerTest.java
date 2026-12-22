@@ -135,17 +135,20 @@ class MeetingStateConsumerTest {
         consume("meeting.ended", event("meeting.ended", node -> { }));
         consume("participant.joined", event("participant.joined", node -> { }));
         consume("participant.left", event("participant.left", node -> { }));
+        consume("participant.media-changed", event("participant.media-changed", node -> { }));
 
-        List<MeetingStateMessage> states = states(5);
+        List<MeetingStateMessage> states = states(6);
         assertThat(states).extracting(MeetingStateMessage::kind, MeetingStateMessage::status,
                         MeetingStateMessage::offsetMs)
                 .containsExactly(org.assertj.core.groups.Tuple.tuple("STATUS_CHANGED", "PAUSED", 1320000L),
                         org.assertj.core.groups.Tuple.tuple("STATUS_CHANGED", "LIVE", 1500000L),
                         org.assertj.core.groups.Tuple.tuple("STATUS_CHANGED", "ENDED", null),
                         org.assertj.core.groups.Tuple.tuple("PARTICIPANT_JOINED", "SCHEDULED", null),
-                        org.assertj.core.groups.Tuple.tuple("PARTICIPANT_LEFT", "LIVE", null));
+                        org.assertj.core.groups.Tuple.tuple("PARTICIPANT_LEFT", "LIVE", null),
+                        org.assertj.core.groups.Tuple.tuple("PARTICIPANT_MEDIA_CHANGED", "LIVE", null));
         assertThat(states.get(3).userId()).isEqualTo(UUID.fromString(MINH));
         assertThat(states.get(4).userId()).isEqualTo(UUID.fromString(HA));
+        assertThat(states.get(5).userId()).isEqualTo(UUID.fromString(MINH));
         assertThat(states).allSatisfy(state -> assertThat(state.meetingId()).isEqualTo(MEETING_ID));
         assertThat(db.queryForObject("SELECT COUNT(*) FROM notifications", Integer.class)).isZero();
     }

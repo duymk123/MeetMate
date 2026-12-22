@@ -21,6 +21,7 @@ public interface MeetingParticipantRepository extends JpaRepository<MeetingParti
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("update MeetingParticipant p set p.status = vn.meetmate.meeting.common.ParticipantStatus.JOINED,"
             + " p.firstJoinedAt = coalesce(p.firstJoinedAt, :at), p.lastJoinedAt = :at, p.lastHeartbeatAt = :at,"
+            + " p.micOn = false, p.cameraOn = false,"
             + " p.updatedAt = :at, p.version = p.version + 1"
             + " where p.id = :id and p.status in (vn.meetmate.meeting.common.ParticipantStatus.INVITED,"
             + " vn.meetmate.meeting.common.ParticipantStatus.LEFT)")
@@ -80,6 +81,16 @@ public interface MeetingParticipantRepository extends JpaRepository<MeetingParti
     @Query("update MeetingParticipant p set p.lastHeartbeatAt = :at"
             + " where p.id = :id and p.status = vn.meetmate.meeting.common.ParticipantStatus.JOINED")
     int touchHeartbeat(@Param("id") UUID id, @Param("at") Instant at);
+
+    /**
+     * UC-MEET-05 A6: mic, camera của MeetMate trên máy người đang JOINED. Trả 0 khi không đổi, để không phát lại sự
+     * kiện. Không tăng version, cùng lý do với touchHeartbeat.
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update MeetingParticipant p set p.micOn = :micOn, p.cameraOn = :cameraOn"
+            + " where p.id = :id and p.status = vn.meetmate.meeting.common.ParticipantStatus.JOINED"
+            + " and (p.micOn <> :micOn or p.cameraOn <> :cameraOn)")
+    int updateMedia(@Param("id") UUID id, @Param("micOn") boolean micOn, @Param("cameraOn") boolean cameraOn);
 
     /**
      * Người JOINED quá hạn heartbeat trong cuộc họp chưa kết thúc (idx_meeting_participants_heartbeat). Cuộc họp

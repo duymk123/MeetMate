@@ -21,10 +21,12 @@ import vn.meetmate.focus.service.AdminFocusSettingsService;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Cuộc họp đã bắt đầu giữ ngưỡng chép lúc nhận meeting.started; báo cáo đã tạo giữ hai hạn đã tính. Lưu ở đây chỉ ảnh
@@ -34,6 +36,7 @@ import java.util.Objects;
 @Transactional(isolation = Isolation.READ_COMMITTED)
 public class AdminFocusSettingsServiceImpl implements AdminFocusSettingsService {
     /** Mỗi cặp: mức ngắn hơn, mức dài hơn. Với mỗi tín hiệu, từng ngưỡng của mức trước không lớn hơn mức sau. */
+    private static final Set<SignalType> CAMERA_SIGNALS = EnumSet.of(SignalType.S2_ABSENT, SignalType.S3_NOT_LOOKING);
     private static final FocusLevel[][] ORDER = {{FocusLevel.STRICT, FocusLevel.MEDIUM},
             {FocusLevel.MEDIUM, FocusLevel.LIGHT}};
 
@@ -99,8 +102,10 @@ public class AdminFocusSettingsServiceImpl implements AdminFocusSettingsService 
                     errors.add(new FieldError(path, "NOT_NULL", "must not be null"));
                     continue;
                 }
-                Integer nudge = seconds(threshold.nudgeAfterSeconds(), path + ".nudgeAfterSeconds", errors);
-                Integer warn = seconds(threshold.warnAfterSeconds(), path + ".warnAfterSeconds", errors);
+                Integer nudge = seconds(threshold.nudgeAfterSeconds(), MIN_SECONDS, path + ".nudgeAfterSeconds", errors);
+                // S2, S3 được để 0: cảnh báo cùng lúc với nhắc (V14).
+                int minWarn = CAMERA_SIGNALS.contains(signal) ? 0 : MIN_SECONDS;
+                Integer warn = seconds(threshold.warnAfterSeconds(), minWarn, path + ".warnAfterSeconds", errors);
                 if (nudge != null && warn != null) {
                     parsed.put(signal, new Threshold(nudge, warn));
                 }
@@ -130,13 +135,13 @@ public class AdminFocusSettingsServiceImpl implements AdminFocusSettingsService 
         return levels;
     }
 
-    private static Integer seconds(Integer value, String path, List<FieldError> errors) {
+    private static Integer seconds(Integer value, int min, String path, List<FieldError> errors) {
         if (value == null) {
             errors.add(new FieldError(path, "NOT_NULL", "must not be null"));
             return null;
         }
-        if (value < MIN_SECONDS) {
-            errors.add(new FieldError(path, "MIN", "must be greater than or equal to " + MIN_SECONDS));
+        if (value < min) {
+            errors.add(new FieldError(path, "MIN", "must be greater than or equal to " + min));
             return null;
         }
         if (value > MAX_SECONDS) {

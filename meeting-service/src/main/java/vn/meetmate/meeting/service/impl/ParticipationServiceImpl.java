@@ -11,6 +11,7 @@ import vn.meetmate.meeting.common.ErrorCode;
 import vn.meetmate.meeting.common.MeetingStatus;
 import vn.meetmate.meeting.common.ParticipantStatus;
 import vn.meetmate.meeting.config.ParticipationProperties;
+import vn.meetmate.meeting.dto.request.HeartbeatRequest;
 import vn.meetmate.meeting.dto.response.ConsentResponse;
 import vn.meetmate.meeting.dto.response.FocusPolicyResponse;
 import vn.meetmate.meeting.dto.response.JoinResultResponse;
@@ -172,7 +173,7 @@ public class ParticipationServiceImpl implements ParticipationService {
     }
 
     @Override
-    public void heartbeat(Actor actor, UUID meetingId) {
+    public void heartbeat(Actor actor, UUID meetingId, HeartbeatRequest media) {
         Instant now = now();
         tx.executeWithoutResult(status -> {
             Meeting meeting = findMeeting(meetingId);
@@ -180,10 +181,17 @@ public class ParticipationServiceImpl implements ParticipationService {
             if (MeetingRules.isFinished(meeting)) {
                 throw MeetingRules.invalidState(meeting.getStatus());
             }
+            UUID participantId = participant.getId();
+            MeetingStatus meetingStatus = meeting.getStatus();
             // Không JOINED (đã rời, hoặc scheduler vừa chuyển LEFT vì quá hạn): desktop gọi /join để vào lại.
             if (participant.getStatus() != ParticipantStatus.JOINED
-                    || participants.touchHeartbeat(participant.getId(), now) == 0) {
+                    || participants.touchHeartbeat(participantId, now) == 0) {
                 throw new BusinessException(ErrorCode.INVALID_STATE, "Participant is not in the meeting room");
+            }
+            // Chỉ phát khi thật sự đổi: heartbeat 30 giây một lần mang cùng trạng thái thì im.
+            if (media != null && participants.updateMedia(participantId, media.micOn(), media.cameraOn()) == 1) {
+                outbox.append(KafkaTopics.PARTICIPANT_MEDIA_CHANGED, meetingId, now,
+                        mediaPayload(meetingId, actor.userId(), media, meetingStatus));
             }
         });
     }
@@ -290,6 +298,18 @@ public class ParticipationServiceImpl implements ParticipationService {
         fields.put("meetingId", meetingId);
         fields.put("userId", userId);
         fields.put("displayName", displayName);
+        fields.put("meetingStatus", meetingStatus.name());
+        return fields;
+    }
+
+    /** Payload participant.media-changed. */
+    private static Map<String, Object> mediaPayload(UUID meetingId, UUID userId, HeartbeatRequest media,
+                                                    MeetingStatus meetingStatus) {
+        Map<String, Object> fields = new LinkedHashMap<>();
+        fields.put("meetingId", meetingId);
+        fields.put("userId", userId);
+        fields.put("micOn", media.micOn());
+        fields.put("cameraOn", media.cameraOn());
         fields.put("meetingStatus", meetingStatus.name());
         return fields;
     }

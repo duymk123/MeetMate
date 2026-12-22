@@ -153,14 +153,24 @@ describe('ngưỡng theo mức', () => {
   it('ô ngoài khoảng cho phép thì không lưu được, Hoàn tác trả về bản đã lưu', async () => {
     const { user } = openAdmin()
     await screen.findByRole('heading', { name: 'Ngưỡng theo mức' })
-    const mediumS3 = cell('Vừa', 'Không nhìn màn hình', 'cảnh báo thêm')
-    await user.clear(mediumS3)
-    await user.type(mediumS3, '5')
+    const mediumS1 = cell('Vừa', 'Dùng ứng dụng ngoài cuộc họp', 'cảnh báo thêm')
+    await user.clear(mediumS1)
+    await user.type(mediumS1, '5')
     expect(screen.getByText('Nhập số giây từ 10 đến 1800.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Lưu ngưỡng' })).toBeDisabled()
     await user.click(screen.getByRole('button', { name: 'Hoàn tác' }))
-    expect(mediumS3).toHaveValue(120)
+    expect(mediumS1).toHaveValue(120)
     expect(screen.queryByText('Nhập số giây từ 10 đến 1800.')).not.toBeInTheDocument()
+  })
+
+  it('tín hiệu camera được để cảnh báo thêm là 0: cảnh báo cùng lúc với nhắc', async () => {
+    const { user } = openAdmin()
+    await screen.findByRole('heading', { name: 'Ngưỡng theo mức' })
+    const strictS3 = cell('Chặt', 'Không nhìn màn hình', 'cảnh báo thêm')
+    await user.clear(strictS3)
+    await user.type(strictS3, '0')
+    expect(screen.queryByText(/^Nhập số giây/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Lưu ngưỡng' })).toBeEnabled()
   })
 
   it('admin khác vừa lưu thì tải lại bản mới', async () => {
