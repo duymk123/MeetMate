@@ -31,7 +31,9 @@ async def transcribe(state, job):
             raise ValueError("Audio rỗng")
         combined = Chunk("", chunks[0].start, chunks[-1].end, pcm)
         async with state.speech.slot:
-            words = await asyncio.to_thread(state.speech.recognize, [combined], voices, False)
+            config = job.get("ai_config")
+            options = {"model": config["stt_model"]} if config else {}
+            words = await asyncio.to_thread(state.speech.recognize, [combined], voices, False, **options)
         result.append((stream, chunks, words))
 
     if mode == "IMPORT":

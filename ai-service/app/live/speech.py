@@ -55,6 +55,7 @@ class SpeechEngine:
     def __init__(self, settings):
         self.settings = settings
         self.whisper = None
+        self.loaded_model = settings.stt_model
         self.diarizer = None
         self.slot = asyncio.Lock()
         self.mixed = {}
@@ -75,11 +76,15 @@ class SpeechEngine:
             # Giữ nhãn qua khoảng nối lại V09 rồi giải phóng embedding khỏi RAM.
             room.release_timer = asyncio.get_running_loop().call_later(60, self.mixed.pop, meeting, None)
 
-    def recognize(self, chunks, voices, partial):
+    def recognize(self, chunks, voices, partial, model=None):
         from faster_whisper import WhisperModel
 
-        if self.whisper is None:
-            self.whisper = WhisperModel(self.settings.stt_model, device=self.settings.stt_device,
+        # Các luồng dùng chung slot. Giải phóng model cũ trước khi nạp để hạn chế VRAM.
+        target = model or self.settings.stt_model
+        if self.whisper is None or target != self.loaded_model:
+            self.whisper = None
+            self.loaded_model = target
+            self.whisper = WhisperModel(target, device=self.settings.stt_device,
                                         compute_type=self.settings.stt_compute_type)
         waveform = np.frombuffer(b"".join(c.pcm for c in chunks), dtype="<i2").astype("float32") / 32768
         origin = chunks[0].start

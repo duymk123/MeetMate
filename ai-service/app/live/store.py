@@ -29,6 +29,7 @@ class Stream:
     mode: str
     opened: datetime
     ack: int
+    stt_model: str | None = None
 
 
 @dataclass(frozen=True)
@@ -126,7 +127,8 @@ class AudioStore:
                 closed_at=NULL,close_code=NULL"""), args)
             row = (await db.execute(text("""SELECT id,last_acked_seq FROM audio_streams
                   WHERE meeting_id=:m AND user_id=:u AND client_session_id=:c"""), args)).one()
-            return Stream(row.id, meeting, user, name, context["capture_mode"], at, row.last_acked_seq)
+            model = await db.scalar(text("SELECT stt_model FROM ai_settings WHERE config_key='global'"))
+            return Stream(row.id, meeting, user, name, context["capture_mode"], at, row.last_acked_seq, model)
 
     async def state(self, db, stream):
         row = (await db.execute(text("""SELECT opened_at,status,close_code,last_acked_seq FROM audio_streams

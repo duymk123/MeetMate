@@ -8,6 +8,7 @@ import vn.meetmate.team.repository.TeamStatsQueries;
 import vn.meetmate.team.service.TeamStatsService;
 
 import java.time.Clock;
+import java.util.Map;
 
 /** MINH-31. Cách đếm ghi ở TeamStatsResponse. */
 @Service
@@ -26,6 +27,7 @@ public class TeamStatsServiceImpl implements TeamStatsService {
         TeamStatsQueries.Counts counts = queries.counts(period.since(clock.instant()));
         double average = counts.totalTeams() == 0 ? 0
                 : Math.round(counts.members() * 10.0 / counts.totalTeams()) / 10.0;
-        return new TeamStatsResponse(period, counts.totalTeams(), counts.newTeams(), average);
+        return new TeamStatsResponse(period, counts.totalTeams(), counts.newTeams(), average,
+                Map.of("EXTERNAL_API", counts.externalApi(), "INTERNAL", counts.internal()));
     }
 }

@@ -49,6 +49,7 @@ Mã việc lấy theo file chia việc. Cột "Cần nền" là việc nền ph�
 | MINH-11 | UC-TEAM-06 | Đặt chính sách giám sát mặc định và ngoại lệ ứng dụng của nhóm | 1 | Đã merge | NEN-FOCUS-01 (focus-service) |
 | MINH-12 | UC-TEAM-07 | Chọn chế độ LLM và thời gian lưu của nhóm | 1 | Đã merge | |
 | MINH-31 | UC-ADM-05 | Xem thống kê sử dụng hệ thống | 5 | Chờ review | |
+| NAM-16 | UC-ADM-02 | Đếm số nhóm dùng từng chế độ LLM cho SCR-19 | 5 | Đang làm | MINH-31 |
 
 UC-TEAM-07 cần `/internal/llm-modes` của ai-service. Việc đó nằm trong NAM-16 (UC-ADM-02), không phải việc nền.
 
@@ -73,3 +74,4 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | 2026-12-20 | Duy | DUY-19, DUY-21 | Cho task-service gọi `GET /internal/teams/{teamId}/meeting-defaults` để chụp `teamName` vào `tasks.team_name` (cột bắt buộc, không nguồn nào khác có tên nhóm). Thêm `task-service` vào `x-allowed-callers` trong OpenAPI, SVC_TASK vào luật `SecurityConfig`. Kiểm: `InternalTeamApiTest` thêm trường hợp SVC_TASK; `.\mvnw.cmd -pl team-service verify` qua. Cần báo Minh |
 | 2026-12-21 | Duy | MINH-31 | Làm thay Minh. `AdminTeamController` `GET /admin/teams/stats?period=7d\|30d\|90d` (mặc định 30d), `TeamStatsQueries` một câu SQL đếm: `totalTeams` mọi nhóm, `newTeams` nhóm tạo trong kỳ, `averageMembers` tổng `team_members` chia tổng nhóm lúc gọi, làm tròn 1 chữ số, 0 khi chưa có nhóm. Không trả tên nhóm (BR-ADM-01). Cách đếm ghi trong OpenAPI. Kiểm: `AdminTeamStatsTest` 3 test (không có nhóm, đếm theo kỳ và trung bình, period sai, không phải admin, không token); `.\mvnw.cmd -pl team-service verify` qua 57 test |
 | 2026-12-21 | Duy | MINH-31 | Mở PR #37 vào `main` |
+| 2026-12-22 | Nam | NAM-16 | Bổ sung `llmModeCounts` vào `GET /api/v1/admin/teams/stats` và OpenAPI. Đếm mọi nhóm hiện dùng EXTERNAL_API hoặc INTERNAL, kể cả nhóm tạo trước kỳ thống kê. Đã chạy `.\mvnw.cmd -o -pl team-service verify` qua 57 test. |
