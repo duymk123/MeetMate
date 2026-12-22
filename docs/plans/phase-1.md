@@ -116,7 +116,7 @@ Khung Gateway đã code xong ở commit `5bf8b65`, build và test qua, nhưng ch
 
 | Việc | Đầu ra |
 |---|---|
-| Đối chiếu | Route theo bảng ở docs/api/README.md, kiểm JWT, `ADMIN` cho `/api/v1/admin/**`, `denyAll` cho `/internal/**`, `X-Request-Id`. CORS cho dev server Vite `http://localhost:5173`. Bản đóng gói tải giao diện từ `file://` nên gửi `Origin: null`; cách xử lý chốt khi đóng gói ở giai đoạn 5 |
+| Đối chiếu | Route theo bảng ở docs/api/README.md, kiểm JWT, `ADMIN` cho `/api/v1/admin/**`, `denyAll` cho `/internal/**`, `X-Request-Id`. CORS cho dev server Vite `http://localhost:5173`. Bản đóng gói tải giao diện từ `file://`, gửi `Origin: file://` khi mở WebSocket; Gateway và notification-service cho origin này từ NEN-GW-04 |
 | Chạy thử ở M1 | Cùng Minh: Gateway trả `UP`, kiểm được token user demo, gọi `/internal/**` qua Gateway bị chặn, gọi `/admin/**` bằng `USER` bị 403 |
 | Giữ route | Thêm route khi service mở endpoint hoặc WebSocket mới; review PR có sửa route của người khác |
 

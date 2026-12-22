@@ -121,8 +121,8 @@ meetmate:
     listener-auto-startup: ${MEETMATE_KAFKA_LISTENER_AUTO_STARTUP:true}
   realtime:
     # Origin được mở /ws/realtime, cách nhau dấu phẩy, không dùng *. Mặc định là Vite dev của desktop, giống CORS
-    # của gateway. Origin của bản desktop đóng gói chốt lúc đóng gói (docs/architecture/desktop.md).
-    allowed-origins: ${REALTIME_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+    # của gateway. file:// là Origin của bản desktop đóng gói khi mở WebSocket (docs/architecture/desktop.md).
+    allowed-origins: ${REALTIME_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,file://}
   reminders:
     # Chu kỳ quét meeting_reminders đến hạn (MEETING_REMINDER 15 phút trước giờ họp).
     scan-delay-ms: ${REMINDER_SCAN_DELAY_MS:30000}

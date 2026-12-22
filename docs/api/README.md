@@ -52,7 +52,7 @@ Thay cho bảng ở mục 7.1 SYSTEM-OVERVIEW. Route cụ thể đặt trước 
 | `/api/v1/admin/teams/**` | team | `ADMIN` |
 | `/api/v1/meetings/**` | meeting | Gồm biên bản `/meetings/{id}/minutes/**` |
 | `/api/v1/admin/meetings/**` | meeting | `ADMIN` |
-| `/api/v1/transcripts/**`, `/api/v1/recordings/**`, `/api/v1/ai/**` | ai | `/recordings/uploads/**`, `/transcripts/{meetingId}/questions` và `/admin/ai/settings/test` đi route riêng timeout 120 giây; route khác 10 giây |
+| `/api/v1/transcripts/**`, `/api/v1/recordings/**`, `/api/v1/ai/**` | ai | `/recordings/uploads/**`, `/transcripts/{meetingId}/questions`, `/transcripts/{meetingId}/segments/{segmentId}/audio` và `/admin/ai/settings/test` đi route riêng timeout 120 giây; route khác 10 giây |
 | `/api/v1/admin/ai/**` | ai | `ADMIN` |
 | `/api/v1/tasks/**` | task | |
 | `/api/v1/admin/tasks/**` | task | `ADMIN` |
@@ -63,9 +63,11 @@ Thay cho bảng ở mục 7.1 SYSTEM-OVERVIEW. Route cụ thể đặt trước 
 | `/ws/realtime` | notification | STOMP, handshake `permitAll`, JWT trong frame `CONNECT` |
 | `/internal/**` | Không route | `denyAll` |
 
-Gateway chỉ cho phép đúng các path trên; path khác bị chặn (403, hoặc 401 khi chưa đăng nhập). Thêm endpoint ngoài các tiền tố này thì sửa cả bảng, `application.yml` và `SecurityConfig` của api-gateway. Test `GatewayRouteSecurityTest` kiểm bảng này.
+Bảng trên là route tới service. Quyền ở `SecurityConfig` của api-gateway liệt kê đúng từng method và path công khai trong các file OpenAPI; method hoặc path khác bị chặn (403, hoặc 401 khi chưa đăng nhập). Thêm endpoint thì sửa OpenAPI và `SecurityConfig`; ngoài các tiền tố trên thì sửa thêm bảng này và `application.yml`. Test `GatewayRouteSecurityTest` đọc các file OpenAPI để đối chiếu.
 
-CORS chỉ bật ở Gateway. Header request được phép: `Authorization`, `Content-Type`, `Idempotency-Key`, `If-None-Match`, `Accept`. Header response cho renderer đọc: `X-Request-Id`, `WWW-Authenticate`, `Content-Disposition`, `ETag`. Thêm header vào OpenAPI thì thêm vào danh sách này.
+CORS chỉ bật ở Gateway. Header request được phép: `Authorization`, `Content-Type`, `Idempotency-Key`, `If-None-Match`, `Accept`, `X-Client-Version`. Header response cho renderer đọc: `X-Request-Id`, `WWW-Authenticate`, `Content-Disposition`, `ETag`, `Date`. Thêm header vào OpenAPI thì thêm vào danh sách này.
+
+Origin mặc định: dev server Vite (`http://localhost:5173`, `http://127.0.0.1:5173`) và `file://` của bản desktop đóng gói. Đo với Electron 45.7.0, trang `file://` không gửi `Origin` khi gọi REST và gửi `Origin: file://` khi mở WebSocket. Không cho `null`. `/ws/realtime` được kiểm Origin lần nữa ở notification-service (`REALTIME_ALLOWED_ORIGINS`), nên đổi danh sách thì đổi cả hai nơi.
 
 ## REST nội bộ
 
