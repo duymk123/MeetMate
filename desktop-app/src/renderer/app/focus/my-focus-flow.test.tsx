@@ -156,10 +156,10 @@ it('chi tiết hiện báo cáo và cảnh báo, không nhắc tới tên cửa 
   expect(within(report).getByRole('row', { name: 'Dùng ứng dụng ngoài cuộc họp 1 4 phút 20 giây' })).toBeInTheDocument()
 
   const [youtube, idle, dismissed] = screen.getAllByRole('article')
-  expect(youtube).toHaveTextContent('Dùng ứng dụng ngoài cuộc họp · YouTube')
+  expect(youtube).toHaveTextContent('Dùng ứng dụng ngoài cuộc họp (YouTube)')
   expect(youtube).toHaveTextContent('kéo dài 4 phút 20 giây')
   expect(idle).toHaveTextContent('chưa kết thúc')
-  expect(dismissed).toHaveTextContent('· Mạng xã hội, nhắn tin')
+  expect(dismissed).toHaveTextContent('(Mạng xã hội, nhắn tin)')
   expect(dismissed).toHaveTextContent('Chủ trì đã bỏ cảnh báo')
   expect(dismissed).toHaveTextContent('Phản hồi của chủ trìĐồng ý')
   expect(within(dismissed!).queryByRole('button')).not.toBeInTheDocument()

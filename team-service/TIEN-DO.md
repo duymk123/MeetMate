@@ -41,15 +41,15 @@ Mã việc lấy theo file chia việc. Cột "Cần nền" là việc nền ph�
 
 | Mã việc | Use case | Tên | Giai đoạn | Trạng thái | Cần nền |
 |---|---|---|---|---|---|
-| MINH-06 | UC-TEAM-01 | Tạo nhóm | 1 | Đang làm | |
-| MINH-07 | UC-TEAM-02 | Mời thành viên qua email hoặc mã mời | 1 | Đang làm | NEN-NOTI-01 (notification-service) |
-| MINH-08 | UC-TEAM-03 | Tham gia nhóm bằng lời mời | 1 | Đang làm | |
-| MINH-09 | UC-TEAM-04 | Quản lý thành viên | 1 | Đang làm | NEN-AUTH-01; NEN-MEET-01, NEN-TASK-01 để dữ liệu họp và việc khớp |
+| MINH-06 | UC-TEAM-01 | Tạo nhóm | 1 | Đã merge | |
+| MINH-07 | UC-TEAM-02 | Mời thành viên qua email hoặc mã mời | 1 | Đã merge | NEN-NOTI-01 (notification-service) |
+| MINH-08 | UC-TEAM-03 | Tham gia nhóm bằng lời mời | 1 | Đã merge | |
+| MINH-09 | UC-TEAM-04 | Quản lý thành viên | 1 | Đã merge | NEN-AUTH-01; NEN-MEET-01, NEN-TASK-01 để dữ liệu họp và việc khớp |
 | MINH-10 | UC-TEAM-05 | Rời nhóm | 1 | Đã merge | NEN-MEET-01, NEN-TASK-01 |
 | MINH-11 | UC-TEAM-06 | Đặt chính sách giám sát mặc định và ngoại lệ ứng dụng của nhóm | 1 | Đã merge | NEN-FOCUS-01 (focus-service) |
 | MINH-12 | UC-TEAM-07 | Chọn chế độ LLM và thời gian lưu của nhóm | 1 | Đã merge | |
-| MINH-31 | UC-ADM-05 | Xem thống kê sử dụng hệ thống | 5 | Chờ review | |
-| NAM-16 | UC-ADM-02 | Đếm số nhóm dùng từng chế độ LLM cho SCR-19 | 5 | Đang làm | MINH-31 |
+| MINH-31 | UC-ADM-05 | Xem thống kê sử dụng hệ thống | 5 | Đã merge | |
+| NAM-16 | UC-ADM-02 | Đếm số nhóm dùng từng chế độ LLM cho SCR-19 | 5 | Đã merge | MINH-31 |
 
 UC-TEAM-07 cần `/internal/llm-modes` của ai-service. Việc đó nằm trong NAM-16 (UC-ADM-02), không phải việc nền.
 
@@ -76,3 +76,4 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | 2026-12-21 | Duy | MINH-31 | Mở PR #37 vào `main` |
 | 2026-12-22 | Nam | NAM-16 | Bổ sung `llmModeCounts` vào `GET /api/v1/admin/teams/stats` và OpenAPI. Đếm mọi nhóm hiện dùng EXTERNAL_API hoặc INTERNAL, kể cả nhóm tạo trước kỳ thống kê. Đã chạy `.\mvnw.cmd -o -pl team-service verify` qua 57 test. |
 | 2026-12-22 | Duy | NEN-INFRA-01 | Làm thay Minh. Seed `demo` thêm 4 thành viên nhóm. Kiểm: chạy migration và seed hai lần trên database trống, `verify` của service đạt, tạo "Nhóm MeetMate" do Duy làm trưởng nhóm |
+| 2026-12-22 | Duy | MINH-07, MINH-08, MINH-09 | Chạy thật trên desktop qua Gateway: mời bằng email, nhận email ở Mailpit, chấp nhận lời mời, tạo mã mời, xóa thành viên |

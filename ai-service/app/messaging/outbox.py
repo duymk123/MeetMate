@@ -4,7 +4,7 @@ import asyncio
 import json
 import logging
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from aiokafka import AIOKafkaProducer
@@ -13,6 +13,16 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 log = logging.getLogger("meetmate.ai.outbox")
 RETRY_DELAY_SECONDS = 30
+_last_created = datetime.min
+
+
+def _created_at(occurred_at: datetime) -> datetime:
+    """Luôn tăng trong một tiến trình: đồng hồ Windows nhảy từng bước vài ms, hai message ghi liền nhau trùng mốc
+    thì publisher đẩy sai thứ tự."""
+    global _last_created
+    _last_created = max(occurred_at.astimezone(timezone.utc).replace(tzinfo=None),
+                        _last_created + timedelta(microseconds=1))
+    return _last_created
 
 
 def _json_default(value: Any) -> str:
@@ -35,7 +45,7 @@ async def append(session: AsyncSession, event_type: str, key: uuid.UUID, occurre
              "VALUES (:id, :key, :type, :payload, 'PENDING', :at)"),
         {"id": str(message_id), "key": str(key), "type": event_type,
          "payload": json.dumps(envelope, default=_json_default, ensure_ascii=False),
-         "at": occurred_at.astimezone(timezone.utc).replace(tzinfo=None)})
+         "at": _created_at(occurred_at)})
     return message_id
 
 

@@ -16,7 +16,7 @@ export function Highlight({ match }: { match: SearchMatch }) {
   const chars = Array.from(match.text)
   const parts = match.highlights.map(({ start, end }, i) => <Fragment key={start}>
     {chars.slice(match.highlights[i - 1]?.end ?? 0, start).join('')}
-    <mark className="rounded-sm bg-accent font-bold text-accent-foreground">{chars.slice(start, end).join('')}</mark>
+    <mark className="rounded-sm bg-highlight px-0.5 font-semibold text-highlight-foreground">{chars.slice(start, end).join('')}</mark>
   </Fragment>)
   return <>{parts}{chars.slice(match.highlights.at(-1)?.end ?? 0).join('')}</>
 }
@@ -46,7 +46,7 @@ export function TeamTranscriptSearch({ teamId }: { teamId: string }) {
     enabled: !!q, retry: false, gcTime: 0, staleTime: 0,
   })
   const data = result.data
-  return <section className="space-y-3 rounded-lg border p-4" aria-label="Tìm phiên âm trong nhóm">
+  return <section className="space-y-3 rounded-lg border bg-card p-5" aria-label="Tìm phiên âm trong nhóm">
     <h2 className="font-semibold">Tìm trong phiên âm</h2>
     <SearchBox label="Từ khóa trong các cuộc họp của nhóm" onSearch={value => { setPage(0); setQuery(value) }} />
     {q && result.isPending && <Skeleton className="h-16" aria-label="Đang tìm phiên âm" />}
@@ -59,7 +59,7 @@ export function TeamTranscriptSearch({ teamId }: { teamId: string }) {
       </p>
       {data.content.map(group => <article key={group.meetingId} className="space-y-2 border-t pt-3">
         <h3 className="font-semibold">{group.title}</h3>
-        <p className="text-sm text-muted-foreground">{formatDateTime(group.startedAt)} · {group.total} đoạn khớp</p>
+        <p className="text-sm text-muted-foreground">{formatDateTime(group.startedAt)}, {group.total} đoạn khớp</p>
         {group.matches.map(match => <Link key={match.segmentId}
           to={'/meetings/' + encodeURIComponent(group.meetingId) + '?segmentId=' + encodeURIComponent(match.segmentId)}
           className="block rounded-md p-2 text-sm hover:bg-muted focus-visible:ring-2">

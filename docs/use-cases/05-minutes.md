@@ -154,7 +154,7 @@ Màn hình: SCR-13.
 
 Luồng chính:
 
-1. Chủ trì bấm "Tạo lại bằng AI". Desktop hỏi có trích xuất lại công việc không (mặc định không).
+1. Chủ trì bấm "Tạo lại bằng AI". Desktop hỏi có trích xuất lại công việc không (mặc định không). Cuộc họp chưa có biên bản nào thì mặc định có, vì lượt xử lý đầu hỏng trước khi trích xuất công việc.
 2. meeting-service kiểm điều kiện, gọi ai-service `POST /internal/meetings/{id}/reprocess` kèm lựa chọn.
 3. ai-service đưa job về `PENDING` và chạy lại UC-SUM-01 từ bước 3, dùng phiên âm đã sửa và tên người nói đã gán (UC-TRANS-04).
 4. meeting-service nhận `summary.generated`, lưu thành phiên bản mới. Biên bản đang `PUBLISHED` thì vẫn giữ `PUBLISHED`, phiên bản mới là bản nháp chờ phát hành lại.

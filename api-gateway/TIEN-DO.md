@@ -17,9 +17,9 @@ Việc nền không có dòng riêng trên file chia việc. Người phụ trá
 | Mã | Giai đoạn | Việc | Ưu tiên | Trạng thái |
 |---|---|---|---|---|
 | NEN-GW-01 | 1 | Nhận và đối chiếu Gateway | M | Đã merge |
-| NEN-GW-02 | 1 | Chạy thử Gateway ở mốc M1 | M | Chưa bắt đầu |
-| NEN-GW-03 | 2 đến 5 | Giữ route Gateway trong cả dự án | M | Chưa bắt đầu |
-| NEN-GW-04 | 5 | Hoàn thiện Gateway | S | Chờ review |
+| NEN-GW-02 | 1 | Chạy thử Gateway ở mốc M1 | M | Đang làm |
+| NEN-GW-03 | 2 đến 5 | Giữ route Gateway trong cả dự án | M | Đang làm |
+| NEN-GW-04 | 5 | Hoàn thiện Gateway | S | Đã merge |
 
 ### NEN-GW-01 Nhận và đối chiếu Gateway
 
@@ -37,9 +37,9 @@ Xong khi `.\mvnw.cmd -pl api-gateway verify` qua. Đã merge ngày 2026-12-13 (c
 Làm cùng Minh (NEN-INFRA-01 ở [infrastructure/TIEN-DO.md](../infrastructure/TIEN-DO.md)).
 
 - [ ] `docker compose up -d --build`, `GET /actuator/health` của Gateway trả `UP`
-- [ ] Lấy token user demo từ Keycloak, gọi một route `/api/v1/**` qua Gateway: Gateway nhận token
-- [ ] Gọi `/internal/**` qua Gateway bị chặn
-- [ ] Gọi `/api/v1/admin/**` bằng tài khoản `USER` bị 403
+- [x] Lấy token user demo từ Keycloak, gọi một route `/api/v1/**` qua Gateway: Gateway nhận token
+- [x] Gọi `/internal/**` qua Gateway bị chặn
+- [x] Gọi `/api/v1/admin/**` bằng tài khoản `USER` bị 403
 
 Xong khi cả bốn mục trên chạy được trên Docker, ghi kết quả vào bảng đối chiếu ở [docs/plans/phase-1.md](../docs/plans/phase-1.md).
 
@@ -59,7 +59,7 @@ Làm khi các service đã có controller.
 
 - [x] Thay luật theo tiền tố bằng luật theo method và path
 - [x] Timeout riêng cho upload và LLM, khớp timeout của ai-service
-- [ ] Chốt CORS cho bản đóng gói (renderer tải từ `file://` gửi `Origin: null`), làm cùng NEN-DESK-05 của Trường
+- [x] Chốt CORS cho bản đóng gói (cho `file://`, không cho `null`, theo docs/api/README.md), làm cùng NEN-DESK-05 của Trường
 
 ## Use case
 
@@ -74,3 +74,4 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | 2026-12-13 | Duy | NEN-GW-01 | Thêm `If-None-Match`, `ETag` vào CORS; thêm `GatewayRouteSecurityTest`, `BusinessRoleConverterTest`; sửa bảng route ở docs/api/README.md |
 | 2026-12-22 | Duy | NEN-GW-04 | Quyền theo đúng method và path của 7 file OpenAPI; route timeout 120 giây thêm API nghe lại đoạn audio; CORS thêm origin `file://`, header `X-Client-Version`, `Date`. `GatewayRouteSecurityTest` đọc thẳng OpenAPI để đối chiếu. `.\mvnw.cmd -pl api-gateway verify` qua 207 test. Còn thiếu: thử WebSocket trên bộ cài thật cùng NEN-DESK-05 |
 | 2026-12-22 | Duy | NEN-GW-04 | Mở PR vào `main` |
+| 2026-12-22 | Duy | NEN-GW-02 | Chạy Gateway và các service trên máy, hạ tầng trong Docker: health `UP`, token user demo gọi được 7 miền, `/internal/**` 403, `/admin/**` bằng `USER` 403, thiếu token 401, CORS nhận `file://` và chặn `null`. Còn thiếu: chạy cả hệ thống bằng `docker compose up -d --build` |

@@ -37,3 +37,25 @@ export function formatDuration(totalSeconds: number): string {
   if (hours === 0 && seconds > 0) parts.push(`${seconds} giây`)
   return parts.join(' ') || '0 giây'
 }
+
+/** "11:00" theo múi giờ cho trước, mặc định múi giờ của máy. */
+export function formatTime(iso: string, timeZone?: string): string {
+  return new Date(iso).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone })
+}
+
+/** "Thứ Ba, 22 tháng 12". */
+export function formatDay(iso: string, timeZone?: string): string {
+  const text = new Date(iso).toLocaleDateString('vi-VN', { weekday: 'long', day: 'numeric', month: 'long', timeZone })
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+/** "22/12". */
+export function formatShortDate(iso: string, timeZone?: string): string {
+  return new Date(iso).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', timeZone }).replace('-', '/')
+}
+
+/** Giá trị cho ô datetime-local, theo giờ của máy. */
+export function toLocalInput(value: string | Date): string {
+  const date = new Date(value)
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+}

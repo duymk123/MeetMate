@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { Providers } from '@/app/providers'
 import { routes } from '@/app/routes'
+import { confirmer } from '@/lib/confirmer'
 import { session } from '@/lib/auth/session'
 import { signInAs, TEST_USERS } from '@/test/users'
 
@@ -56,7 +57,7 @@ it('mở SCR-06 với vai trò thành viên sau khi chấp nhận ở SCR-05', a
 
 it('từ chối xóa lời mời khỏi danh sách và ở lại SCR-05', async () => {
   const { user, router } = renderTeams()
-  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  vi.spyOn(confirmer, 'ask').mockResolvedValue(true)
   await user.click(await screen.findByRole('button', { name: 'Từ chối' }))
   expect(await screen.findByText('Bạn chưa có lời mời đang chờ.')).toBeInTheDocument()
   expect(router.state.location.pathname).toBe('/teams')

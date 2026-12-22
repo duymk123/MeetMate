@@ -80,3 +80,20 @@ export const readPartSchema = z.strictObject({
   length: z.int().min(1).max(8 * 1024 * 1024),
 })
 export type ReadPartParams = z.infer<typeof readPartSchema>
+
+// file:save. Biên bản xuất từ meeting-service (UC-SUM-06). Chỉ ba kiểu file của hợp đồng xuất; người dùng chọn chỗ lưu.
+export const SAVE_TYPES = {
+  'text/markdown': 'md',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+  'application/pdf': 'pdf',
+} as const
+export const saveFileSchema = z.strictObject({
+  suggestedName: z.string().trim().min(1).max(255),
+  mimeType: z.enum(Object.keys(SAVE_TYPES) as [keyof typeof SAVE_TYPES, ...(keyof typeof SAVE_TYPES)[]]),
+  bytes: z.instanceof(ArrayBuffer).refine((value) => value.byteLength > 0 && value.byteLength <= 50 * 1024 * 1024),
+})
+export type SaveFileParams = z.infer<typeof saveFileSchema>
+
+// app:quit-guard. Phòng họp báo đang ở trong cuộc họp để main hỏi lại trước khi thoát hẳn.
+export const quitGuardSchema = z.strictObject({ inMeeting: z.boolean() })
+export type QuitGuardParams = z.infer<typeof quitGuardSchema>

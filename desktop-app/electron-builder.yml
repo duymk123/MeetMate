@@ -1,5 +1,5 @@
 # Cấu hình đóng gói. NEN-DESK-01 khai appId và fuses, NEN-DESK-03 khai protocols meetmate:// (bộ cài đăng ký scheme,
-# mục "Liên kết meetmate://" của desktop.md). Bộ cài NSIS và updater làm ở NEN-DESK-05 (mục "Đóng gói và cập nhật").
+# mục "Liên kết meetmate://" của desktop.md). Bộ cài và cập nhật theo mục "Đóng gói và cập nhật".
 # Model và WASM của MediaPipe nằm trong out/renderer/assets.
 appId: vn.meetmate.desktop
 productName: MeetMate
@@ -24,3 +24,18 @@ win:
   target:
     - target: nsis
       arch: [x64]
+# Cài theo người dùng, không cần quyền admin. Chưa ký số nên SmartScreen hỏi lại khi cài.
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: false
+  packElevateHelper: false
+  allowToChangeInstallationDirectory: true
+  shortcutName: MeetMate
+  artifactName: MeetMate-Setup-${version}.${ext}
+# electron-updater đọc latest.yml ở GitHub Releases. Lệnh dist không đăng gì lên; đăng bản mới thì tải tay các file trong
+# release/ lên một Release có tag v<version>.
+publish:
+  provider: github
+  owner: duymk123
+  repo: MeetMate

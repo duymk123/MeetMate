@@ -115,7 +115,7 @@ def test_mixed_audio_assigns_different_labels_within_one_whisper_segment():
     annotation = SimpleNamespace(labels=lambda: ["A", "B"], itertracks=lambda yield_label: iter(turns))
     engine.diarizer = lambda data, return_embeddings: (annotation, np.eye(2))
     words = [SimpleNamespace(word=" Xin", start=0, end=0.3), SimpleNamespace(word=" chào", start=0.5, end=0.9)]
-    segment = SimpleNamespace(start=0, end=0.9, avg_logprob=-0.1, text="Xin chào", words=words)
+    segment = SimpleNamespace(start=0, end=0.9, no_speech_prob=0.0, avg_logprob=-0.1, text="Xin chào", words=words)
     engine.whisper = SimpleNamespace(transcribe=lambda *args, **kwargs: ([segment], None))
     voices = Voices()
     result = engine.recognize([Chunk("mixed", 1000, 2000, bytes(32000))], voices, False)
@@ -133,3 +133,21 @@ def test_labels_survive_short_reconnect():
         assert room.labels == {0: "SPEAKER_1"}
         engine.leave_mixed("room")
     asyncio.run(reconnect())
+
+
+def test_invented_sentences_are_dropped():
+    from app.live.store import Chunk
+
+    def said(text, no_speech):
+        return SimpleNamespace(text=text, no_speech_prob=no_speech, avg_logprob=-0.1, start=0, end=1, words=None)
+
+    engine = SpeechEngine(SimpleNamespace(stt_model="small", stt_device="cpu", stt_compute_type="int8"))
+    engine.whisper = SimpleNamespace(transcribe=lambda *_args, **_options: ([
+        said(" Hãy subscribe cho kênh Ghiền Mì Gõ Để không bỏ lỡ những video hấp dẫn", 0.01),
+        said(" Cảm ơn các bạn đã theo dõi và hẹn gặp lại.", 0.8),
+        said(" Cảm ơn các bạn đã theo dõi phần trình bày.", 0.05),
+        said(" Nhóm mình cần sửa kênh thông báo.", 0.9),
+    ], None))
+    groups = engine.recognize([Chunk("", 0, 100, bytes(3200))], None, False)
+    assert [group.text for group in groups] == [
+        "Cảm ơn các bạn đã theo dõi phần trình bày.", "Nhóm mình cần sửa kênh thông báo."]

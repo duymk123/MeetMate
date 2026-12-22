@@ -4,6 +4,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Providers } from '@/app/providers'
 import { routes } from '@/app/routes'
+import { confirmer } from '@/lib/confirmer'
 import type { CatalogItemBody, FocusSettings, LevelThresholds } from '@/lib/api/admin-focus'
 import { session } from '@/lib/auth/session'
 import type { CatalogItem } from '@/lib/api/focus'
@@ -327,10 +328,10 @@ describe('danh mục ứng dụng', () => {
   })
 
   it('xóa mục sau khi admin xác nhận', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+    const confirm = vi.spyOn(confirmer, 'ask').mockResolvedValueOnce(false).mockResolvedValueOnce(true)
     const { user, calls } = openAdmin()
     await user.click(await screen.findByRole('button', { name: 'Xóa YouTube' }))
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('nhóm đang đặt nó làm ngoại lệ sẽ mất ngoại lệ đó'))
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('nhóm đang đặt nó làm ngoại lệ sẽ mất ngoại lệ đó'), expect.anything())
     expect(calls.some(call => call.method === 'DELETE')).toBe(false)
 
     await user.click(screen.getByRole('button', { name: 'Xóa YouTube' }))

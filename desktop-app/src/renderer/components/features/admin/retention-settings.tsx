@@ -17,6 +17,7 @@ import {
   AUDIO_RETENTION_DAYS, DISPUTE_WINDOW_DAYS, audioRetentionSchema, disputeWindowsSchema,
   type AudioRetentionValues, type DisputeWindowsValues,
 } from '@/schemas/forms'
+import { confirmer } from '@/lib/confirmer'
 
 /**
  * UC-ADM-04, tab "Lưu trữ" của SCR-19. Mỗi khối lưu riêng vào service dùng nó (BR-ADM-04): audio ở ai-service,
@@ -105,9 +106,10 @@ function AudioEditor({ saved }: { saved: AiSettings }) {
     })
   }
 
-  const submit = handleSubmit(({ audioRetentionDays }) => {
+  const submit = handleSubmit(async ({ audioRetentionDays }) => {
     const days = Number(audioRetentionDays)
-    if (days < saved.audioRetentionDays && !window.confirm(shorterAudio(days))) return
+    if (days < saved.audioRetentionDays && !await confirmer.ask(shorterAudio(days),
+      { title: 'Giảm thời gian lưu audio?', confirmLabel: 'Lưu', destructive: true })) return
     return send(days, false)
   })
 
@@ -138,9 +140,9 @@ function AudioEditor({ saved }: { saved: AiSettings }) {
 function shorterAudio(days: number): string {
   return days === 0
     ? 'Bạn đang giảm thời gian lưu audio xuống 0 ngày. Audio của các cuộc họp AI đã xử lý xong sẽ bị xóa ở lần dọn dẹp '
-      + 'kế tiếp, cuộc họp sau bị xóa audio ngay khi AI xử lý xong. Audio đã xóa không khôi phục được. Tiếp tục lưu?'
+      + 'kế tiếp, cuộc họp sau bị xóa audio ngay khi AI xử lý xong. Audio đã xóa không khôi phục được.'
     : `Bạn đang giảm thời gian lưu audio xuống ${days} ngày. Audio cũ hơn ${days} ngày sẽ bị xóa ở lần dọn dẹp kế `
-      + 'tiếp và không khôi phục được. Tiếp tục lưu?'
+      + 'tiếp và không khôi phục được.'
 }
 
 function DisputeWindows() {
@@ -176,9 +178,9 @@ function WindowsEditor({ saved }: { saved: FocusSettings }) {
       disputeWindowDays < saved.disputeWindowDays && `người tham gia chỉ còn ${disputeWindowDays} ngày để giải trình`,
       reviewWindowDays < saved.reviewWindowDays && `chủ trì chỉ còn ${reviewWindowDays} ngày để xử lý giải trình`,
     ].filter(Boolean)
-    if (shorter.length > 0 && !window.confirm(
-      `Bạn đang rút ngắn hạn: với cuộc họp kết thúc sau lúc lưu, ${shorter.join(' và ')}. `
-      + 'Báo cáo đã có giữ hạn cũ. Tiếp tục lưu?')) return
+    if (shorter.length > 0 && !await confirmer.ask(
+      `Với cuộc họp kết thúc sau lúc lưu, ${shorter.join(' và ')}. `
+      + 'Báo cáo đã có giữ hạn cũ.', { title: 'Rút ngắn hạn giải trình?', confirmLabel: 'Lưu' })) return
     await run(async () => {
       try {
         return await adminFocusApi.saveSettings({

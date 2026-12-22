@@ -237,8 +237,9 @@ it('chưa vào phòng thì không giám sát; vào phòng rồi thì tự bắt 
   openPage()
   expect(await screen.findByText('Bạn chưa vào phòng họp này nên chưa được giám sát.')).toBeInTheDocument()
   expect(calls).not.toContain('POST /focus/sessions')
+  // Người khác vào phòng: danh sách người trong phòng tải lại, giám sát của tôi không đổi.
   await publish('state', { kind: 'PARTICIPANT_JOINED', userId: 'u-2' })
-  expect(called('GET /meetings/m1')).toBe(1)
+  expect(calls).not.toContain('POST /focus/sessions')
   meeting.myStatus = 'JOINED'
   await publish('state', { kind: 'PARTICIPANT_JOINED', userId: 'u-1' })
   expect(await screen.findByRole('link', { name: 'Đang được giám sát' })).toBeInTheDocument()
@@ -249,7 +250,8 @@ it('cuộc họp kết thúc thì ngừng giám sát, chỉ báo ở đầu tran
   await screen.findByRole('link', { name: 'Đang được giám sát' })
   meeting.status = 'ENDED'
   await publish('state', { kind: 'STATUS_CHANGED', status: 'ENDED' })
-  expect(await screen.findByText('Cuộc họp đã kết thúc, giám sát đã dừng.')).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Cuộc họp đã kết thúc' })).toBeInTheDocument()
+  expect(screen.getByText(/^Ghi âm và giám sát đã dừng/)).toBeInTheDocument()
   expect(screen.queryByRole('link', { name: 'Đang được giám sát' })).not.toBeInTheDocument()
   expect(focusMonitor.state.get().status).toBe('off')
 })

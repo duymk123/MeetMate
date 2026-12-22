@@ -133,7 +133,7 @@ it('mở một người từ bảng rồi bỏ cảnh báo, hai báo cáo đư�
   await user.click(await screen.findByRole('link', { name: 'Hà' }))
   expect(await screen.findByRole('heading', { name: 'Hà' })).toBeInTheDocument()
   expect(router.state.location.pathname).toBe(PAGE + '/ha')
-  expect(screen.getByText(/^Họp sprint 3 · Hạn xử lý giải trình /)).toBeInTheDocument()
+  expect(screen.getByText(/^Hạn xử lý giải trình /)).toBeInTheDocument()
   expect(screen.getByText('Em mở video hướng dẫn cho cả nhóm xem')).toBeInTheDocument()
 
   const count = (path: string) => calls.filter((call) => call === 'GET ' + path).length
@@ -149,7 +149,7 @@ it('mở một người từ bảng rồi bỏ cảnh báo, hai báo cáo đư�
 
 it('quá hạn xử lý thì vẫn đọc được giải trình nhưng không có form', async () => {
   open(PAGE + '/ha', { report: meetingReport({ reviewDeadline: fromNow(-1000) }) })
-  expect(await screen.findByText('Họp sprint 3 · Đã hết hạn xử lý giải trình')).toBeInTheDocument()
+  expect(await screen.findByText('Đã hết hạn xử lý giải trình')).toBeInTheDocument()
   expect(screen.getByText('Em mở video hướng dẫn cho cả nhóm xem')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Gửi quyết định' })).not.toBeInTheDocument()
 })

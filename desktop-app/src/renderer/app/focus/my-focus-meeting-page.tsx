@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
-import { Link, useParams } from 'react-router'
+import { useParams } from 'react-router'
 import { FocusReportSummary } from '@/components/features/focus/focus-report-summary'
 import { MyWarningList } from '@/components/features/focus/my-warning-list'
+import { PageHeader } from '@/components/features/shell/page-header'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ApiError } from '@/lib/api/errors'
@@ -15,8 +16,9 @@ export function MyFocusMeetingPage() {
   // 404, 410: dữ liệu không còn, thử lại không đổi kết quả.
   const gone = detail.error instanceof ApiError && (detail.error.status === 404 || detail.error.status === 410)
   return (
-    <section className="max-w-3xl space-y-5">
-      <Link to="/focus/me" className="text-sm underline">Danh sách cuộc họp</Link>
+    <section className="mx-auto max-w-4xl space-y-6">
+      <PageHeader title={detail.data?.meetingTitle ?? 'Dữ liệu tập trung'} back={{ to: '/focus/me', label: 'Danh sách cuộc họp' }}
+        description={detail.data?.disputeDeadline && <p>Hạn giải trình {formatDateTime(detail.data.disputeDeadline)}</p>} />
       {detail.isPending && <Skeleton className="h-40" aria-label="Đang tải dữ liệu giám sát" />}
       {detail.isError && (
         <div role="alert" className="space-y-2">
@@ -25,12 +27,6 @@ export function MyFocusMeetingPage() {
         </div>
       )}
       {detail.isSuccess && <>
-        <header className="space-y-1">
-          <h1 className="text-2xl font-semibold">{detail.data.meetingTitle}</h1>
-          {detail.data.disputeDeadline && (
-            <p className="text-sm text-muted-foreground">Hạn giải trình {formatDateTime(detail.data.disputeDeadline)}</p>
-          )}
-        </header>
         {detail.data.report && <FocusReportSummary report={detail.data.report} />}
         {!detail.data.report && (
           <p>{detail.data.disputeDeadline

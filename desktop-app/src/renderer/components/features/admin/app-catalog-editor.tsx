@@ -16,6 +16,7 @@ import {
   CATEGORIES, catalogFieldOf, checkCatalogItem, toCatalogDraft, type CatalogDraft, type CatalogField,
 } from '@/lib/focus/admin-rules'
 import { APP_CATEGORY_LABELS } from '@/lib/focus/labels'
+import { confirmer } from '@/lib/confirmer'
 
 const CATEGORY_HINTS: Record<AppCategory, string> = {
   MEETING: 'Luôn hợp lệ, không bao giờ tạo cảnh báo.',
@@ -45,9 +46,10 @@ export function AppCatalogEditor() {
   const { busy, run } = useAction()
 
   async function remove(item: CatalogItem) {
-    if (!window.confirm(
-      `Xóa ${item.displayName} khỏi danh mục? Máy người dùng sẽ không còn nhận diện ứng dụng này, `
-      + 'và nhóm đang đặt nó làm ngoại lệ sẽ mất ngoại lệ đó.')) return
+    if (!await confirmer.ask(
+      'Máy người dùng sẽ không còn nhận diện ứng dụng này, '
+      + 'và nhóm đang đặt nó làm ngoại lệ sẽ mất ngoại lệ đó.',
+      { title: `Xóa ${item.displayName} khỏi danh mục?`, confirmLabel: 'Xóa', destructive: true })) return
     await run(async () => {
       try {
         await adminFocusApi.deleteItem(item.itemKey)

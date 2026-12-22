@@ -1,8 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
-import { Bookmark, Copy, Pause, Play } from 'lucide-react'
+import { Bookmark, Copy, Focus, ListChecks, MessageCircleQuestion, NotebookText, Pause, Play } from 'lucide-react'
 import { toast } from 'sonner'
+import { MeetingOverview } from '@/components/features/meeting/meeting-overview'
+import { PageHeader } from '@/components/features/shell/page-header'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ApiError } from '@/lib/api/errors'
@@ -60,7 +62,7 @@ const progress: Record<Processing['status'], string> = {
   PENDING: 'Đang chờ xử lý sau họp',
   TRANSCRIBING: 'Đang hoàn tất phiên âm',
   SUMMARIZING: 'Đang tạo tóm tắt',
-  EXTRACTING: 'Đã tạo tóm tắt · Đang trích xuất công việc',
+  EXTRACTING: 'Đã tạo tóm tắt, đang trích xuất công việc',
   COMPLETED: 'Đã xử lý xong',
   FAILED: 'Chưa thể hoàn tất xử lý',
 }
@@ -112,20 +114,21 @@ export function ReviewPage() {
     <p>{failure(review.error)}</p><Button onClick={() => void review.refetch()}>Thử lại</Button>
   </div>
   const { meeting, data } = review.data
-  return <section className="mx-auto max-w-4xl space-y-5">
-    <header>
-      <p className="text-sm text-muted-foreground">Chi tiết cuộc họp{meeting.startedAt && ' · ' + formatDateTime(meeting.startedAt)}</p>
-      <h1 className="text-2xl font-semibold">{meeting.title}</h1>
-      {meeting.teamId && <Link className="text-sm underline" to={'/teams/' + encodeURIComponent(meeting.teamId) + '/import'}>Nhập file ghi âm</Link>}
-    </header>
-    {meeting.status === 'ENDED' && <ProcessingStatus key={meetingId} id={meetingId} />}
-    {data && <Link className="inline-block text-sm font-medium underline"
-      to={'/meetings/' + encodeURIComponent(meetingId) + '/questions'}>Hỏi đáp về cuộc họp</Link>}
-    {data ? <Timeline key={meetingId + '/' + params.get('segmentId')} id={meetingId} data={data} target={params.get('segmentId')} /> :
-      <p>Phiên âm xem lại sẽ có khi cuộc họp kết thúc.{' '}
-        {['LIVE', 'PAUSED'].includes(meeting.status) &&
-          <Link className="underline" to="live">Xem phiên âm trực tiếp</Link>}
-      </p>}
+  // Chưa họp xong thì chưa có gì để xem lại: hiện thông tin cuộc họp, hoặc mở phòng chờ khi đang họp.
+  if (!data) return <MeetingOverview meetingId={meetingId} />
+  const path = '/meetings/' + encodeURIComponent(meetingId)
+  const host = meeting.myRole === 'HOST'
+  return <section className="mx-auto max-w-5xl space-y-6">
+    <PageHeader title={meeting.title} back={{ to: '/meetings?tab=ended', label: 'Cuộc họp' }}
+      description={meeting.startedAt && 'Họp lúc ' + formatDateTime(meeting.startedAt)}
+      actions={<Button asChild><Link to={path + '/minutes'}><NotebookText aria-hidden />Biên bản</Link></Button>} />
+    <nav aria-label="Phần khác của cuộc họp" className="flex flex-wrap gap-2">
+      <Button asChild size="sm" variant="outline"><Link to={path + '/questions'}><MessageCircleQuestion aria-hidden />Hỏi đáp về cuộc họp</Link></Button>
+      {host && <Button asChild size="sm" variant="outline"><Link to={path + '/task-suggestions'}><ListChecks aria-hidden />Duyệt công việc</Link></Button>}
+      {host && <Button asChild size="sm" variant="outline"><Link to={path + '/focus-report'}><Focus aria-hidden />Báo cáo tập trung</Link></Button>}
+    </nav>
+    <ProcessingStatus key={meetingId} id={meetingId} />
+    <Timeline key={meetingId + '/' + params.get('segmentId')} id={meetingId} data={data} target={params.get('segmentId')} />
   </section>
 }
 
@@ -232,7 +235,7 @@ function Timeline({ id, data, target }: { id: string; data: Review; target: stri
   const deletedAt = deleted || audioEnd
   return <div className="space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
-      <h2 className="text-lg font-semibold">Phiên âm <span className="text-sm font-normal text-muted-foreground">· {visible.length} đoạn</span></h2>
+      <h2 className="text-lg font-semibold">Phiên âm <span className="text-sm font-normal text-muted-foreground">({visible.length} đoạn)</span></h2>
       <Button size="sm" variant="outline" onClick={() => void copyAll()}><Copy />Sao chép toàn bộ</Button>
     </div>
     <div className="space-y-1 text-sm text-muted-foreground">
@@ -251,7 +254,7 @@ function Timeline({ id, data, target }: { id: string; data: Review; target: stri
         <section key={label.label} className="mt-3 space-y-2 border-t pt-3 text-sm">
           <div className="flex flex-wrap items-center gap-2">
             <strong>{label.displayName}</strong>
-            <span className="mr-auto text-muted-foreground">{label.label} · {label.segmentCount} đoạn</span>
+            <span className="mr-auto text-muted-foreground">{label.label}, {label.segmentCount} đoạn</span>
             <Button size="sm" variant="outline" disabled={!!editing} onClick={() => edit(label)}
               aria-label={'Gán tên cho ' + label.label}>Gán tên</Button>
           </div>
@@ -300,12 +303,12 @@ function Timeline({ id, data, target }: { id: string; data: Review; target: stri
         }}>{name}</Button>)}
     </div>
     {target && !lines.some(l => l.segmentId === target) && <p role="status">Không tìm thấy đoạn được dẫn.</p>}
-    <ol aria-label="Dòng thời gian phiên âm" className="divide-y rounded-lg border">
+    <ol aria-label="Dòng thời gian phiên âm" className="sheet">
       {entries.map(entry => {
         if ('mark' in entry) {
           const { mark } = entry
-          return <li key={mark.id} className="flex items-center gap-3 bg-muted/50 px-4 py-2 text-sm">
-            <span className="tabular-nums">{clock(mark.at)}</span><mark.icon size={15} />{mark.label}
+          return <li key={mark.id} className="sheet-row bg-highlight/35 text-sm">
+            <span>{clock(mark.at)}</span><span className="flex items-center gap-2"><mark.icon size={15} className="shrink-0" aria-hidden />{mark.label}</span>
           </li>
         }
         const { line } = entry
@@ -314,17 +317,17 @@ function Timeline({ id, data, target }: { id: string; data: Review; target: stri
         const active = current === line.segmentId
         const match = matches.get(line.segmentId)
         return <li key={line.segmentId} ref={active ? evidence : undefined} aria-current={active || undefined}
-          className="space-y-2 p-4 aria-current:bg-accent">
-          <div className="flex items-start gap-4">
-            <span className="pt-0.5 text-sm tabular-nums text-muted-foreground">{at}</span>
+          className="sheet-row aria-current:bg-highlight/30">
+          <span>{at}</span>
+          <div className="space-y-2"><div className="flex items-start gap-3">
             <div className="min-w-0 flex-1">
-              <strong className="text-sm">{name}</strong>
+              <strong className="text-sm font-semibold text-primary">{name}</strong>
               {line.edited && <span className="ml-2 text-xs text-muted-foreground">Đã sửa</span>}
               <p className={line.lowConfidence ? 'text-muted-foreground' : ''}>
                 {match ? <Highlight match={match} /> : line.text}
               </p>
             </div>
-            {canEdit && <Button size="sm" variant="outline" aria-label={'Sửa đoạn lúc ' + at}
+            {canEdit && <Button size="sm" variant="ghost" aria-label={'Sửa đoạn lúc ' + at}
               disabled={!!editing} onClick={() => edit(line)}>Sửa</Button>}
             {!unavailable && line.audioAvailable !== false &&
               <Button variant="ghost" size="sm" aria-label={'Nghe ' + name + ' lúc ' + at}
@@ -336,7 +339,7 @@ function Timeline({ id, data, target }: { id: string; data: Review; target: stri
           {!unavailable && playing?.id === line.segmentId && <audio controls autoPlay key={playing.url} src={playing.url}
             className="w-full" aria-label={'Audio lúc ' + at}
             onError={() => { play(null); toast.error('Không thể phát audio. Bấm Nghe để lấy liên kết mới.') }} />}
-        </li>
+        </div></li>
       })}
     </ol>
   </div>

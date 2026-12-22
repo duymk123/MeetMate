@@ -68,10 +68,10 @@ Mã việc lấy theo file chia việc. Cột "Cần nền" là việc nền ph�
 | DUY-17 | UC-SUM-04 | Tạo lại tóm tắt | 3 | Đã merge | |
 | DUY-18 | UC-SUM-05 | Phát hành biên bản | 3 | Đã merge | |
 | DUY-28 | UC-FOCUS-01 | Bật, tắt và cấu hình giám sát cho cuộc họp | 4 | Đã merge | |
-| DUY-31 | UC-MEET-10 | Nhập file ghi âm có sẵn để xử lý | 5 | Chờ review | NAM-14 (ai-service: upload, `/internal/recordings`) |
-| DUY-32 | UC-SUM-06 | Xuất biên bản ra Markdown, DOCX, PDF | 5 | Chờ review | NEN-TASK-02 (task-service) |
-| DUY-33 | UC-ADM-05 | Xem thống kê sử dụng hệ thống | 5 | Chờ review | |
-| NAM-18 | UC-ADM-05 | Số cuộc họp tạo trong kỳ theo trạng thái | 5 | Chờ review | DUY-33 |
+| DUY-31 | UC-MEET-10 | Nhập file ghi âm có sẵn để xử lý | 5 | Đã merge | NAM-14 (ai-service: upload, `/internal/recordings`) |
+| DUY-32 | UC-SUM-06 | Xuất biên bản ra Markdown, DOCX, PDF | 5 | Đã merge | NEN-TASK-02 (task-service) |
+| DUY-33 | UC-ADM-05 | Xem thống kê sử dụng hệ thống | 5 | Đã merge | |
+| NAM-18 | UC-ADM-05 | Số cuộc họp tạo trong kỳ theo trạng thái | 5 | Đã merge | DUY-33 |
 
 Chi tiết phần việc của từng dòng ở cột "Phần việc cần làm" của file chia việc.
 
@@ -121,3 +121,4 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | 2026-12-20 | Duy | DUY-31, DUY-32, DUY-33 | Mở PR #30 vào `main` |
 | 2026-12-22 | Nam | NAM-18 | Bổ sung byStatus cho GET /api/v1/admin/meetings/stats và OpenAPI. Đếm đủ 5 trạng thái theo createdAt, giữ meetingsHeld theo endedAt. Chạy `.\mvnw.cmd -o -pl meeting-service verify` qua 256 test, gồm kiểm thử hai biên thời gian trên MySQL 8.4 riêng (schema nam18_stats, đặt `NAM18_MYSQL_PORT` và `NAM18_MYSQL_PASSWORD`). |
 | 2026-12-22 | Nam | NAM-10, NAM-17, NAM-18 | Đồng bộ hạn audio trước khi bắt đầu và buộc đồng ý lại khi đổi hạn, giữ bản chụp khi LIVE và PAUSED. Flyway V3. Phân biệt REPROCESS_LIMIT_REACHED với PROCESSING_IN_PROGRESS. Chạy `mvnw.cmd -o -pl meeting-service,task-service verify` qua 260 test meeting, gồm MySQL riêng. |
+| 2026-12-22 | Duy | DUY-04 đến DUY-17, DUY-32 | Màn hình desktop của lịch họp, tạo họp, phòng chờ, phòng họp, biên bản, xuất file (chi tiết ở `desktop-app/TIEN-DO.md`). Chạy thật qua Gateway: họp hai người, tạm dừng, kết thúc, sửa biên bản, phát hành lại, xuất DOCX, PDF, Markdown |

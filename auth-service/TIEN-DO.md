@@ -40,8 +40,8 @@ Mã việc lấy theo file chia việc. Cột "Cần nền" là việc nền ph�
 | MINH-03 | UC-AUTH-03 | Đăng xuất | 1 | Đã merge | NEN-DESK-02 (desktop-app) |
 | MINH-04 | UC-AUTH-04 | Quên và đặt lại mật khẩu | 1 | Đã merge | |
 | MINH-05 | UC-AUTH-05 | Xem và cập nhật hồ sơ | 1 | Đã merge | NEN-INFRA-01 (MinIO) |
-| MINH-29 | UC-ADM-01 | Quản lý người dùng | 5 | Chờ review | |
-| MINH-30 | UC-ADM-05 | Xem thống kê sử dụng hệ thống | 5 | Chờ review | |
+| MINH-29 | UC-ADM-01 | Quản lý người dùng | 5 | Đã merge | |
+| MINH-30 | UC-ADM-05 | Xem thống kê sử dụng hệ thống | 5 | Đã merge | |
 
 Chi tiết phần việc của từng dòng ở cột "Phần việc cần làm" của file chia việc.
 
@@ -64,3 +64,4 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | 2026-12-21 | Duy | MINH-30 | Làm thay Minh. `GET /admin/users/stats?period=7d\|30d\|90d` (mặc định 30d): `totalUsers` mọi hồ sơ, `newUsers` hồ sơ tạo trong kỳ, `disabledUsers` số đang bị khóa lúc gọi; `period` sai 400 `VALIDATION_ERROR`, cách đếm ghi trong OpenAPI. `StatsPeriod` chép cách của task-service. Kiểm: `AdminUserApiTest.statsCountOnlyNumbers`, `onlyAdminsGetIn`. Phần gộp số liệu ở SCR-19 thuộc desktop |
 | 2026-12-21 | Duy | MINH-29, MINH-30 | Mở PR #37 vào `main` |
 | 2026-12-22 | Duy | NEN-INFRA-01 | Làm thay Minh. Seed `demo` thêm 4 thành viên nhóm. Kiểm: chạy migration và seed hai lần trên database trống, `verify` của service đạt |
+| 2026-12-22 | Duy | MINH-01, MINH-04, MINH-29 | Keycloak 26.8 trả 401 cho token không có scope `kc-admin-api`, nên đăng ký, đặt lại mật khẩu, danh sách và khóa người dùng đều lỗi `IDENTITY_PROVIDER_UNAVAILABLE`. Sửa ở `infrastructure/keycloak`, code auth-service không đổi. Chạy thật trên desktop: đăng ký một tài khoản, admin khóa tài khoản đó, đăng nhập lại báo tài khoản bị khóa. Chưa thử lại đặt lại mật khẩu |

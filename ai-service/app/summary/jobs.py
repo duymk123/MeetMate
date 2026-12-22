@@ -216,7 +216,7 @@ async def step(state, settings, job):
         if failure and failure.transient and job["attempt"] < 2:
             await db.execute(text("""UPDATE processing_jobs SET attempt=attempt+1,locked_by=NULL,locked_until=NULL,
                 updated_at=UTC_TIMESTAMP(6),next_attempt_at=TIMESTAMPADD(SECOND,:delay,UTC_TIMESTAMP(6))
-                WHERE id=:id"""), dict(id=job["id"], delay=2 ** (job["attempt"] + 1)))
+                WHERE id=:id"""), dict(id=job["id"], delay=max(2 ** (job["attempt"] + 1), failure.retry_after)))
         elif failure:
             await transition(db, job, "FAILED", "EXTRACTION_FAILED" if stage == "EXTRACTING" else failure.reason)
         elif stage == "PENDING":

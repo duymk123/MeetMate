@@ -37,7 +37,7 @@ export function LiveFocusCount({ meetingId }: { meetingId: string }) {
   }, [meetingId, queryClient])
 
   return (
-    <section aria-label="Số người mất tập trung" className="rounded-lg border p-4 text-sm">
+    <section aria-label="Số người mất tập trung" className="rounded-md bg-muted/70 p-3 text-sm font-medium">
       {status.isPending && <Skeleton aria-label="Đang tải số người mất tập trung" className="h-5" />}
       {status.isError && (
         <div role="alert" className="space-y-2">

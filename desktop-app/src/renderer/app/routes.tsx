@@ -13,7 +13,16 @@ import { GuestOnly, RequireAuth, RequireRole } from '@/app/guards'
 import { AppLayout } from '@/app/layouts/app-layout'
 import { AuthLayout } from '@/app/layouts/auth-layout'
 import { RootLayout } from '@/app/layouts/root-layout'
+import { LobbyPage } from '@/app/meetings/lobby-page'
+import { CreateMeetingPage, EditMeetingPage } from '@/app/meetings/meeting-form-page'
+import { MeetingsPage } from '@/app/meetings/meetings-page'
+import { MinutesPage } from '@/app/minutes/minutes-page'
+import { NotificationsPage } from '@/app/notifications/notifications-page'
 import { ProfilePage } from '@/app/settings/profile-page'
+import { CreateTaskPage } from '@/app/tasks/create-task-page'
+import { TaskPage } from '@/app/tasks/task-page'
+import { TaskSuggestionsPage } from '@/app/tasks/task-suggestions-page'
+import { TasksPage } from '@/app/tasks/tasks-page'
 import { TeamsPage } from '@/app/teams/teams-page'
 import { TeamDetailPage } from '@/app/teams/team-detail-page'
 import { LiveTranscriptPage } from '@/app/live/live-transcript-page'
@@ -53,6 +62,16 @@ export const routes: RouteObject[] = [
               { index: true, element: <Navigate to="/teams" replace /> },
               { path: 'teams', element: <TeamsPage /> },
               { path: 'teams/:teamId', element: <TeamDetailPage /> },
+              { path: 'meetings', element: <MeetingsPage /> },
+              { path: 'meetings/new', element: <CreateMeetingPage /> },
+              { path: 'meetings/:meetingId/edit', element: <EditMeetingPage /> },
+              { path: 'meetings/:meetingId/lobby', element: <LobbyPage /> },
+              { path: 'meetings/:meetingId/minutes', element: <MinutesPage /> },
+              { path: 'meetings/:meetingId/task-suggestions', element: <TaskSuggestionsPage /> },
+              { path: 'tasks', element: <TasksPage /> },
+              { path: 'tasks/new', element: <CreateTaskPage /> },
+              { path: 'tasks/:taskId', element: <TaskPage /> },
+              { path: 'notifications', element: <NotificationsPage /> },
               { path: 'meetings/:meetingId/questions', element: <QuestionsPage /> },
               { path: 'meetings/:meetingId/live', element: <LiveTranscriptPage /> },
               { path: 'meetings/:meetingId', element: <ReviewPage /> },

@@ -4,6 +4,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Providers } from '@/app/providers'
 import { routes } from '@/app/routes'
+import { confirmer } from '@/lib/confirmer'
 import type { AiSettings } from '@/lib/api/admin-ai'
 import type { FocusSettings, LevelThresholds } from '@/lib/api/admin-focus'
 import { session } from '@/lib/auth/session'
@@ -129,7 +130,7 @@ describe('tab Lưu trữ', () => {
 describe('thời gian lưu audio', () => {
   it('tăng số ngày thì lưu ngay, gửi lại nguyên cấu hình AI và bỏ trường chỉ đọc', async () => {
     const { user, puts } = await openRetention()
-    const confirm = vi.spyOn(window, 'confirm')
+    const confirm = vi.spyOn(confirmer, 'ask')
     await retype(user, await audioDays(), '10')
     expect(screen.getByText('Chưa lưu')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Lưu thời gian lưu audio' }))
@@ -142,15 +143,15 @@ describe('thời gian lưu audio', () => {
 
   it('giảm số ngày thì hỏi lại, hủy thì không gửi; về 0 thì báo audio bị xóa ngay', async () => {
     const { user, puts } = await openRetention()
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+    const confirm = vi.spyOn(confirmer, 'ask').mockResolvedValueOnce(false).mockResolvedValueOnce(true)
     await retype(user, await audioDays(), '3')
     await user.click(screen.getByRole('button', { name: 'Lưu thời gian lưu audio' }))
-    expect(confirm).toHaveBeenLastCalledWith(expect.stringContaining('Audio cũ hơn 3 ngày sẽ bị xóa ở lần dọn dẹp kế tiếp'))
+    expect(confirm).toHaveBeenLastCalledWith(expect.stringContaining('Audio cũ hơn 3 ngày sẽ bị xóa ở lần dọn dẹp kế tiếp'), expect.anything())
     expect(puts('ai/settings')).toHaveLength(0)
 
     await retype(user, await audioDays(), '0')
     await user.click(screen.getByRole('button', { name: 'Lưu thời gian lưu audio' }))
-    expect(confirm).toHaveBeenLastCalledWith(expect.stringContaining('cuộc họp sau bị xóa audio ngay khi AI xử lý xong'))
+    expect(confirm).toHaveBeenLastCalledWith(expect.stringContaining('cuộc họp sau bị xóa audio ngay khi AI xử lý xong'), expect.anything())
     expect(await screen.findByText('Đã lưu. Audio bị xóa ngay khi AI xử lý xong cuộc họp.')).toBeInTheDocument()
     expect(puts('ai/settings').map(call => call.body)).toEqual([aiBody(0)])
   })
@@ -269,7 +270,7 @@ describe('thời gian lưu audio', () => {
 describe('hạn giải trình', () => {
   it('rút ngắn thì hỏi lại, nêu đúng hạn bị rút và nói báo cáo đã có giữ hạn cũ', async () => {
     const { user, puts } = await openRetention()
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+    const confirm = vi.spyOn(confirmer, 'ask').mockResolvedValueOnce(false).mockResolvedValueOnce(true)
     await retype(user, await disputeDays(), '5')
     expect(screen.getByText('Dữ liệu giám sát từng người bị xóa sau khoảng 9 ngày kể từ khi cuộc họp kết thúc.'))
       .toBeInTheDocument()
@@ -283,7 +284,7 @@ describe('hạn giải trình', () => {
     await retype(user, await reviewDays(), '3')
     await user.click(screen.getByRole('button', { name: 'Lưu hạn giải trình' }))
     expect(confirm).toHaveBeenLastCalledWith(expect.stringContaining(
-      'người tham gia chỉ còn 5 ngày để giải trình và chủ trì chỉ còn 3 ngày để xử lý giải trình'))
+      'người tham gia chỉ còn 5 ngày để giải trình và chủ trì chỉ còn 3 ngày để xử lý giải trình'), expect.anything())
     expect(await screen.findByText('Đã lưu. Hạn mới áp dụng cho cuộc họp kết thúc sau lúc lưu.')).toBeInTheDocument()
     expect(puts('focus/settings').map(call => call.body))
       .toEqual([{ levels: V14, disputeWindowDays: 5, reviewWindowDays: 3, version: 3 }])

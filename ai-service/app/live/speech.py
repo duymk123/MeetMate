@@ -1,12 +1,24 @@
 """VAD WebRTC, faster-whisper tiếng Việt và tách giọng cho luồng trộn. Model nạp khi cần."""
 import asyncio
 import math
+import re
 from dataclasses import dataclass, field
 
 import numpy as np
 import webrtcvad
 
 from app.live.store import Chunk
+
+
+# Whisper học từ phụ đề YouTube nên gặp đoạn im hoặc ồn hay tự viết ra lời kết video. Nhóm đầu không bao giờ là lời họp
+# nên luôn bỏ. Nhóm sau người thật có thể nói, chỉ bỏ khi model cũng nghi đoạn đó không có tiếng nói.
+INVENTED = re.compile(r"ghiền mì gõ|subscribe cho kênh|không bỏ lỡ những video hấp dẫn", re.IGNORECASE)
+MAYBE_INVENTED = re.compile(r"^\W*(cảm|cám) ơn (các bạn|quý vị) đã (theo dõi|xem|lắng nghe)|hẹn gặp lại các bạn trong những video",
+                            re.IGNORECASE)
+
+
+def invented(text, no_speech):
+    return bool(INVENTED.search(text) or (no_speech > 0.5 and MAYBE_INVENTED.search(text)))
 
 
 @dataclass(frozen=True)
@@ -112,6 +124,8 @@ class SpeechEngine:
                                               condition_on_previous_text=False, word_timestamps=bool(turns))
         result = []
         for seg in segments:
+            if invented(seg.text, seg.no_speech_prob):
+                continue
             confidence = min(1.0, math.exp(min(0, seg.avg_logprob)))
             if not turns:
                 if seg.text.strip():

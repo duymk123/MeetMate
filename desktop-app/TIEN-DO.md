@@ -22,7 +22,7 @@ Việc nền không có dòng riêng trên file chia việc. Người phụ trá
 | NEN-DESK-02 | 1 | Phiên đăng nhập và API client | M | Đã merge |
 | NEN-DESK-03 | 2 | Realtime, thông báo, deep link | M | Đã merge |
 | NEN-DESK-04 | 2 | Thu âm và gửi audio | M | Đã merge |
-| NEN-DESK-05 | 5 | Đóng gói bộ cài Windows | M | Chưa bắt đầu |
+| NEN-DESK-05 | 5 | Đóng gói bộ cài Windows | M | Đang làm |
 
 ### NEN-DESK-01 Khung desktop-app
 
@@ -46,7 +46,7 @@ Làm cùng Minh (UC-AUTH-02, UC-AUTH-03 ở auth-service).
 - [x] `AuthManager` tự refresh access token có khóa, phát `auth:token-refreshed`, `auth:session-ended`
 - [x] API client chung, xử lý `ErrorResponse` theo `code`, `useAction` chống bấm đúp
 - [x] Vitest cho schema IPC, khóa refresh, adapter
-- [ ] Kiểm với auth-service và Gateway thật (mốc M2), chờ MINH-02, MINH-03 và NEN-GW-02
+- [x] Kiểm với auth-service và Gateway thật (mốc M2), chờ MINH-02, MINH-03 và NEN-GW-02
 
 Xong khi đăng nhập trên desktop qua Gateway được và access token hết hạn giữa chừng thì tự làm mới, người dùng không thấy lỗi (mốc M2).
 
@@ -58,7 +58,7 @@ Cần hub STOMP của Minh (UC-NOTI-01).
 - [x] Nối lại được thì báo màn hình (`onResync`) để gọi REST lấy lại trạng thái cuộc họp, phiên âm; khung tự lấy lại số chưa đọc
 - [x] Thông báo hệ điều hành, khay hệ thống
 - [x] Deep link `meetmate://`, bỏ qua id không phải UUID
-- [ ] Kiểm với hub STOMP thật qua Gateway, chờ MINH-16
+- [x] Kiểm với hub STOMP thật qua Gateway, chờ MINH-16
 
 ### NEN-DESK-04 Thu âm và gửi audio
 
@@ -74,9 +74,9 @@ Cần `/ws/audio` của Nam (UC-TRANS-01). Giao thức theo mục "Thu âm" củ
 
 Theo mục "Đóng gói và cập nhật" của desktop.md.
 
-- [ ] electron-builder, bộ cài NSIS x64 cài theo người dùng, `appId` `vn.meetmate.desktop`
-- [ ] `electron-updater` qua GitHub Releases
-- [ ] Chốt CORS cho bản đóng gói cùng Duy (NEN-GW-04)
+- [x] electron-builder, bộ cài NSIS x64 cài theo người dùng, `appId` `vn.meetmate.desktop`
+- [x] `electron-updater` qua GitHub Releases
+- [x] Chốt CORS cho bản đóng gói cùng Duy (NEN-GW-04)
 - [ ] Cài thử trên máy chưa cài môi trường dev, chạy checklist bảo mật cuối desktop.md
 
 Xong khi bộ cài chạy được trên máy sạch (tiêu chí giai đoạn 5).
@@ -87,15 +87,15 @@ Mã việc lấy theo file chia việc.
 
 | Mã việc | Use case | Tên | Giai đoạn | Trạng thái | Cần nền |
 |---|---|---|---|---|---|
-| NAM-04 | UC-TRANS-02 | Xem lại phiên âm và nghe từng đoạn ở SCR-08, SCR-12 | 2 | Đang làm | NEN-DESK-01, NEN-DESK-02, NEN-MEET-02, NEN-AI-03 (audio) |
-| NAM-07 | UC-TRANS-03 | Tìm phiên âm theo nhóm và trong cuộc họp ở SCR-06, SCR-12 | 3 | Đang làm | NEN-DESK-01, NEN-DESK-02, NEN-MEET-02 |
-| NAM-13 | UC-TRANS-04 | Sửa phiên âm và gán tên người nói ở SCR-12 | 5 | Đang làm | NEN-DESK-01, NEN-DESK-02, NEN-MEET-02 |
-| NAM-14 | UC-MEET-10 | Nhập file ghi âm trên SCR-20 | 5 | Chờ review | NEN-DESK-01, NEN-DESK-02, DUY-31 |
-| NAM-08 | UC-SUM-01 | Tiến độ xử lý sau họp và lý do lỗi tại SCR-08 | 3 | Chờ review | NAM-08 (ai-service), DUY-14, DUY-15 |
-| NAM-15 | UC-SUM-07 | SCR-21 hỏi đáp và mở nguồn trong bản phiên âm | 5 | Chờ review | NEN-DESK-01, NEN-DESK-02, NAM-15 (ai-service) |
+| NAM-04 | UC-TRANS-02 | Xem lại phiên âm và nghe từng đoạn ở SCR-08, SCR-12 | 2 | Đã merge | NEN-DESK-01, NEN-DESK-02, NEN-MEET-02, NEN-AI-03 (audio) |
+| NAM-07 | UC-TRANS-03 | Tìm phiên âm theo nhóm và trong cuộc họp ở SCR-06, SCR-12 | 3 | Đã merge | NEN-DESK-01, NEN-DESK-02, NEN-MEET-02 |
+| NAM-13 | UC-TRANS-04 | Sửa phiên âm và gán tên người nói ở SCR-12 | 5 | Đã merge | NEN-DESK-01, NEN-DESK-02, NEN-MEET-02 |
+| NAM-14 | UC-MEET-10 | Nhập file ghi âm trên SCR-20 | 5 | Đã merge | NEN-DESK-01, NEN-DESK-02, DUY-31 |
+| NAM-08 | UC-SUM-01 | Tiến độ xử lý sau họp và lý do lỗi tại SCR-08 | 3 | Đã merge | NAM-08 (ai-service), DUY-14, DUY-15 |
+| NAM-15 | UC-SUM-07 | SCR-21 hỏi đáp và mở nguồn trong bản phiên âm | 5 | Đã merge | NEN-DESK-01, NEN-DESK-02, NAM-15 (ai-service) |
 | TRUONG-07 | UC-FOCUS-03 | Nhắc riêng người đang làm việc riêng | 4 | Đã merge | NEN-DESK-01 |
-| NAM-16 | UC-ADM-02 | Cấu hình AI ở SCR-19 | 5 | Đang làm | NEN-DESK-01, NEN-DESK-02, NAM-16 (ai-service và team-service) |
-| NAM-18 | UC-ADM-05 | Thống kê sử dụng ở SCR-19 | 5 | Chờ review | NEN-DESK-01, NEN-DESK-02, API thống kê của auth, team, meeting, task và AI |
+| NAM-16 | UC-ADM-02 | Cấu hình AI ở SCR-19 | 5 | Đã merge | NEN-DESK-01, NEN-DESK-02, NAM-16 (ai-service và team-service) |
+| NAM-18 | UC-ADM-05 | Thống kê sử dụng ở SCR-19 | 5 | Đã merge | NEN-DESK-01, NEN-DESK-02, API thống kê của auth, team, meeting, task và AI |
 
 Màn hình của use case khác do người phụ trách use case đó làm, đều cần NEN-DESK-01 và NEN-DESK-02.
 
@@ -144,3 +144,5 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | 2026-12-22 | Nam | NAM-03 đến NAM-18 | Kiểm thử bản ghép cục bộ, giữ màn hình hỏi đáp của NAM-15 cùng các tab AI, Lưu trữ và Thống kê. Chạy `npm run lint`, `npm run build` và `npm test -- --maxWorkers=2` trong desktop-app qua 549 test. Chưa chạy xuyên suốt Electron qua Gateway thật. |
 | 2026-12-22 | Nam | NAM-15, NAM-18 | Ghép SCR-21 và tab Thống kê SCR-19 cùng tab Lưu trữ. Bản renderer không đổi sau `npm run lint`, `npm run build`, `npm test -- --maxWorkers=2` (549 test qua). Chưa chạy xuyên suốt Electron qua Gateway thật. |
 | 2026-12-22 | Duy | NEN-DESK-01, MINH-02 | Làm thay Trường, cần báo Trường. Bỏ tài khoản giả "Vào như USER", "Vào như ADMIN" trên SCR-01 cùng nhánh đặc cách ở API client, realtime và AppLayout, vì đăng nhập thật đã chạy qua Gateway. Người dùng mẫu chuyển sang `src/renderer/test/users.ts`, test đăng nhập bằng `signInAs()` có token. Chạy `npm run lint`, `npm run build`, `npm test -- --maxWorkers=4` qua 549 test |
+| 2026-12-22 | Duy | DUY-04 đến DUY-26, DUY-32, MINH-16, MINH-29, MINH-34 | Làm thay Trường phần khung. Thêm các màn hình còn thiếu: lịch họp (danh sách, tuần, tháng), tạo họp, phòng chờ, phòng họp, biên bản (xem, sửa, phát hành, tạo lại, xuất), duyệt việc gợi ý, công việc (của tôi, bảng nhóm, chi tiết), thông báo và cài đặt, quản lý người dùng. Đổi giao diện chung: màu, phông Be Vietnam Pro, đầu trang, trạng thái trống và lỗi. Hộp xác nhận dùng `confirmer.ask` thay `window.confirm`. Kênh IPC `file:save`, `app:quit-guard`. Renderer gửi `X-Client-Version`. Kiểm: `npm run lint`, `npm run build`, `npm test`; chạy thật hai app với backend thật từ đăng nhập tới phát hành biên bản |
+| 2026-12-22 | Duy | NEN-DESK-05 | Làm thay Trường. Biểu tượng app, bộ cài NSIS cài theo người dùng, `npm run dist`, tự cập nhật bằng `electron-updater` (`src/main/updater.ts`). Kiểm: `MeetMate-Setup-0.1.0.exe` tạo được (129 MB), bản `win-unpacked` mở tới SCR-01. Chưa chạy bộ cài, chưa thử trên máy sạch, chưa thử cập nhật vì repo chưa có Release |

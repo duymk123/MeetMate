@@ -16,8 +16,8 @@ Việc nền không có dòng riêng trên file chia việc. Người phụ trá
 
 | Mã | Giai đoạn | Việc | Ưu tiên | Trạng thái |
 |---|---|---|---|---|
-| NEN-TASK-01 | 3 | Xử lý thành viên bị xóa khỏi nhóm | M | Chờ review |
-| NEN-TASK-02 | 3 | API nội bộ tasks | M | Chờ review |
+| NEN-TASK-01 | 3 | Xử lý thành viên bị xóa khỏi nhóm | M | Đã merge |
+| NEN-TASK-02 | 3 | API nội bộ tasks | M | Đã merge |
 
 ### NEN-TASK-01 Xử lý thành viên bị xóa khỏi nhóm
 
@@ -54,8 +54,8 @@ Mã việc lấy theo file chia việc. Cột "Cần nền" là việc nền ph�
 | DUY-23 | UC-TASK-05 | Cập nhật trạng thái công việc | 3 | Đã merge | |
 | DUY-24 | UC-TASK-06 | Xem công việc của tôi và của nhóm | 3 | Đã merge | |
 | DUY-25 | UC-TASK-08 | Xem nguồn gốc công việc | 3 | Đã merge | |
-| DUY-34 | UC-TASK-07 | Nhắc hạn và báo quá hạn | 5 | Chờ review | |
-| DUY-35 | UC-ADM-05 | Xem thống kê sử dụng hệ thống | 5 | Chờ review | |
+| DUY-34 | UC-TASK-07 | Nhắc hạn và báo quá hạn | 5 | Đã merge | |
+| DUY-35 | UC-ADM-05 | Xem thống kê sử dụng hệ thống | 5 | Đã merge | |
 
 Chi tiết phần việc của từng dòng ở cột "Phần việc cần làm" của file chia việc.
 
@@ -86,3 +86,4 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | 2026-12-20 | Nam | NAM-09, NEN-TASK-02 | Cập nhật `GET /internal/tasks` theo phạm vi đã duyệt. SVC_AI nhận title, status của OPEN, IN_PROGRESS, DONE, REJECTED và CANCELLED. SVC_MEETING giữ nguyên bảng việc xuất biên bản. `.\mvnw.cmd -pl task-service verify` qua 77 test. Chạy JAR với MySQL, Kafka và ai-service để kiểm tạo và thay gợi ý. Dùng JWT thử và giả lập Keycloak, team-service, LLM. Cần Duy review thay đổi quyền nội bộ. |
 | 2026-12-22 | Nam | NAM-09, NAM-10 | PR #43 đồng bộ main 08130b3. Kiểm tra lại API nội bộ và quyền service gọi sau khi đồng bộ. Kiểm tra bản ghép cục bộ các PR #42–#45 bằng `.\mvnw.cmd -o -pl task-service,team-service verify` qua 77 test task và 57 test team. |
 | 2026-12-22 | Nam | NEN-TASK-01, MINH-09 | Xử lý xóa và rời nhóm trong một giao dịch, giữ việc đã hoàn tất. Chạy `mvnw.cmd -o -pl meeting-service,task-service verify` qua 79 test task. Chạy JAR với MySQL 8.4 và Kafka 3.8.1 riêng, gửi lặp team.member-removed và bản tin sai. Đã xác nhận một claim, 2 lịch sử, 2 task.assigned, 1 tasks.unassigned và 1 task.dlq. |
+| 2026-12-22 | Duy | DUY-20 đến DUY-26 | Màn hình desktop duyệt việc gợi ý, bảng việc, danh sách, chi tiết việc (chi tiết ở `desktop-app/TIEN-DO.md`). Chạy thật: chấp nhận 3 việc, loại 1 việc, người được giao đổi trạng thái |

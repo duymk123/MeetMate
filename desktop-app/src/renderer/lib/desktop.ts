@@ -30,6 +30,11 @@ export function focusBridge(): MeetmateFocusApi | undefined {
   return window.meetmate?.focus
 }
 
+/** Báo main đang trong phòng họp, để hỏi lại khi thoát app. Ngoài Electron thì bỏ qua. */
+export function setQuitGuard(inMeeting: boolean): void {
+  void window.meetmate?.app?.setQuitGuard({ inMeeting }).catch(() => undefined)
+}
+
 export function fileBridge() {
   const bridge = window.meetmate?.file
   if (!bridge) throw new Error('Hãy mở ứng dụng MeetMate trên máy tính để chọn file.')

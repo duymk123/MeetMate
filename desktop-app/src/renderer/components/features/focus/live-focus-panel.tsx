@@ -121,7 +121,7 @@ export function LiveFocusPanel({ meetingId }: { meetingId: string }) {
 
   return (
     <section aria-labelledby="live-focus-heading" className="space-y-4">
-      <h2 id="live-focus-heading" className="text-lg font-semibold">Giám sát tập trung</h2>
+      <h2 id="live-focus-heading" className="font-semibold">Giám sát tập trung</h2>
       {meeting.isPending && <Skeleton aria-label="Đang tải giám sát tập trung" className="h-20" />}
       {meeting.isError && (
         <div role="alert" className="space-y-2">

@@ -24,6 +24,7 @@ import {
   type Session,
   type WebContents,
 } from 'electron'
+import { autoUpdater } from 'electron-updater'
 import { IPC, type LinkOpen } from '../shared/ipc'
 import { createAuthClient } from './auth/auth-client'
 import { createAuthManager, type AuthManager } from './auth/auth-manager'
@@ -31,6 +32,8 @@ import { createTokenStore } from './auth/token-store'
 import { createLoopbackGate } from './capture/loopback-gate'
 import { deepLinkFromArgv } from './deep-link'
 import { registerRecordingIpc } from './ipc/recording'
+import { registerSaveIpc } from './ipc/save'
+import { registerQuitGuardIpc } from './ipc/quit-guard'
 import { registerAuthIpc } from './ipc/auth'
 import { registerCaptureIpc } from './ipc/capture'
 import { registerFocusIpc } from './ipc/focus'
@@ -55,6 +58,7 @@ import {
 } from './security'
 import { trayMenuTemplate, trayTooltip } from './tray'
 import { drawOverlayDot, drawTrayIcon } from './tray-icon'
+import { startUpdater } from './updater'
 
 const profile = resolveProfile(process.env.MEETMATE_PROFILE, app.isPackaged)
 if (profile.kind === 'profile') {
@@ -64,6 +68,8 @@ if (profile.kind === 'profile') {
 }
 
 app.enableSandbox()
+// Ô chọn ngày giờ của Chromium theo ngôn ngữ app: ngày/tháng/năm, 24 giờ, không theo Windows tiếng Anh.
+app.commandLine.appendSwitch('lang', 'vi')
 
 const rendererIndexPath = join(__dirname, '../renderer/index.html')
 // Bản cài không đọc ELECTRON_RENDERER_URL, để biến môi trường không đổi được nguồn giao diện.
@@ -79,6 +85,8 @@ let mainWindow: BrowserWindow | null = null
 let clearRecording: (() => void) | undefined
 /** Đặt khi thoát hẳn (menu khay "Thoát", tắt máy, cập nhật). Chưa đặt thì đóng cửa sổ chỉ ẩn xuống khay. */
 let quitting = false
+/** Đang trong phòng họp: hỏi lại trước khi thoát hẳn từ menu khay (app:quit-guard). */
+let inMeeting = false
 /** `link:open` tới trang của cửa sổ chính; link đến trước khi trang tải xong thì chờ. */
 const links = createLinkRelay((link) => mainWindow?.webContents.send(IPC.linkOpen, link))
 /** Lượt cho phép thu âm hệ thống ở HOST_LOOPBACK (capture:loopback-allow). */
@@ -121,6 +129,7 @@ function createMainWindow(): BrowserWindow {
   })
   // Trang nhận mẫu không còn thì ngừng đọc cửa sổ (BR-FOCUS-01).
   const pageGone = (): void => {
+    inMeeting = false
     links.pageGone()
     focusMonitor?.stop()
   }
@@ -251,6 +260,54 @@ function trayImages(): { normal: NativeImage; unread: NativeImage; overlay: Nati
   return images
 }
 
+/** Thoát hẳn. Đang họp thì hỏi lại, vì thoát là ngừng gửi âm thanh và rời phòng sau 2 phút. */
+async function confirmQuit(): Promise<void> {
+  if (inMeeting) {
+    showMainWindow()
+    const options = {
+      type: 'warning' as const,
+      title: 'MeetMate',
+      message: 'Bạn đang trong cuộc họp',
+      detail: 'Thoát MeetMate sẽ ngừng gửi âm thanh của bạn và ngừng giám sát. Cuộc họp vẫn tiếp tục với người khác.',
+      buttons: ['Ở lại', 'Thoát'],
+      defaultId: 0,
+      cancelId: 0,
+    }
+    const { response } = mainWindow ? await dialog.showMessageBox(mainWindow, options) : await dialog.showMessageBox(options)
+    if (response !== 1) return
+  }
+  quitting = true
+  app.quit()
+}
+
+/** Chỉ bản cài mới tự cập nhật. Bản mới lấy từ GitHub Releases (publish trong electron-builder.yml). */
+function startUpdates(): void {
+  autoUpdater.logger = null
+  startUpdater({
+    check: () => autoUpdater.checkForUpdates(),
+    onDownloaded: (listener) => autoUpdater.on('update-downloaded', (info) => listener(info.version)),
+    inMeeting: () => inMeeting,
+    ask: async (version) => {
+      const options = {
+        type: 'info' as const,
+        title: 'MeetMate',
+        message: `Đã tải xong MeetMate ${version}`,
+        detail: 'App đóng, cài bản mới rồi tự mở lại. Chọn "Để sau" thì bản mới được cài khi bạn thoát app.',
+        buttons: ['Để sau', 'Cài và mở lại'],
+        defaultId: 1,
+        cancelId: 0,
+      }
+      const { response } = mainWindow ? await dialog.showMessageBox(mainWindow, options) : await dialog.showMessageBox(options)
+      return response === 1
+    },
+    install: () => {
+      quitting = true
+      autoUpdater.quitAndInstall()
+    },
+    warn: (message) => console.warn('[main] ' + message),
+  })
+}
+
 function startTray(auth: AuthManager): void {
   tray = new Tray(trayImages().normal)
   tray.setToolTip(trayTooltip(0))
@@ -262,10 +319,7 @@ function startTray(auth: AuthManager): void {
         open: () => showMainWindow(),
         openNotifications: () => openLink({ path: '/notifications' }),
         logout: () => void auth.logout(),
-        quit: () => {
-          quitting = true
-          app.quit()
-        },
+        quit: () => void confirmQuit(),
       },
     )
     tray?.popUpContextMenu(Menu.buildFromTemplate(menu))
@@ -339,6 +393,7 @@ function startAuth(): AuthManager {
     onTokenRefreshed: (token) => broadcast(IPC.authTokenRefreshed, token),
     onSessionEnded: (reason) => {
       clearRecording?.()
+      inMeeting = false
       setUnread(0)
       focusMonitor?.stop()
       broadcast(IPC.authSessionEnded, { reason })
@@ -353,6 +408,14 @@ function startAuth(): AuthManager {
     })
     return result.canceled ? undefined : result.filePaths[0]
   })
+  registerSaveIpc(ipcMain, isTrustedSender, async (defaultPath, extension) => {
+    if (!mainWindow) return
+    const result = await dialog.showSaveDialog(mainWindow, {
+      title: 'Lưu biên bản', defaultPath, filters: [{ name: extension.toUpperCase(), extensions: [extension] }],
+    })
+    return result.canceled ? undefined : result.filePath
+  })
+  registerQuitGuardIpc(ipcMain, isTrustedSender, (value) => { inMeeting = value })
   registerAuthIpc(ipcMain, manager, isTrustedSender)
   // Có session.bin thì làm mới ngay, song song lúc cửa sổ đang tải (mục "Phiên đăng nhập" của desktop.md).
   void manager.getAccessToken().catch(() => undefined)
@@ -396,5 +459,6 @@ if (!app.requestSingleInstanceLock()) {
     startTray(auth)
     app.on('before-quit', () => auth.dispose())
     mainWindow = createMainWindow()
+    if (app.isPackaged) startUpdates()
   })
 }

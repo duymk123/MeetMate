@@ -3,6 +3,7 @@ import { AvatarPicker } from '@/components/features/profile/avatar-picker'
 import { ChangePasswordForm } from '@/components/features/profile/change-password-form'
 import { NudgeSoundSwitch } from '@/components/features/profile/nudge-sound-switch'
 import { ProfileForm } from '@/components/features/profile/profile-form'
+import { PageHeader } from '@/components/features/shell/page-header'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { authApi, toSessionUser, type UserProfileDto } from '@/lib/api/auth'
@@ -22,8 +23,8 @@ export function ProfilePage() {
   }
 
   return (
-    <section className="max-w-xl space-y-6">
-      <h1 className="text-2xl font-semibold">Hồ sơ cá nhân</h1>
+    <section className="mx-auto max-w-2xl space-y-6">
+      <PageHeader title="Hồ sơ cá nhân" />
       {me.isPending && <Skeleton aria-label="Đang tải hồ sơ" className="h-48" />}
       {me.isError && (
         <div role="alert" className="space-y-2">
@@ -33,20 +34,20 @@ export function ProfilePage() {
       )}
       {me.isSuccess && (
         <>
-          <div className="space-y-4 rounded-lg border p-4">
+          <div className="space-y-4 rounded-lg border bg-card p-6">
             <AvatarPicker profile={me.data} onChanged={applied} />
             {/* Đổi key theo version để form nhận giá trị mới sau khi tải lại (E2). */}
             <ProfileForm key={me.data.version} profile={me.data} onSaved={applied}
               onConflict={() => void me.refetch()} />
           </div>
-          <div className="space-y-4 rounded-lg border p-4">
-            <h2 className="text-lg font-semibold">Đổi mật khẩu</h2>
+          <div className="space-y-4 rounded-lg border bg-card p-6">
+            <h2 className="font-semibold">Đổi mật khẩu</h2>
             <ChangePasswordForm />
           </div>
         </>
       )}
-      <div className="space-y-4 rounded-lg border p-4">
-        <h2 className="text-lg font-semibold">Nhắc tập trung</h2>
+      <div className="space-y-4 rounded-lg border bg-card p-6">
+        <h2 className="font-semibold">Nhắc tập trung</h2>
         <NudgeSoundSwitch />
       </div>
     </section>

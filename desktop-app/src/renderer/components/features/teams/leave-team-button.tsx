@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { useAction } from '@/hooks/use-api'
 import { teamMembers } from '@/lib/api/team-members'
 import { OWNER_LEAVE_HINT, type TeamDetail } from '@/lib/api/teams'
+import { confirmer } from '@/lib/confirmer'
 
 /** UC-TEAM-05 ở SCR-06: thành viên tự rời nhóm, xong thì về SCR-05. */
 export function LeaveTeamButton({ team }: { team: TeamDetail }) {
@@ -20,9 +21,10 @@ export function LeaveTeamButton({ team }: { team: TeamDetail }) {
       setHint(OWNER_LEAVE_HINT)
       return
     }
-    const question = `Rời nhóm ${team.name}? Bạn sẽ mất quyền xem dữ liệu của nhóm ngay, kể cả các cuộc họp cũ đã tham gia. `
+    const question = 'Bạn sẽ mất quyền xem dữ liệu của nhóm ngay, kể cả các cuộc họp cũ đã tham gia. '
       + 'Các việc đang giao cho bạn và chưa hoàn thành sẽ không còn người phụ trách.'
-    if (!window.confirm(question)) return
+    if (!await confirmer.ask(question,
+      { title: `Rời nhóm ${team.name}?`, confirmLabel: 'Rời nhóm', destructive: true })) return
     await run(() => teamMembers(team.teamId).leave(), () => {
       void client.invalidateQueries({ queryKey: ['teams', 'mine'] })
       toast.success(`Bạn đã rời nhóm ${team.name}.`)
