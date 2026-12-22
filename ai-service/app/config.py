@@ -40,6 +40,7 @@ class Settings(BaseSettings):
     llm_provider: str = ""
     llm_context_tokens: int = Field(default=16384, ge=2048)
     llm_output_tokens: int = Field(default=2048, ge=256)
+    qa_max_excerpts: int = Field(default=12, ge=1)
     summary_chunk_overlap_segments: int = Field(default=2, ge=0)
     llm_model: str = ""
     llm_api_key: str = ""

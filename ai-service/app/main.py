@@ -16,6 +16,7 @@ from app.messaging.outbox import OutboxPublisher
 from app.live.events import consume
 from app.summary.jobs import run_worker
 from app.live.meeting import MeetingClient
+from app.api.questions import router as questions_router
 from app.live.playback import clean_playback
 from app.live.speech import SpeechEngine
 from app.live.store import AudioObjects, AudioStore
@@ -52,5 +53,6 @@ app = FastAPI(title="MeetMate ai-service", version="0.1.0", lifespan=lifespan,
 errors.install(app)
 app.include_router(health.router)
 app.include_router(audio.router)
+app.include_router(questions_router)
 app.include_router(transcripts.router)
 app.include_router(search.router)
