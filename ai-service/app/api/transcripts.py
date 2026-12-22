@@ -56,6 +56,22 @@ async def check_view(request, meetingId, actor):
         raise BusinessError(503, "SERVICE_UNAVAILABLE", "Chưa kiểm tra được quyền xem") from None
 
 
+@router.get("/api/v1/transcripts/{meetingId}/processing")
+async def processing(meetingId: UUID, request: Request, actor: Annotated[Actor, Depends(current_actor)]):
+    """UC-SUM-01/02. Chỉ người được mời mới được biết trạng thái xử lý."""
+    await check_view(request, meetingId, actor)
+    async with request.app.state.sessions() as db:
+        job = (await db.execute(text("""SELECT status, failure_reason, attempt, reprocess_count,
+            transcription_progress, updated_at FROM processing_jobs WHERE meeting_id=:id"""),
+            {"id": str(meetingId)})).first()
+    if job is None:
+        raise BusinessError(404, "NOT_FOUND", "Không tìm thấy tiến độ xử lý")
+    return dict(meetingId=meetingId, status=job.status, attempt=job.attempt, reprocessCount=job.reprocess_count,
+                failureReason=job.failure_reason if job.status == "FAILED" else None,
+                transcriptionProgress=job.transcription_progress if job.status == "TRANSCRIBING" else None,
+                updatedAt=job.updated_at.replace(tzinfo=timezone.utc))
+
+
 async def meeting_context(db, args, *, editing=False):
     sql = "SELECT * FROM meeting_contexts WHERE meeting_id=:m" + (" FOR UPDATE" if editing else "")
     context = (await db.execute(text(sql), args)).mappings().first()
