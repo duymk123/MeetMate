@@ -1,0 +1,15 @@
+TÀI KHOẢN DÙNG THỬ MEETMATE (chỉ cho môi trường dev)
+
+Nhóm MeetMate
+-------------------------------------------------------------------
+Họ tên               Email                 Mật khẩu     Vai trò
+Phan Minh Duy        duy@meetmate.vn       Duy12345     Trưởng nhóm
+Xa Bảo Minh          minh@meetmate.vn      Minh1234     Thành viên
+Đoàn Nguyễn Trường   truong@meetmate.vn    Truong1234   Thành viên
+Đỗ Trọng Nam         nam@meetmate.vn       Nam12345     Thành viên
+
+Quản trị hệ thống
+-------------------------------------------------------------------
+Admin                admin@meetmate.local  Admin1234    ADMIN
+
+Mật khẩu phải từ 8 ký tự và có số. Tài khoản tự có khi chạy docker compose.
