@@ -53,3 +53,4 @@ Thêm dòng mới ở cuối bảng sau mỗi lần làm.
 | Ngày | Người | Mã | Đã làm |
 |---|---|---|---|
 | 2026-12-13 | Minh | | Tạo file tiến độ. Khung compose, realm Keycloak, `init-topics.sh`, bucket MinIO và seed demo đã có từ commit `5bf8b65`, chưa chạy thử |
+| 2026-12-22 | Duy | NEN-INFRA-01 | Đổi image của `minio` và `minio-init` sang `bitnamilegacy/minio:2025.7.23` vì `minio/minio`, `minio/mc` không còn tải công khai được. Kiểm: `docker compose config` hai file, chạy riêng `minio` và `minio-init` với volume trống, tạo đủ 2 bucket private, tải lên và đọc lại được sau khi tạo lại container. Chưa chạy `docker compose up` toàn hệ thống |
