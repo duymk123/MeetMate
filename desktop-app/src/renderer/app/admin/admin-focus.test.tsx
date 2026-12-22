@@ -5,9 +5,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Providers } from '@/app/providers'
 import { routes } from '@/app/routes'
 import type { CatalogItemBody, FocusSettings, LevelThresholds } from '@/lib/api/admin-focus'
-import { DEV_USERS } from '@/lib/auth/dev-users'
 import { session } from '@/lib/auth/session'
 import type { CatalogItem } from '@/lib/api/focus'
+import { signInAs, TEST_USERS } from '@/test/users'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -83,7 +83,7 @@ function openAdmin({ role = 'admin', override = {} as Record<string, Handler> } 
     if (path.startsWith('/api/v1/teams')) return Response.json({ content: [], page: { size: 20, number: 0, totalElements: 0, totalPages: 0 } })
     throw new Error('Yêu cầu ngoài hợp đồng: ' + method + ' ' + path)
   })
-  session.setAuthenticated(role === 'admin' ? DEV_USERS.admin : DEV_USERS.user)
+  signInAs(role === 'admin' ? TEST_USERS.admin : TEST_USERS.user)
   const router = createMemoryRouter(routes, { initialEntries: ['/admin'] })
   render(<Providers><RouterProvider router={router} /></Providers>)
   return {

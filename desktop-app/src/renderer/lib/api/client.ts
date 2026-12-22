@@ -1,6 +1,5 @@
 import { clearAccessToken, getAccessToken, renewAccessToken } from '@/lib/auth/access-token'
 import { authBridge } from '@/lib/auth/bridge'
-import { isDevUser } from '@/lib/auth/dev-users'
 import { session } from '@/lib/auth/session'
 import { ApiError, toApiError, type ErrorMessages } from './errors'
 
@@ -48,12 +47,6 @@ function encodeBody(body: unknown, headers: Headers): BodyInit | undefined {
   }
   if (!headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
   return JSON.stringify(body)
-}
-
-/** Tài khoản giả ở bản dev gọi mock không cần token (lib/auth/dev-users.ts). */
-function isDevSession(): boolean {
-  const user = session.get().user
-  return import.meta.env.DEV && user !== null && isDevUser(user)
 }
 
 /**
@@ -105,7 +98,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
   let token: string | null = null
   if (auth) {
     token = await getAccessToken()
-    if (!token && !isDevSession()) {
+    if (!token) {
       endSession()
       throw new ApiError({ code: 'UNAUTHORIZED', status: 401 }, options.errorMessages)
     }

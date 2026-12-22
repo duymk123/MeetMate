@@ -4,10 +4,10 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, expect, it, vi } from 'vitest'
 import { Providers } from '@/app/providers'
 import { routes } from '@/app/routes'
-import { DEV_USERS } from '@/lib/auth/dev-users'
 import { session } from '@/lib/auth/session'
 import type { TeamDetail } from '@/lib/api/teams'
 import type { TeamMember } from '@/lib/api/team-members'
+import { signInAs, TEST_USERS } from '@/test/users'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -32,6 +32,8 @@ function openTeam(role: TeamDetail['myRole']) {
   vi.stubGlobal('fetch', async (url: URL, opts: RequestInit) => {
     if (url.pathname === path) return Response.json(detail)
     if (url.pathname === path + '/members') return Response.json(roster)
+    // Khung app tải số thông báo chưa đọc của mọi người dùng đã đăng nhập.
+    if (url.pathname === '/api/v1/notifications/unread-count') return Response.json({ unread: 0 })
     writes.push(opts.method + ' ' + url.pathname)
     if (opts.method === 'DELETE' && url.pathname === path + '/members/member') {
       roster = roster.filter(member => member.userId !== 'member')
@@ -48,7 +50,7 @@ function openTeam(role: TeamDetail['myRole']) {
     }
     throw new Error('Yêu cầu ngoài hợp đồng: ' + url.pathname)
   })
-  session.setAuthenticated(DEV_USERS.user)
+  signInAs(TEST_USERS.user)
   const router = createMemoryRouter(routes, { initialEntries: ['/teams/group'] })
   render(<Providers><RouterProvider router={router} /></Providers>)
   return { user, writes }

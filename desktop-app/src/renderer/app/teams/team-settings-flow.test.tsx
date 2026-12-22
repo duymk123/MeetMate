@@ -4,11 +4,11 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, expect, it, vi } from 'vitest'
 import { Providers } from '@/app/providers'
 import { routes } from '@/app/routes'
-import { DEV_USERS } from '@/lib/auth/dev-users'
 import { session } from '@/lib/auth/session'
 import type { AppCatalog } from '@/lib/api/focus'
 import type { TeamFocusPolicy } from '@/lib/api/team-settings'
 import type { TeamDetail } from '@/lib/api/teams'
+import { signInAs, TEST_USERS } from '@/test/users'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -67,7 +67,7 @@ function openSettings({ role = 'OWNER', policy = DEFAULTS, catalog, save }: Opti
       default: throw new Error('Yêu cầu ngoài hợp đồng: ' + path)
     }
   })
-  session.setAuthenticated(DEV_USERS.user)
+  signInAs(TEST_USERS.user)
   const router = createMemoryRouter(routes, { initialEntries: ['/teams/group/settings'] })
   render(<Providers><RouterProvider router={router} /></Providers>)
   return {

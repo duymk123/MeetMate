@@ -4,8 +4,8 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { Providers } from '@/app/providers'
 import { routes } from '@/app/routes'
-import { DEV_USERS } from '@/lib/auth/dev-users'
 import { session } from '@/lib/auth/session'
+import { signInAs, TEST_USERS } from '@/test/users'
 
 afterEach(() => {
   session.setAnonymous()
@@ -40,7 +40,7 @@ function renderTeams() {
       default: throw new Error('Đường dẫn ngoài hợp đồng ' + path)
     }
   })
-  session.setAuthenticated(DEV_USERS.user)
+  signInAs(TEST_USERS.user)
   render(<Providers><RouterProvider router={router} /></Providers>)
   return { user, router, posted }
 }

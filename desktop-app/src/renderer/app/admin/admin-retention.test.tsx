@@ -6,8 +6,8 @@ import { Providers } from '@/app/providers'
 import { routes } from '@/app/routes'
 import type { AiSettings } from '@/lib/api/admin-ai'
 import type { FocusSettings, LevelThresholds } from '@/lib/api/admin-focus'
-import { DEV_USERS } from '@/lib/auth/dev-users'
 import { session } from '@/lib/auth/session'
+import { signInAs, TEST_USERS } from '@/test/users'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -89,7 +89,7 @@ async function openRetention({ override = {} as Record<string, Handler> } = {}) 
     if (path.startsWith('/api/v1/teams')) return Response.json({ content: [], page: { size: 20, number: 0, totalElements: 0, totalPages: 0 } })
     throw new Error('Yêu cầu ngoài hợp đồng: ' + method + ' ' + path)
   })
-  session.setAuthenticated(DEV_USERS.admin)
+  signInAs(TEST_USERS.admin)
   const router = createMemoryRouter(routes, { initialEntries: ['/admin'] })
   render(<Providers><RouterProvider router={router} /></Providers>)
   await user.click(await screen.findByRole('tab', { name: 'Lưu trữ' }))

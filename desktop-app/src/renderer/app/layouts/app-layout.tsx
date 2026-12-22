@@ -5,19 +5,16 @@ import { MonitorIndicator } from '@/components/features/focus/monitor-indicator'
 import { AccountMenu } from '@/components/features/shell/account-menu'
 import { LiveNotifications } from '@/components/features/shell/live-notifications'
 import { useSession } from '@/hooks/use-api'
-import { isDevUser } from '@/lib/auth/dev-users'
 
 /** Khung của màn hình sau đăng nhập: thanh bên, đầu trang, vùng nội dung. */
 export function AppLayout() {
   const state = useSession()
   const user = state.status === 'authenticated' ? state.user : null
   const items = visibleNavItems(navItems, user?.roles ?? [])
-  // Tài khoản giả ở bản dev không có token nên không có kết nối realtime (lib/realtime/connection.ts).
-  const live = user !== null && !(import.meta.env.DEV && isDevUser(user))
 
   return (
     <div className="flex h-screen">
-      {live && <LiveNotifications />}
+      {user && <LiveNotifications />}
       <aside className="flex w-60 shrink-0 flex-col border-r bg-sidebar text-sidebar-foreground">
         <div className="px-5 py-4 text-lg font-semibold tracking-tight">MeetMate</div>
         <nav aria-label="Điều hướng chính" className="flex-1 space-y-1 px-3">

@@ -3,8 +3,8 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { routes } from '@/app/routes'
 import { Providers } from '@/app/providers'
-import { DEV_USERS } from '@/lib/auth/dev-users'
 import { session } from '@/lib/auth/session'
+import { signInAs, TEST_USERS } from '@/test/users'
 
 function renderAt(path: string, state?: unknown) {
   const router = createMemoryRouter(routes, { initialEntries: [{ pathname: path, state }] })
@@ -32,7 +32,7 @@ describe('route khi chưa đăng nhập', () => {
 
 describe('route khi đã đăng nhập', () => {
   beforeEach(() => {
-    session.setAuthenticated(DEV_USERS.user)
+    signInAs(TEST_USERS.user)
   })
 
   it('trang chính là SCR-05', async () => {
@@ -55,6 +55,6 @@ describe('route khi đã đăng nhập', () => {
 
   it('hiện tên người dùng ở đầu trang', async () => {
     renderAt('/teams')
-    expect(await screen.findByText(DEV_USERS.user.displayName)).toBeInTheDocument()
+    expect(await screen.findByText(TEST_USERS.user.displayName)).toBeInTheDocument()
   })
 })

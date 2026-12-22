@@ -4,10 +4,10 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { Providers } from '@/app/providers'
 import { routes } from '@/app/routes'
-import { DEV_USERS } from '@/lib/auth/dev-users'
 import { session } from '@/lib/auth/session'
 import { initials } from '@/lib/initials'
 import { installFakeAuthBridge, removeFakeAuthBridge } from '@/test/fake-auth-bridge'
+import { signInAs, TEST_USERS } from '@/test/users'
 
 // UC-AUTH-03: menu tài khoản ở đầu trang. Main xóa phiên và gọi /auth/desktop/logout; renderer về SCR-01.
 
@@ -26,12 +26,12 @@ afterEach(() => {
 it('đăng xuất từ menu tài khoản thì về SCR-01', async () => {
   const user = userEvent.setup()
   const { bridge } = installFakeAuthBridge()
-  session.setAuthenticated(DEV_USERS.user)
+  signInAs(TEST_USERS.user)
   const router = createMemoryRouter(routes, { initialEntries: ['/teams'] })
   render(<Providers><RouterProvider router={router} /></Providers>)
 
-  await user.click(await screen.findByRole('button', { name: 'Tài khoản ' + DEV_USERS.user.displayName }))
-  expect(screen.getByText(DEV_USERS.user.email)).toBeInTheDocument()
+  await user.click(await screen.findByRole('button', { name: 'Tài khoản ' + TEST_USERS.user.displayName }))
+  expect(screen.getByText(TEST_USERS.user.email)).toBeInTheDocument()
   await user.click(screen.getByRole('menuitem', { name: 'Đăng xuất' }))
 
   expect(await screen.findByRole('heading', { name: 'Đăng nhập' })).toBeInTheDocument()
@@ -43,11 +43,11 @@ it('mất mạng khi đăng xuất vẫn xóa phiên trên máy (E1)', async () 
   const user = userEvent.setup()
   const { bridge } = installFakeAuthBridge()
   bridge.logout.mockRejectedValue(new Error('mất mạng'))
-  session.setAuthenticated(DEV_USERS.user)
+  signInAs(TEST_USERS.user)
   const router = createMemoryRouter(routes, { initialEntries: ['/teams'] })
   render(<Providers><RouterProvider router={router} /></Providers>)
 
-  await user.click(await screen.findByRole('button', { name: 'Tài khoản ' + DEV_USERS.user.displayName }))
+  await user.click(await screen.findByRole('button', { name: 'Tài khoản ' + TEST_USERS.user.displayName }))
   await user.click(screen.getByRole('menuitem', { name: 'Đăng xuất' }))
 
   expect(await screen.findByRole('heading', { name: 'Đăng nhập' })).toBeInTheDocument()
