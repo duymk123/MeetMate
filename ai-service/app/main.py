@@ -14,6 +14,7 @@ from app.api import audio, health, search, transcripts
 from app.config import get_settings
 from app.api import recordings
 from app.recordings import RecordingStore
+from app.retention import run_retention
 from app.db import SessionLocal, engine
 from app.messaging.outbox import OutboxPublisher
 from app.live.events import consume
@@ -44,12 +45,16 @@ async def lifespan(app: FastAPI):
     consumer = asyncio.create_task(consume(SessionLocal, settings.kafka_bootstrap_servers), name="meeting-consumer")
     worker = asyncio.create_task(run_worker(app.state, settings), name="summary-worker")
     cleanup = asyncio.create_task(clean_playback(app.state.audio_store.objects), name="playback-cleanup")
+    app.state.retention_wakeup = asyncio.Event()
+    retention = asyncio.create_task(run_retention(SessionLocal, app.state.audio_store.objects,
+                                                  app.state.retention_wakeup), name="audio-retention")
     try:
         yield
     finally:
-        for job in (consumer, task, cleanup, worker, expired):
+        jobs = (consumer, task, cleanup, worker, expired, retention)
+        for job in jobs:
             job.cancel()
-        await asyncio.gather(consumer, task, cleanup, worker, expired, return_exceptions=True)
+        await asyncio.gather(*jobs, return_exceptions=True)
         await app.state.teams.aclose()
         await app.state.meetings.http.aclose()
         await publisher.close()

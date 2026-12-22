@@ -237,4 +237,13 @@ async def segment_audio(meetingId: UUID, segmentId: UUID, request: Request,
             raise BusinessError(404, "NOT_FOUND", "Không tìm thấy âm thanh của đoạn")
         deadline = min((d for d in (context["audio_expires_at"], context["transcript_expires_at"]) if d),
                        default=None)
-    return await asyncio.to_thread(clip, request.app.state.audio_store.objects, segment, chunks, recording, deadline)
+    objects = request.app.state.audio_store.objects
+    result = await asyncio.to_thread(clip, objects, segment, chunks, recording, deadline, meetingId)
+    # Admin có thể rút hạn hoặc job có thể hoàn tất trong lúc FFmpeg đang cắt WAV.
+    async with request.app.state.sessions() as db:
+        latest = await meeting_context(db, args)
+        deleted = deleted_at(latest) if latest else now()
+    if deleted:
+        raise BusinessError(410, "AUDIO_EXPIRED", "Audio đã hết hạn lưu",
+                            deletedAt=deleted.replace(tzinfo=timezone.utc).isoformat())
+    return result

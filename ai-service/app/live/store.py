@@ -158,6 +158,8 @@ class AudioStore:
             context = await locked_context(db, stream.meeting, shared=True)
             ack = await self.state(db, stream)
             if context["status"] == "ENDED":
+                if context["audio_purged_at"] or (context["audio_expires_at"] and context["audio_expires_at"] <= now()):
+                    return ack, []
                 stage = await db.scalar(text("SELECT status FROM processing_jobs WHERE meeting_id=:m"),
                                         {"m": stream.meeting})
                 if stage and stage != "PENDING":

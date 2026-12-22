@@ -517,7 +517,9 @@ paths:
       operationId: adminUpdateAiSettings
       summary: Sửa cấu hình AI
       description: |
-        Quyền: ADMIN. Áp dụng cho job bắt đầu sau lúc lưu. Ghi nhật ký (BR-ADM-03).
+        Quyền: ADMIN. Cấu hình model và prompt áp dụng cho job bắt đầu sau lúc lưu. Ghi nhật ký (BR-ADM-03).
+        Hạn lưu audio tính lại cho cả cuộc họp đã kết thúc còn audio chưa hết hạn.
+        Mức 0 xóa khi job COMPLETED. Audio hết hạn không được khôi phục khi tăng hạn.
         ai-service gọi thử mỗi chế độ được bật. Gọi thử lỗi thì trả 409 `LLM_TEST_FAILED`; gửi lại với `confirmDespiteTestFailure = true` để vẫn lưu.
       x-use-cases: [UC-ADM-02, UC-ADM-04]
       requestBody:
