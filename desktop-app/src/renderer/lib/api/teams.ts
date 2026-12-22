@@ -1,10 +1,12 @@
 import { api } from './client'
 import type { ErrorMessages } from './errors'
 
+export type TeamRole = 'OWNER' | 'DEPUTY' | 'SECRETARY' | 'MEMBER'
+
 export type TeamSummary = {
   teamId: string
   name: string
-  myRole: 'OWNER' | 'MEMBER'
+  myRole: TeamRole
   memberCount: number
 }
 

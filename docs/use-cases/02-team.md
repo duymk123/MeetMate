@@ -1,6 +1,6 @@
 # Use case nhóm Nhóm
 
-Service chính: team-service. Vai trò trong nhóm là `OWNER` (trưởng nhóm) và `MEMBER` (thành viên), lưu ở `team_members.role`, không nằm trong JWT.
+Service chính: team-service. Vai trò trong nhóm là `OWNER` (trưởng nhóm), `DEPUTY` (phó nhóm), `SECRETARY` (thư ký) và `MEMBER` (thành viên) theo C17, lưu ở `team_members.role`, không nằm trong JWT.
 
 Quy tắc dùng chung của nhóm:
 
@@ -9,9 +9,10 @@ Quy tắc dùng chung của nhóm:
 | BR-TEAM-01 | Mỗi nhóm có đúng một `OWNER` tại mọi thời điểm. |
 | BR-TEAM-02 | Số thành viên tối đa theo V04, tính cả `OWNER`. |
 | BR-TEAM-03 | Lời mời và mã mời hiệu lực theo V05. Mỗi nhóm có tối đa một mã mời đang hiệu lực. |
-| BR-TEAM-04 | Chỉ `OWNER` sửa được thông tin nhóm, mời, xóa thành viên, đổi cài đặt nhóm. |
+| BR-TEAM-04 | Chỉ `OWNER` và `DEPUTY` sửa được thông tin nhóm, mời, xóa thành viên, đổi cài đặt nhóm. Trong tài liệu này, "trưởng nhóm" ở các thao tác đó gồm cả phó nhóm. |
 | BR-TEAM-05 | Thành viên bị xóa hoặc tự rời nhóm mất quyền xem dữ liệu của nhóm ngay lập tức, kể cả cuộc họp cũ đã tham gia. Dữ liệu cá nhân của người đó (dữ liệu giám sát của mình) vẫn xem được tới khi bị xóa theo C13. |
 | BR-TEAM-06 | Cài đặt nhóm (giám sát, chế độ LLM, thời gian lưu) chỉ áp dụng cho cuộc họp tạo sau lúc đổi. Cuộc họp đã tạo giữ giá trị đã chụp (C04, C05, C13). |
+| BR-TEAM-07 | Chỉ `OWNER` gán vai trò và chuyển quyền trưởng nhóm. `DEPUTY` chỉ xóa được `SECRETARY` và `MEMBER`. `SECRETARY` không quản lý nhóm, chỉ quản lý công việc của nhóm (BR-TASK-02 đến BR-TASK-05). Người mới vào nhóm là `MEMBER`. |
 
 ---
 
@@ -62,7 +63,7 @@ Màn hình: SCR-05, SCR-06.
 | Service | team-service, notification-service |
 | Ưu tiên | M |
 | Kích hoạt | Trưởng nhóm bấm "Mời" ở SCR-06 |
-| Tiền điều kiện | Người thao tác là `OWNER`; nhóm chưa đủ V04 |
+| Tiền điều kiện | Người thao tác là `OWNER` hoặc `DEPUTY`; nhóm chưa đủ V04 |
 | Hậu điều kiện | Có lời mời `PENDING` hoặc mã mời mới; phát `team.member-invited` cho lời mời email |
 
 Dữ liệu vào: một hoặc nhiều email (tối đa 20 email một lần), hoặc thao tác tạo mã mời.
@@ -84,7 +85,7 @@ Luồng thay thế:
 
 Ngoại lệ:
 
-- E1. Không phải `OWNER`: `FORBIDDEN` (403).
+- E1. Không phải `OWNER` hoặc `DEPUTY`: `FORBIDDEN` (403).
 - E2. Số thành viên cộng số lời mời đang chờ vượt V04: `TEAM_MEMBER_LIMIT_REACHED` (409). Không tạo lời mời nào trong lần gửi đó.
 - E3. Email sai định dạng: `VALIDATION_ERROR` với danh sách email sai.
 
@@ -140,8 +141,8 @@ Màn hình: SCR-05, SCR-06.
 | Service | team-service; meeting-service và task-service nhận sự kiện |
 | Ưu tiên | S |
 | Kích hoạt | Trưởng nhóm chọn một thành viên ở SCR-06 |
-| Tiền điều kiện | Người thao tác là `OWNER` |
-| Hậu điều kiện | Thành viên bị xóa (phát `team.member-removed`), hoặc quyền `OWNER` được chuyển sang người khác |
+| Tiền điều kiện | Người thao tác là `OWNER` hoặc `DEPUTY` |
+| Hậu điều kiện | Thành viên bị xóa (phát `team.member-removed`), hoặc vai trò của thành viên đổi, hoặc quyền `OWNER` được chuyển sang người khác |
 
 Luồng chính (xóa thành viên):
 
@@ -154,16 +155,18 @@ Luồng chính (xóa thành viên):
 
 Luồng thay thế:
 
-- A1. Chuyển quyền trưởng nhóm: trưởng nhóm chọn một `MEMBER` và bấm "Chuyển quyền trưởng nhóm", xác nhận. team-service đổi vai trò hai người trong một transaction: người được chọn thành `OWNER`, người cũ thành `MEMBER`.
+- A1. Chuyển quyền trưởng nhóm: trưởng nhóm chọn một người khác trong nhóm và bấm "Chuyển quyền trưởng nhóm", xác nhận. team-service đổi vai trò hai người trong một transaction: người được chọn thành `OWNER`, người cũ thành `MEMBER`.
+- A2. Đổi vai trò: trưởng nhóm chọn "Phó nhóm", "Thư ký" hoặc "Thành viên" ở ô vai trò cạnh tên một người. team-service đổi `team_members.role`. Quyền mới có hiệu lực từ request tiếp theo của người đó; không phát sự kiện. Màn hình của người đó cập nhật khi tải lại dữ liệu nhóm.
 
 Ngoại lệ:
 
-- E1. Không phải `OWNER`: `FORBIDDEN` (403).
+- E1. Không phải `OWNER` hoặc `DEPUTY`; phó nhóm xóa trưởng nhóm hoặc phó nhóm khác; người không phải `OWNER` đổi vai trò hay chuyển quyền: `FORBIDDEN` (403).
 - E2. Tự xóa chính mình: `CANNOT_REMOVE_SELF` (409). Trưởng nhóm muốn rời thì chuyển quyền trước (UC-TEAM-05).
 - E3. Người được chọn không còn trong nhóm: `NOT_FOUND` (404).
 - E4. Người bị xóa đang ở trong cuộc họp `LIVE` của nhóm: vẫn xóa được. meeting-service ngắt người đó khỏi cuộc họp; ai-service từ chối luồng audio tiếp theo của họ.
+- E5. Trưởng nhóm đổi vai trò của chính mình, hoặc gán `OWNER` bằng thao tác đổi vai trò: `VALIDATION_ERROR` (400).
 
-Quy tắc nghiệp vụ: BR-TEAM-01, BR-TEAM-04, BR-TEAM-05.
+Quy tắc nghiệp vụ: BR-TEAM-01, BR-TEAM-04, BR-TEAM-05, BR-TEAM-07.
 
 Màn hình: SCR-06.
 
@@ -177,7 +180,7 @@ Màn hình: SCR-06.
 | Service | team-service |
 | Ưu tiên | S |
 | Kích hoạt | Thành viên bấm "Rời nhóm" ở SCR-06 |
-| Tiền điều kiện | Người thao tác là `MEMBER` của nhóm |
+| Tiền điều kiện | Người thao tác là thành viên của nhóm, không phải `OWNER` |
 | Hậu điều kiện | Như UC-TEAM-04 luồng chính, phát `team.member-removed` với lý do `LEFT` |
 
 Luồng chính:
@@ -207,7 +210,7 @@ Màn hình: SCR-06.
 | Service | team-service |
 | Ưu tiên | S |
 | Kích hoạt | Trưởng nhóm mở tab "Giám sát" ở SCR-07 |
-| Tiền điều kiện | Người thao tác là `OWNER` |
+| Tiền điều kiện | Người thao tác là `OWNER` hoặc `DEPUTY` |
 | Hậu điều kiện | `team_focus_policies` và `team_app_exceptions` cập nhật; cuộc họp tạo sau đó lấy giá trị mới làm mặc định |
 
 Dữ liệu vào:
@@ -230,7 +233,7 @@ Luồng thay thế: không có.
 
 Ngoại lệ:
 
-- E1. Không phải `OWNER`: `FORBIDDEN` (403).
+- E1. Không phải `OWNER` hoặc `DEPUTY`: `FORBIDDEN` (403).
 - E2. Mục ngoại lệ không có trong danh mục hệ thống: `UNKNOWN_APP_CATEGORY` (400).
 - E3. Sửa đồng thời: `CONCURRENT_UPDATE` (409).
 
@@ -248,7 +251,7 @@ Màn hình: SCR-07.
 | Service | team-service |
 | Ưu tiên | S |
 | Kích hoạt | Trưởng nhóm mở tab "AI và lưu trữ" ở SCR-07 |
-| Tiền điều kiện | Người thao tác là `OWNER` |
+| Tiền điều kiện | Người thao tác là `OWNER` hoặc `DEPUTY` |
 | Hậu điều kiện | `team_settings` cập nhật |
 
 Dữ liệu vào:
@@ -270,7 +273,7 @@ Luồng thay thế: không có.
 
 Ngoại lệ:
 
-- E1. Không phải `OWNER`: `FORBIDDEN` (403).
+- E1. Không phải `OWNER` hoặc `DEPUTY`: `FORBIDDEN` (403).
 - E2. Chế độ LLM chưa được admin cấu hình: `LLM_MODE_UNAVAILABLE` (409).
 - E3. Giá trị ngoài danh sách: `VALIDATION_ERROR` (400).
 

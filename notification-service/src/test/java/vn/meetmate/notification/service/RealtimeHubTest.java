@@ -171,7 +171,7 @@ class RealtimeHubTest {
         for (String destination : List.of("/topic/meetings/" + meeting + "/state",
                 "/topic/meetings/" + UUID.randomUUID() + "/state", "/topic/other", "/queue/notifications-user1",
                 "/user/queue/other")) {
-            subscribe(connect("good").get(5, TimeUnit.SECONDS), destination);
+            subscribe(connectSettled(), destination);
             assertThat(errors.poll(5, TimeUnit.SECONDS)).as(destination).isEqualTo("FORBIDDEN");
         }
     }
@@ -229,7 +229,7 @@ class RealtimeHubTest {
 
         // Nối lại: meeting-service giờ trả REMOVED, cache cũ đã bị xóa nên SUBSCRIBE bị từ chối ngay.
         when(participants.find(meeting, LAN)).thenReturn(Optional.of(new Participant(meeting, LAN, "PARTICIPANT", "REMOVED")));
-        subscribe(connect("good").get(5, TimeUnit.SECONDS), "/topic/meetings/" + meeting + "/transcript");
+        subscribe(connectSettled(), "/topic/meetings/" + meeting + "/transcript");
         assertThat(errors.poll(5, TimeUnit.SECONDS)).isEqualTo("FORBIDDEN");
 
         transcriptEvents.onMessage(record("transcript.segment-finalized", node -> { }));
@@ -248,7 +248,7 @@ class RealtimeHubTest {
 
     @Test
     void clientCannotSend() throws Exception {
-        StompSession session = connect("good").get(5, TimeUnit.SECONDS);
+        StompSession session = connectSettled();
         session.send("/app/anything", "xin chào".getBytes(StandardCharsets.UTF_8));
         assertThat(errors.poll(5, TimeUnit.SECONDS)).isEqualTo("FORBIDDEN");
     }
@@ -272,6 +272,16 @@ class RealtimeHubTest {
         StompSession session = client.connectAsync("ws://localhost:" + port + "/ws/realtime", headers, connect,
                 new StompSessionHandlerAdapter() {}).get(5, TimeUnit.SECONDS);
         assertThat(session.isConnected()).isTrue();
+    }
+
+    /**
+     * Client nhận CONNECTED có thể trước khi luồng gửi của server nhả khóa. Bị từ chối đúng lúc đó thì Spring
+     * (ConcurrentWebSocketSessionDecorator) đóng phiên và bỏ frame ERROR đang chờ, nên chờ một nhịp rồi mới gửi.
+     */
+    private StompSession connectSettled() throws Exception {
+        StompSession session = connect("good").get(5, TimeUnit.SECONDS);
+        Thread.sleep(200);
+        return session;
     }
 
     private CompletableFuture<StompSession> connect(String token) {

@@ -103,11 +103,12 @@ public class TeamClient {
         }
     }
 
-    /** InternalMember. role là OWNER hoặc MEMBER. */
+    /** InternalMember. role là OWNER, DEPUTY, SECRETARY hoặc MEMBER. */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record InternalMember(UUID teamId, UUID userId, String role, String displayName) {
-        public boolean isOwner() {
-            return "OWNER".equals(role);
+        /** Trưởng nhóm, phó nhóm, thư ký quản lý mọi việc của nhóm (BR-TASK-02 đến 05). */
+        public boolean managesTasks() {
+            return "OWNER".equals(role) || "DEPUTY".equals(role) || "SECRETARY".equals(role);
         }
     }
 

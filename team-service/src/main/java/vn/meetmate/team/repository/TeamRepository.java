@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Lock;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.Query;
+import vn.meetmate.team.common.TeamRole;
 import vn.meetmate.team.entity.Team;
 import java.util.List;
 import java.util.Optional;
@@ -29,7 +30,8 @@ public interface TeamRepository extends JpaRepository<Team, UUID> {
             FROM team_members m WHERE m.team_id = :teamId
               AND EXISTS (SELECT 1 FROM team_members viewer
                           WHERE viewer.team_id = m.team_id AND viewer.user_id = :viewerId)
-            ORDER BY CASE WHEN m.role = 'OWNER' THEN 0 ELSE 1 END, m.joined_at, m.user_id
+            ORDER BY CASE m.role WHEN 'OWNER' THEN 0 WHEN 'DEPUTY' THEN 1 WHEN 'SECRETARY' THEN 2 ELSE 3 END,
+                     m.joined_at, m.user_id
             """, nativeQuery = true)
     List<MemberRow> visibleMembers(String teamId, String viewerId);
 
@@ -37,7 +39,8 @@ public interface TeamRepository extends JpaRepository<Team, UUID> {
     @Query(value = """
             SELECT m.user_id AS userId, m.role AS role, m.joined_at AS joinedAt
             FROM team_members m WHERE m.team_id = :teamId
-            ORDER BY CASE WHEN m.role = 'OWNER' THEN 0 ELSE 1 END, m.joined_at, m.user_id
+            ORDER BY CASE m.role WHEN 'OWNER' THEN 0 WHEN 'DEPUTY' THEN 1 WHEN 'SECRETARY' THEN 2 ELSE 3 END,
+                     m.joined_at, m.user_id
             """, nativeQuery = true)
     List<MemberRow> allMembers(String teamId);
 
@@ -48,16 +51,25 @@ public interface TeamRepository extends JpaRepository<Team, UUID> {
     Optional<MemberRow> member(String teamId, String userId);
 
     @Modifying
-    @Query(value = "DELETE FROM team_members WHERE team_id = :teamId AND user_id = :userId AND role = 'MEMBER'",
+    @Query(value = "DELETE FROM team_members WHERE team_id = :teamId AND user_id = :userId AND role <> 'OWNER'",
             nativeQuery = true)
     int removeMember(String teamId, String userId);
 
+    /** Trưởng nhóm cũ thành MEMBER khi chuyển quyền. */
+    @Modifying
+    @Query(value = """
+            UPDATE team_members SET role = 'MEMBER'
+            WHERE team_id = :teamId AND user_id = :userId AND role = 'OWNER'
+            """, nativeQuery = true)
+    int demoteOwner(String teamId, String userId);
+
+    /** Đổi vai trò của người không phải trưởng nhóm. */
     @Modifying
     @Query(value = """
             UPDATE team_members SET role = :newRole
-            WHERE team_id = :teamId AND user_id = :userId AND role = :previousRole
+            WHERE team_id = :teamId AND user_id = :userId AND role <> 'OWNER'
             """, nativeQuery = true)
-    int changeMemberRole(String teamId, String userId, String previousRole, String newRole);
+    int changeMemberRole(String teamId, String userId, String newRole);
 
     Optional<Team> findByCreatedByAndIdempotencyKey(UUID creator, String key);
 
@@ -66,6 +78,10 @@ public interface TeamRepository extends JpaRepository<Team, UUID> {
         String getName();
         String getMyRole();
         int getMemberCount();
+
+        default TeamRole role() {
+            return TeamRole.valueOf(getMyRole());
+        }
     }
 
     String MEMBERSHIP = """

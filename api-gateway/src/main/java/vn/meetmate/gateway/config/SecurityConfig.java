@@ -158,6 +158,7 @@ public class SecurityConfig {
     };
     private static final String[] USER_PUT = {
             "/api/v1/me/avatar",
+            "/api/v1/teams/{teamId}/members/{userId}/role",
             "/api/v1/teams/{teamId}/focus-policy",
             "/api/v1/teams/{teamId}/settings",
             "/api/v1/meetings/{meetingId}/minutes",

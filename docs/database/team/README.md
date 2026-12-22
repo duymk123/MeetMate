@@ -59,7 +59,7 @@ erDiagram
 | Bảng | Nội dung | Ghi chú |
 |---|---|---|
 | `teams` | Nhóm | `owner_id` lặp lại OWNER trong `team_members` để đọc nhanh, đổi cùng transaction khi chuyển quyền |
-| `team_members` | Thành viên và vai trò | Xóa thành viên là xóa dòng (dữ liệu nhóm không thuộc người đó); sự kiện `team.member-removed` giữ dấu vết |
+| `team_members` | Thành viên và vai trò | `role`: `OWNER`, `DEPUTY`, `SECRETARY`, `MEMBER` (C17, Flyway V2 nới CHECK). Xóa thành viên là xóa dòng (dữ liệu nhóm không thuộc người đó); sự kiện `team.member-removed` giữ dấu vết |
 | `team_invitations` | Lời mời qua email | `PENDING` quá `expires_at` được job chuyển `EXPIRED`; gửi lại thì về `PENDING` với hạn mới |
 | `team_invite_codes` | Mã mời | Tạo mã mới: mã cũ sang `REPLACED`, cùng transaction |
 | `team_settings` | Chế độ LLM, thời gian lưu | Tạo cùng nhóm với `llm_mode = EXTERNAL_API` (C04, UC-TEAM-01) |

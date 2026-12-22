@@ -108,6 +108,7 @@ class GatewayRouteSecurityTest {
             "GET, /api/v1/teams, team",
             "POST, /api/v1/teams/join, team",
             "GET, /api/v1/teams/t1/settings, team",
+            "PUT, /api/v1/teams/t1/members/u1/role, team",
             "GET, /api/v1/team-invitations/me, team",
             "GET, /api/v1/meetings, meeting",
             "POST, /api/v1/meetings/imports, meeting",

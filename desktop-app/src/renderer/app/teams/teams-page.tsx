@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { CreateTeamForm } from '@/components/features/teams/create-team-form'
 import { JoinTeamPanel } from '@/components/features/teams/join-team-panel'
+import { TEAM_ROLE_LABELS } from '@/lib/teams/roles'
 import { teamsApi, type TeamDetail } from '@/lib/api/teams'
 
 export function TeamsPage() {
@@ -40,7 +41,7 @@ export function TeamsPage() {
               <Avatar name={team.name} className="size-10 rounded-md text-sm" />
               <span className="min-w-0 flex-1"><strong className="block truncate font-semibold">{team.name}</strong>
                 <span className="text-sm text-muted-foreground">{team.memberCount} thành viên</span></span>
-              <span className="text-sm text-muted-foreground">{team.myRole === 'OWNER' ? 'Trưởng nhóm' : 'Thành viên'}</span>
+              <span className="text-sm text-muted-foreground">{TEAM_ROLE_LABELS[team.myRole]}</span>
             </Link>
           </li>)}
         </ul>

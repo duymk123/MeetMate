@@ -137,19 +137,20 @@ Bảng gọn theo mẫu `Method | Path | Quyền | Use case`. Chi tiết request
 | Method | Path | Quyền | Use case |
 |---|---|---|---|
 | GET, POST | `/api/v1/teams` | Người dùng | UC-TEAM-01 |
-| GET, PATCH | `/api/v1/teams/{teamId}` | Thành viên; sửa: OWNER | UC-TEAM-01 |
+| GET, PATCH | `/api/v1/teams/{teamId}` | Thành viên; sửa: OWNER, DEPUTY | UC-TEAM-01 |
 | GET | `/api/v1/teams/{teamId}/members` | Thành viên | UC-TEAM-04 |
-| DELETE | `/api/v1/teams/{teamId}/members/{userId}` | OWNER | UC-TEAM-04 |
+| DELETE | `/api/v1/teams/{teamId}/members/{userId}` | OWNER, DEPUTY | UC-TEAM-04 |
+| PUT | `/api/v1/teams/{teamId}/members/{userId}/role` | OWNER | UC-TEAM-04 |
 | POST | `/api/v1/teams/{teamId}/ownership-transfer` | OWNER | UC-TEAM-04 |
-| POST | `/api/v1/teams/{teamId}/leave` | MEMBER | UC-TEAM-05 |
-| GET, POST | `/api/v1/teams/{teamId}/invitations` | OWNER | UC-TEAM-02 |
-| POST | `/api/v1/teams/{teamId}/invitations/{invitationId}/revoke`, `/resend` | OWNER | UC-TEAM-02 |
-| POST, DELETE | `/api/v1/teams/{teamId}/invite-code` | OWNER | UC-TEAM-02 |
+| POST | `/api/v1/teams/{teamId}/leave` | Thành viên, trừ OWNER | UC-TEAM-05 |
+| GET, POST | `/api/v1/teams/{teamId}/invitations` | OWNER, DEPUTY | UC-TEAM-02 |
+| POST | `/api/v1/teams/{teamId}/invitations/{invitationId}/revoke`, `/resend` | OWNER, DEPUTY | UC-TEAM-02 |
+| POST, DELETE | `/api/v1/teams/{teamId}/invite-code` | OWNER, DEPUTY | UC-TEAM-02 |
 | POST | `/api/v1/teams/join` | Người dùng | UC-TEAM-03 |
 | GET | `/api/v1/team-invitations/me` | Người dùng | UC-TEAM-03 |
 | POST | `/api/v1/team-invitations/{invitationId}/accept`, `/decline` | Người được mời | UC-TEAM-03 |
-| GET, PUT | `/api/v1/teams/{teamId}/focus-policy` | Xem: thành viên; sửa: OWNER | UC-TEAM-06 |
-| GET, PUT | `/api/v1/teams/{teamId}/settings` | Xem: thành viên; sửa: OWNER | UC-TEAM-07 |
+| GET, PUT | `/api/v1/teams/{teamId}/focus-policy` | Xem: thành viên; sửa: OWNER, DEPUTY | UC-TEAM-06 |
+| GET, PUT | `/api/v1/teams/{teamId}/settings` | Xem: thành viên; sửa: OWNER, DEPUTY | UC-TEAM-07 |
 | GET | `/api/v1/admin/teams/stats` | Admin | UC-ADM-05 |
 
 ### meeting-service
@@ -204,8 +205,8 @@ Bảng gọn theo mẫu `Method | Path | Quyền | Use case`. Chi tiết request
 |---|---|---|---|
 | GET, POST | `/api/v1/tasks` | Thành viên nhóm | UC-TASK-03, UC-TASK-06 |
 | GET | `/api/v1/tasks/me` | Người dùng | UC-TASK-06 |
-| GET | `/api/v1/tasks/suggestions` | Chủ trì nguồn, OWNER | UC-TASK-02 |
-| POST | `/api/v1/tasks/suggestions/review` | Chủ trì nguồn, OWNER | UC-TASK-02 |
+| GET | `/api/v1/tasks/suggestions` | Chủ trì nguồn, OWNER, DEPUTY, SECRETARY | UC-TASK-02 |
+| POST | `/api/v1/tasks/suggestions/review` | Chủ trì nguồn, OWNER, DEPUTY, SECRETARY | UC-TASK-02 |
 | GET, PATCH | `/api/v1/tasks/{taskId}` | Xem: thành viên; sửa: BR-TASK-02 | UC-TASK-04, UC-TASK-08 |
 | GET | `/api/v1/tasks/{taskId}/history` | Thành viên | UC-TASK-06 |
 | POST | `/api/v1/tasks/{taskId}/start`, `/complete`, `/reopen` | BR-TASK-03 | UC-TASK-05 |

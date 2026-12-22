@@ -13,6 +13,7 @@ import { focusApi, type AppCatalog, type CatalogItem } from '@/lib/api/focus'
 import { SAVED_FOR_NEW_MEETINGS, teamSettings, type FocusLevel, type TeamFocusPolicy } from '@/lib/api/team-settings'
 import type { TeamDetail } from '@/lib/api/teams'
 import { APP_CATEGORY_LABELS } from '@/lib/focus/labels'
+import { managesTeam } from '@/lib/teams/roles'
 
 const MAX_EXCEPTIONS = 50
 
@@ -60,7 +61,7 @@ function PolicyEditor({ team, saved, catalog }: { team: TeamDetail; saved: TeamF
   const id = useId()
   const client = useQueryClient()
   const { busy, run } = useAction()
-  const editable = team.myRole === 'OWNER'
+  const editable = managesTeam(team.myRole)
   const [focusEnabled, setFocusEnabled] = useState(saved.focusEnabledByDefault)
   const [cameraAllowed, setCameraAllowed] = useState(saved.cameraAllowed)
   const [level, setLevel] = useState<FocusLevel>(saved.defaultLevel)

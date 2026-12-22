@@ -4,7 +4,7 @@ info:
   version: 0.1.0
   description: |
     Nhóm, thành viên, lời mời, mã mời, chính sách giám sát mặc định và cài đặt AI, lưu trữ của nhóm.
-    Vai trò trong nhóm: OWNER, MEMBER (không nằm trong JWT).
+    Vai trò trong nhóm: OWNER, DEPUTY, SECRETARY, MEMBER (C17, không nằm trong JWT).
     Use case: docs/use-cases/02-team.md, UC-ADM-05.
 servers:
   - url: http://localhost:8080
@@ -129,7 +129,7 @@ paths:
       tags: [Teams]
       operationId: updateTeam
       summary: Sửa tên, mô tả, múi giờ
-      description: 'Quyền: OWNER.'
+      description: 'Quyền: OWNER, DEPUTY.'
       x-use-cases: [UC-TEAM-01]
       requestBody:
         required: true
@@ -176,7 +176,7 @@ paths:
       tags: [Members]
       operationId: removeTeamMember
       summary: Xóa thành viên, phát team.member-removed
-      description: 'Quyền: OWNER.'
+      description: 'Quyền: OWNER, DEPUTY. DEPUTY chỉ xóa được SECRETARY và MEMBER (BR-TEAM-07).'
       x-use-cases: [UC-TEAM-04]
       responses:
         '204':
@@ -189,6 +189,33 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/v1/teams/{teamId}/members/{userId}/role:
+    parameters:
+      - $ref: '#/components/parameters/TeamId'
+      - $ref: '#/components/parameters/UserId'
+    put:
+      tags: [Members]
+      operationId: updateTeamMemberRole
+      summary: Đổi vai trò của một thành viên
+      description: 'Quyền: OWNER. Không đổi được vai trò của chính mình; đổi trưởng nhóm thì dùng ownership-transfer. Gán lại vai trò đang có vẫn trả 204.'
+      x-use-cases: [UC-TEAM-04]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role: { type: string, enum: [DEPUTY, SECRETARY, MEMBER] }
+      responses:
+        '204':
+          description: Đã đổi
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /api/v1/teams/{teamId}/ownership-transfer:
     parameters:
@@ -230,7 +257,7 @@ paths:
       tags: [Members]
       operationId: leaveTeam
       summary: Rời nhóm
-      description: 'Quyền: MEMBER. Phát team.member-removed lý do LEFT.'
+      description: 'Quyền: thành viên không phải OWNER. Phát team.member-removed lý do LEFT.'
       x-use-cases: [UC-TEAM-05]
       responses:
         '204':
@@ -250,7 +277,7 @@ paths:
       tags: [Invitations]
       operationId: listTeamInvitations
       summary: Lời mời email của nhóm
-      description: 'Quyền: OWNER.'
+      description: 'Quyền: OWNER, DEPUTY.'
       x-use-cases: [UC-TEAM-02]
       parameters:
         - name: status
@@ -271,7 +298,7 @@ paths:
       tags: [Invitations]
       operationId: inviteByEmail
       summary: Mời nhiều email, phát team.member-invited cho từng lời mời
-      description: 'Quyền: OWNER. Vượt V04 thì không tạo lời mời nào.'
+      description: 'Quyền: OWNER, DEPUTY. Vượt V04 thì không tạo lời mời nào.'
       x-use-cases: [UC-TEAM-02]
       requestBody:
         required: true
@@ -310,7 +337,7 @@ paths:
       tags: [Invitations]
       operationId: revokeInvitation
       summary: Thu hồi lời mời đang chờ
-      description: 'Quyền: OWNER.'
+      description: 'Quyền: OWNER, DEPUTY.'
       x-use-cases: [UC-TEAM-02]
       responses:
         '204':
@@ -328,7 +355,7 @@ paths:
       tags: [Invitations]
       operationId: resendInvitation
       summary: Gia hạn 7 ngày và gửi lại email mời
-      description: 'Quyền: OWNER. Áp dụng cho lời mời PENDING hoặc EXPIRED.'
+      description: 'Quyền: OWNER, DEPUTY. Áp dụng cho lời mời PENDING hoặc EXPIRED.'
       x-use-cases: [UC-TEAM-02]
       responses:
         '200':
@@ -348,7 +375,7 @@ paths:
       tags: [Invitations]
       operationId: regenerateInviteCode
       summary: Tạo mã mời mới, mã cũ mất hiệu lực
-      description: 'Quyền: OWNER.'
+      description: 'Quyền: OWNER, DEPUTY.'
       x-use-cases: [UC-TEAM-02]
       responses:
         '200':
@@ -363,7 +390,7 @@ paths:
       tags: [Invitations]
       operationId: disableInviteCode
       summary: Tắt mã mời
-      description: 'Quyền: OWNER.'
+      description: 'Quyền: OWNER, DEPUTY.'
       x-use-cases: [UC-TEAM-02]
       responses:
         '204':
@@ -465,7 +492,7 @@ paths:
       tags: [Settings]
       operationId: updateTeamFocusPolicy
       summary: Sửa chính sách giám sát mặc định
-      description: 'Quyền: OWNER. Chỉ áp dụng cho cuộc họp tạo sau lúc lưu (BR-TEAM-06). Mục ngoại lệ được kiểm với danh mục của focus-service.'
+      description: 'Quyền: OWNER, DEPUTY. Chỉ áp dụng cho cuộc họp tạo sau lúc lưu (BR-TEAM-06). Mục ngoại lệ được kiểm với danh mục của focus-service.'
       x-use-cases: [UC-TEAM-06]
       requestBody:
         required: true
@@ -514,7 +541,7 @@ paths:
       tags: [Settings]
       operationId: updateTeamSettings
       summary: Sửa chế độ LLM và thời gian lưu
-      description: 'Quyền: OWNER. Chế độ LLM được kiểm với ai-service (C04). Chỉ áp dụng cho cuộc họp tạo sau lúc lưu.'
+      description: 'Quyền: OWNER, DEPUTY. Chế độ LLM được kiểm với ai-service (C04). Chỉ áp dụng cho cuộc họp tạo sau lúc lưu.'
       x-use-cases: [UC-TEAM-07]
       requestBody:
         required: true
@@ -743,7 +770,8 @@ components:
 
     TeamRole:
       type: string
-      enum: [OWNER, MEMBER]
+      enum: [OWNER, DEPUTY, SECRETARY, MEMBER]
+      description: 'Trưởng nhóm, phó nhóm, thư ký, thành viên (BR-TEAM-04, BR-TEAM-07)'
     LlmMode:
       type: string
       enum: [EXTERNAL_API, INTERNAL]

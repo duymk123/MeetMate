@@ -81,3 +81,4 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | 2026-12-22 | Duy | NEN-INFRA-01 | Làm thay Minh. Seed `demo` thêm 4 thành viên nhóm. Kiểm: chạy migration và seed hai lần trên database trống, `verify` của service đạt |
 | 2026-12-22 | Duy | MINH-16, MINH-34 | Màn hình thông báo và cài đặt kênh nhận trên desktop (chi tiết ở `desktop-app/TIEN-DO.md`). Chạy thật: thông báo giao việc, phát hành biên bản hiện trong app và về Mailpit |
 | 2026-12-23 | Duy | MINH-18 | Làm thay Minh, cần báo Minh. Chưa merge. Nghe `participant.media-changed`, đẩy `/topic/meetings/{id}/state` kind `PARTICIPANT_MEDIA_CHANGED`. Kiểm: `mvnw -pl notification-service verify` qua |
+| 2026-12-23 | Duy | MINH-18 | Làm thay Minh, cần báo Minh. Chưa merge. Sửa test chập chờn `RealtimeHubTest`: chờ CONNECTED gửi xong rồi mới gửi lệnh bị từ chối. Kiểm: `mvnw -pl notification-service verify` qua |

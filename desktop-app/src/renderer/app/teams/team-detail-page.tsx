@@ -12,6 +12,7 @@ import { TeamMembersPanel } from '@/components/features/teams/team-members-panel
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { teamsApi } from '@/lib/api/teams'
+import { managesTeam, TEAM_ROLE_LABELS } from '@/lib/teams/roles'
 
 /** SCR-06 Chi tiết nhóm: cuộc họp, tìm phiên âm, thành viên, lời mời. */
 export function TeamDetailPage() {
@@ -21,7 +22,7 @@ export function TeamDetailPage() {
   if (query.isPending) return <Skeleton aria-label="Đang tải nhóm" className="h-48" />
   if (query.isError) return <LoadError error={query.error} onRetry={() => void query.refetch()} />
   const team = query.data
-  const owner = team.myRole === 'OWNER'
+  const manager = managesTeam(team.myRole)
   const inviting = invitingTeam === teamId
   const path = '/teams/' + encodeURIComponent(teamId)
   return (
@@ -30,7 +31,7 @@ export function TeamDetailPage() {
         description={<>
           {team.description && <p className="text-foreground">{team.description}</p>}
           <p>{team.memberCount}/{team.memberLimit} thành viên, múi giờ {team.timezone}</p>
-          <p>Vai trò của bạn: {owner ? 'Trưởng nhóm' : 'Thành viên'}</p>
+          <p>Vai trò của bạn: {TEAM_ROLE_LABELS[team.myRole]}</p>
         </>}
         actions={<>
           <Button asChild variant="ghost"><Link to={path + '/settings'}><Settings aria-hidden />Cài đặt nhóm</Link></Button>
@@ -44,7 +45,7 @@ export function TeamDetailPage() {
         </div>
         <div className="space-y-5">
           <TeamMembersPanel key={teamId} team={team} />
-          {owner && <>
+          {manager && <>
             {team.memberCount === 1 && <p className="text-sm text-muted-foreground">Mời thành viên để bắt đầu làm việc cùng nhóm.</p>}
             <Button variant="outline" className="w-full" aria-expanded={inviting} onClick={() => setInvitingTeam(inviting ? null : teamId)}>
               <UserPlus aria-hidden />{inviting ? 'Đóng lời mời' : 'Mời thành viên'}

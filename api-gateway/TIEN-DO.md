@@ -75,3 +75,4 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | 2026-12-22 | Duy | NEN-GW-04 | Quyền theo đúng method và path của 7 file OpenAPI; route timeout 120 giây thêm API nghe lại đoạn audio; CORS thêm origin `file://`, header `X-Client-Version`, `Date`. `GatewayRouteSecurityTest` đọc thẳng OpenAPI để đối chiếu. `.\mvnw.cmd -pl api-gateway verify` qua 207 test. Còn thiếu: thử WebSocket trên bộ cài thật cùng NEN-DESK-05 |
 | 2026-12-22 | Duy | NEN-GW-04 | Mở PR vào `main` |
 | 2026-12-22 | Duy | NEN-GW-02 | Chạy Gateway và các service trên máy, hạ tầng trong Docker: health `UP`, token user demo gọi được 7 miền, `/internal/**` 403, `/admin/**` bằng `USER` 403, thiếu token 401, CORS nhận `file://` và chặn `null`. Còn thiếu: chạy cả hệ thống bằng `docker compose up -d --build` |
+| 2026-12-23 | Duy | MINH-09 | Chưa merge. Cho `USER` gọi `PUT /api/v1/teams/{teamId}/members/{userId}/role`. Kiểm: `mvnw -pl api-gateway verify` qua |

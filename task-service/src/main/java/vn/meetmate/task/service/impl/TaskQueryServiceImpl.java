@@ -60,7 +60,7 @@ public class TaskQueryServiceImpl implements TaskQueryService {
     @Override
     public TaskDetailResponse get(Actor actor, UUID taskId) {
         TaskAccess access = visible(actor, taskId);
-        return views.detail(actor, access.task(), access.owner());
+        return views.detail(actor, access.task(), access.manager());
     }
 
     @Override

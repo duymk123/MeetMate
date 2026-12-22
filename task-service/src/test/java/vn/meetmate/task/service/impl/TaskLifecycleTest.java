@@ -241,6 +241,24 @@ class TaskLifecycleTest {
         verifyNoInteractions(outbox);
     }
 
+    /** TUAN không phải người tạo hay phụ trách: MEMBER bị từ chối, phó nhóm và thư ký sửa, đổi trạng thái được. */
+    @Test
+    void deputyAndSecretaryManageTasksOfOthers() {
+        UpdateTaskRequest denied = update(3L);
+        denied.setPriority(Priority.HIGH);
+        assertCode(() -> service.update(actor(TUAN), task.getId(), denied), ErrorCode.FORBIDDEN);
+
+        when(teamClient.findMember(TEAM, TUAN)).thenReturn(Optional.of(
+                new TeamClient.InternalMember(TEAM, TUAN, "SECRETARY", "Tuấn")));
+        assertThat(service.update(actor(TUAN), task.getId(), denied).permissions().canEdit()).isTrue();
+        assertThat(task.getPriority()).isEqualTo(Priority.HIGH);
+
+        when(teamClient.findMember(TEAM, TUAN)).thenReturn(Optional.of(
+                new TeamClient.InternalMember(TEAM, TUAN, "DEPUTY", "Tuấn")));
+        service.transition(actor(TUAN), task.getId(), Transition.CANCEL, new TransitionRequest(4L, "Đổi kế hoạch"));
+        assertThat(task.getStatus()).isEqualTo(TaskStatus.CANCELLED);
+    }
+
     @Test
     void suggestedTaskIsHiddenFromMembers() {
         task = aiTask();

@@ -2,10 +2,13 @@ import { useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Avatar } from '@/components/features/shell/avatar'
 import { Button } from '@/components/ui/button'
+import { Select } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { teamMembers, type TeamMember } from '@/lib/api/team-members'
 import type { TeamDetail } from '@/lib/api/teams'
 import { confirmer } from '@/lib/confirmer'
+import { cn } from 'cn'
+import { ASSIGNABLE_ROLES, canRemove, TEAM_ROLE_LABELS, type AssignableRole } from '@/lib/teams/roles'
 
 export function TeamMembersPanel({ team }: { team: TeamDetail }) {
   const api = teamMembers(team.teamId)
@@ -26,19 +29,32 @@ export function TeamMembersPanel({ team }: { team: TeamDetail }) {
       : ['Bạn sẽ trở thành thành viên và mất quyền quản lý nhóm.',
         `Chuyển quyền trưởng nhóm cho ${member.displayName}?`, 'Chuyển quyền']
     if (!await confirmer.ask(description, { title, confirmLabel, destructive: true })) return
+    await save(async () => {
+      if (action === 'remove') {
+        await api.remove(member.userId)
+        return `Đã xóa ${member.displayName} khỏi nhóm.`
+      }
+      const updated = await api.transfer(member.userId)
+      client.setQueryData(detailKey, updated)
+      return `Đã chuyển quyền trưởng nhóm cho ${member.displayName}.`
+    })
+  }
+
+  function changeRole(member: TeamMember, role: AssignableRole) {
+    void save(async () => {
+      await api.changeRole(member.userId, role)
+      return `${member.displayName} giờ là ${TEAM_ROLE_LABELS[role].toLowerCase()}.`
+    })
+  }
+
+  async function save(action: () => Promise<string>) {
+    if (pending.current) return
     pending.current = true
     setBusy(true)
     setNotice('')
     setError('')
     try {
-      if (action === 'remove') {
-        await api.remove(member.userId)
-        setNotice(`Đã xóa ${member.displayName} khỏi nhóm.`)
-      } else {
-        const updated = await api.transfer(member.userId)
-        client.setQueryData(detailKey, updated)
-        setNotice(`Đã chuyển quyền trưởng nhóm cho ${member.displayName}.`)
-      }
+      setNotice(await action())
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Không thể cập nhật thành viên.')
     } finally {
@@ -65,17 +81,26 @@ export function TeamMembersPanel({ team }: { team: TeamDetail }) {
               <strong>{member.displayName}</strong>
               {member.fullName && member.fullName !== member.displayName && <span className="text-muted-foreground"> ({member.fullName})</span>}
               <p className="text-sm text-muted-foreground">
-                {member.role === 'OWNER' ? 'Trưởng nhóm' : 'Thành viên'}, tham gia {new Date(member.joinedAt).toLocaleDateString('vi-VN', { timeZone: team.timezone })}
+                {TEAM_ROLE_LABELS[member.role]}, tham gia {new Date(member.joinedAt).toLocaleDateString('vi-VN', { timeZone: team.timezone })}
               </p>
             </div>
-            {team.myRole === 'OWNER' && member.role === 'MEMBER' && <div className="-mt-1 flex w-full flex-wrap pl-9">
-              <Button variant="ghost" size="sm" disabled={busy} onClick={() => manage(member, 'transfer')}
-                aria-label={'Chuyển quyền trưởng nhóm cho ' + member.displayName}>Chuyển quyền</Button>
-              <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" disabled={busy} onClick={() => manage(member, 'remove')}
+            {canRemove(team.myRole, member.role) && <div className={cn('flex items-center', team.myRole === 'OWNER' && 'w-full flex-wrap')}>
+              {team.myRole === 'OWNER' && <>
+                <Select className="mr-1 h-8 w-32" value={member.role} disabled={busy} aria-label={'Vai trò của ' + member.displayName}
+                  onChange={event => changeRole(member, event.target.value as AssignableRole)}>
+                  {ASSIGNABLE_ROLES.map(role => <option key={role} value={role}>{TEAM_ROLE_LABELS[role]}</option>)}
+                </Select>
+                <Button variant="ghost" size="sm" className="px-2" disabled={busy} onClick={() => manage(member, 'transfer')}
+                  aria-label={'Chuyển quyền trưởng nhóm cho ' + member.displayName}>Chuyển quyền</Button>
+              </>}
+              <Button variant="ghost" size="sm" className="px-2 text-destructive hover:text-destructive" disabled={busy} onClick={() => manage(member, 'remove')}
                 aria-label={'Xóa ' + member.displayName + ' khỏi nhóm'}>Xóa</Button>
             </div>}
           </li>
         ))}</ul>)}
+      {team.myRole === 'OWNER' && list.data && list.data.length > 1 && <p className="text-sm text-muted-foreground">
+        Phó nhóm mời người, xóa thành viên, đổi cài đặt nhóm. Phó nhóm và thư ký quản lý mọi công việc của nhóm.
+      </p>}
       {notice && <p role="status">{notice}</p>}
       {error && <p role="alert">{error}</p>}
     </section>

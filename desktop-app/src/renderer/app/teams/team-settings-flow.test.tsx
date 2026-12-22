@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -112,11 +112,21 @@ it('trưởng nhóm đổi chính sách, chọn ngoại lệ rồi lưu kèm ver
   expect(screen.getByRole('switch', { name: 'Cho phép chủ trì bật camera' })).toHaveAttribute('aria-checked', 'false')
 })
 
+it('phó nhóm đổi được cài đặt, thư ký chỉ xem', async () => {
+  const { router } = openSettings({ role: 'DEPUTY' })
+  expect(await screen.findByRole('button', { name: 'Lưu' })).toBeInTheDocument()
+  expect(screen.queryByText(/chế độ chỉ đọc/)).not.toBeInTheDocument()
+  router.dispose()
+  cleanup()
+  openSettings({ role: 'SECRETARY' })
+  expect(await screen.findByText(/chế độ chỉ đọc/)).toBeInTheDocument()
+})
+
 it('thành viên thường chỉ xem, không có nút lưu', async () => {
   const { calls } = openSettings({
     role: 'MEMBER', policy: { ...DEFAULTS, appExceptions: ['figma'], version: 4 },
   })
-  expect(await screen.findByText('Chỉ trưởng nhóm được đổi cài đặt. Bạn đang xem ở chế độ chỉ đọc.')).toBeInTheDocument()
+  expect(await screen.findByText('Chỉ trưởng nhóm và phó nhóm được đổi cài đặt. Bạn đang xem ở chế độ chỉ đọc.')).toBeInTheDocument()
   expect(await screen.findByRole('checkbox', { name: 'Figma' })).toBeChecked()
   expect(screen.getByRole('checkbox', { name: 'Figma' })).toBeDisabled()
   expect(screen.getByRole('switch', { name: 'Bật giám sát tập trung' })).toBeDisabled()
