@@ -132,7 +132,7 @@ paths:
       operationId: listSuggestions
       summary: Việc AI gợi ý chờ duyệt
       description: |
-        Quyền: chủ trì cuộc họp nguồn hoặc OWNER (BR-TASK-05).
+        Quyền: chủ trì cuộc họp nguồn hoặc OWNER, DEPUTY, SECRETARY của nhóm (BR-TASK-05).
         Có `meetingId` thì trả việc của cuộc họp đó (SCR-14); chỉ có `teamId` thì trả việc của mọi cuộc họp người gọi được duyệt (tab "Chờ duyệt").
       x-use-cases: [UC-TASK-02, UC-TASK-06, UC-SUM-05]
       parameters:
@@ -173,7 +173,7 @@ paths:
       operationId: reviewSuggestions
       summary: Chấp nhận, sửa rồi chấp nhận, hoặc loại nhiều việc gợi ý
       description: |
-        Quyền: chủ trì cuộc họp nguồn hoặc OWNER. Mỗi việc xử lý riêng; việc lỗi không làm hỏng việc khác.
+        Quyền: chủ trì cuộc họp nguồn hoặc OWNER, DEPUTY, SECRETARY của nhóm. Mỗi việc xử lý riêng; việc lỗi không làm hỏng việc khác.
         Phát `task.assigned` cho việc được chấp nhận có người phụ trách.
       x-use-cases: [UC-TASK-02]
       requestBody:

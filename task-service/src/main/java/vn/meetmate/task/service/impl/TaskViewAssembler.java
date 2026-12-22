@@ -42,9 +42,9 @@ public class TaskViewAssembler {
     }
 
     /**
-     * @param ownerTeamIds nhóm người gọi là trưởng nhóm (OWNER), để tính quyền
+     * @param managedTeamIds nhóm người gọi quản lý việc (trưởng nhóm, phó nhóm, thư ký), để tính quyền
      */
-    public List<TaskDetailResponse> details(Actor actor, Collection<Task> tasks, Set<UUID> ownerTeamIds) {
+    public List<TaskDetailResponse> details(Actor actor, Collection<Task> tasks, Set<UUID> managedTeamIds) {
         if (tasks.isEmpty()) {
             return List.of();
         }
@@ -61,11 +61,11 @@ public class TaskViewAssembler {
         Map<UUID, UserDirectory.Profile> profiles = users.profiles(people);
         Instant now = clock.instant();
         return tasks.stream().map(task -> detail(actor, task, sourceByTask.get(task.getId()), profiles,
-                ownerTeamIds.contains(task.getTeamId()), now)).toList();
+                managedTeamIds.contains(task.getTeamId()), now)).toList();
     }
 
-    public TaskDetailResponse detail(Actor actor, Task task, boolean owner) {
-        return details(actor, List.of(task), owner ? Set.of(task.getTeamId()) : Set.of()).getFirst();
+    public TaskDetailResponse detail(Actor actor, Task task, boolean manager) {
+        return details(actor, List.of(task), manager ? Set.of(task.getTeamId()) : Set.of()).getFirst();
     }
 
     /** TaskSummary cho danh sách; tên người phụ trách lấy một lần cho cả trang. */
@@ -100,24 +100,24 @@ public class TaskViewAssembler {
     }
 
     private static TaskDetailResponse detail(Actor actor, Task task, TaskSource source,
-                                             Map<UUID, UserDirectory.Profile> profiles, boolean owner, Instant now) {
+                                             Map<UUID, UserDirectory.Profile> profiles, boolean manager, Instant now) {
         return new TaskDetailResponse(task.getId(), task.getTeamId(), task.getTeamName(), task.getTitle(),
                 task.getStatus(), task.getPriority(), person(task.getAssigneeId(), profiles), task.getDueAt(),
                 overdue(task, now), task.getMeetingId(), task.getMeetingTitle(), task.getOrigin() == TaskOrigin.AI, task.getUpdatedAt(),
                 task.getVersion(), task.getDescription(), person(task.getCreatedBy(), profiles), task.getCreatedAt(),
-                source(task, source), permissions(actor, task, owner));
+                source(task, source), permissions(actor, task, manager));
     }
 
-    static TaskPermissions permissions(Actor actor, Task task, boolean owner) {
+    static TaskPermissions permissions(Actor actor, Task task, boolean manager) {
         UUID me = actor.userId();
         boolean host = me.equals(task.getMeetingHostId());
         boolean creator = task.getOrigin() == TaskOrigin.MANUAL && me.equals(task.getCreatedBy());
         boolean assignee = me.equals(task.getAssigneeId());
         return switch (task.getStatus()) {
-            case SUGGESTED -> new TaskPermissions(false, false, false, owner || host);
-            case OPEN, IN_PROGRESS -> new TaskPermissions(owner || host || creator, assignee || owner || host,
-                    owner || host || creator, false);
-            case DONE -> new TaskPermissions(false, assignee || owner || host, false, false);
+            case SUGGESTED -> new TaskPermissions(false, false, false, manager || host);
+            case OPEN, IN_PROGRESS -> new TaskPermissions(manager || host || creator, assignee || manager || host,
+                    manager || host || creator, false);
+            case DONE -> new TaskPermissions(false, assignee || manager || host, false, false);
             case REJECTED, CANCELLED -> new TaskPermissions(false, false, false, false);
         };
     }

@@ -124,7 +124,7 @@ public class TaskServiceImpl implements TaskService {
                 return inserted;
             });
             // Tên người lấy từ auth-service sau khi commit, không giữ transaction trong lúc gọi mạng.
-            return new CreateResult(views.detail(actor, saved, creator.isOwner()), true);
+            return new CreateResult(views.detail(actor, saved, creator.managesTasks()), true);
         } catch (DataIntegrityViolationException error) {
             // Request song song cùng key thua uk_tasks_idempotency: trả việc của request thắng.
             if (key != null) {
@@ -167,7 +167,7 @@ public class TaskServiceImpl implements TaskService {
             }
             return updated;
         });
-        return views.detail(actor, saved, access.owner());
+        return views.detail(actor, saved, access.manager());
     }
 
     @Override
@@ -201,7 +201,7 @@ public class TaskServiceImpl implements TaskService {
                     TaskEvents.statusChanged(updated, from, actor.userId(), reason));
             return updated;
         });
-        return views.detail(actor, saved, access.owner());
+        return views.detail(actor, saved, access.manager());
     }
 
     @Override
@@ -316,9 +316,9 @@ public class TaskServiceImpl implements TaskService {
             throw new BusinessException(ErrorCode.IDEMPOTENCY_KEY_REUSED,
                     "Idempotency-Key was already used with a different request");
         }
-        boolean owner = teamClient.findMember(task.getTeamId(), actor.userId())
-                .map(TeamClient.InternalMember::isOwner).orElse(false);
-        return Optional.of(new CreateResult(views.detail(actor, task, owner), false));
+        boolean manager = teamClient.findMember(task.getTeamId(), actor.userId())
+                .map(TeamClient.InternalMember::managesTasks).orElse(false);
+        return Optional.of(new CreateResult(views.detail(actor, task, manager), false));
     }
 
     private static Task newTask(Actor actor, CreateTaskRequest request, String teamName,

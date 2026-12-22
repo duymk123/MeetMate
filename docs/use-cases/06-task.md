@@ -16,13 +16,15 @@ Trường của một công việc:
 
 Quy tắc dùng chung của nhóm:
 
+"Người quản lý việc" là trưởng nhóm, phó nhóm và thư ký của nhóm (C17).
+
 | Mã | Quy tắc |
 |---|---|
 | BR-TASK-01 | Người phụ trách phải là thành viên hiện tại của nhóm. task-service kiểm qua team-service mỗi lần gán. |
-| BR-TASK-02 | Sửa tiêu đề, mô tả, người phụ trách, hạn, ưu tiên: trưởng nhóm, chủ trì của cuộc họp nguồn, người tạo việc thủ công. |
-| BR-TASK-03 | Cập nhật trạng thái: người phụ trách, trưởng nhóm, chủ trì của cuộc họp nguồn. |
-| BR-TASK-04 | Hủy việc: trưởng nhóm, chủ trì của cuộc họp nguồn, người tạo việc thủ công. |
-| BR-TASK-05 | Thành viên nhóm xem được mọi việc của nhóm trừ việc `SUGGESTED` và `REJECTED`. Việc `SUGGESTED` và `REJECTED` chỉ chủ trì cuộc họp nguồn và trưởng nhóm xem được. |
+| BR-TASK-02 | Sửa tiêu đề, mô tả, người phụ trách, hạn, ưu tiên: người quản lý việc, chủ trì của cuộc họp nguồn, người tạo việc thủ công. |
+| BR-TASK-03 | Cập nhật trạng thái: người phụ trách, người quản lý việc, chủ trì của cuộc họp nguồn. |
+| BR-TASK-04 | Hủy việc: người quản lý việc, chủ trì của cuộc họp nguồn, người tạo việc thủ công. |
+| BR-TASK-05 | Thành viên nhóm xem được mọi việc của nhóm trừ việc `SUGGESTED` và `REJECTED`. Việc `SUGGESTED` và `REJECTED` chỉ chủ trì cuộc họp nguồn và người quản lý việc xem được. |
 | BR-TASK-06 | Mọi thay đổi trường hoặc trạng thái ghi vào `task_history`: người thay đổi, giá trị cũ, giá trị mới, thời điểm. |
 | BR-TASK-07 | Mỗi lần người phụ trách đổi (kể cả gán lần đầu) phát `task.assigned`. Mỗi lần trạng thái đổi phát `task.status-changed`. |
 
@@ -78,7 +80,7 @@ Màn hình: SCR-14 (kết quả), SCR-18 (thông báo).
 | Service | task-service, team-service, notification-service |
 | Ưu tiên | M |
 | Kích hoạt | Chủ trì mở SCR-14 từ thông báo hoặc từ SCR-13 |
-| Tiền điều kiện | Cuộc họp có việc `SUGGESTED`; người thao tác là chủ trì cuộc họp nguồn (hoặc trưởng nhóm) |
+| Tiền điều kiện | Cuộc họp có việc `SUGGESTED`; người thao tác là chủ trì cuộc họp nguồn (hoặc người quản lý việc) |
 | Hậu điều kiện | Mỗi việc được duyệt chuyển `OPEN`; việc bị loại chuyển `REJECTED`; người phụ trách được báo |
 
 Luồng chính:
@@ -98,7 +100,7 @@ Luồng thay thế:
 
 Ngoại lệ:
 
-- E1. Không phải chủ trì hoặc trưởng nhóm: `FORBIDDEN` (403).
+- E1. Không phải chủ trì hoặc người quản lý việc: `FORBIDDEN` (403).
 - E2. Người phụ trách không còn trong nhóm: `ASSIGNEE_NOT_TEAM_MEMBER` (400) cho việc đó; các việc khác vẫn được xử lý.
 - E3. Việc không còn `SUGGESTED` (đã được người khác duyệt): `INVALID_STATE` (409) cho việc đó.
 
@@ -139,7 +141,7 @@ Màn hình: SCR-15.
 
 | Mục | Nội dung |
 |---|---|
-| Actor chính | Chủ trì của cuộc họp nguồn, trưởng nhóm, người tạo việc |
+| Actor chính | Chủ trì của cuộc họp nguồn, người quản lý việc, người tạo việc |
 | Service | task-service, team-service, notification-service |
 | Ưu tiên | M |
 | Kích hoạt | Người dùng bấm "Sửa" ở chi tiết việc |
@@ -168,7 +170,7 @@ Màn hình: SCR-15.
 | Mục | Nội dung |
 |---|---|
 | Actor chính | Người phụ trách |
-| Actor phụ | Trưởng nhóm, chủ trì cuộc họp nguồn |
+| Actor phụ | Người quản lý việc, chủ trì cuộc họp nguồn |
 | Service | task-service, notification-service |
 | Ưu tiên | M |
 | Kích hoạt | Người dùng đổi trạng thái ở chi tiết việc, hoặc kéo thẻ giữa các cột Kanban |
@@ -220,7 +222,7 @@ Luồng thay thế:
 
 - A1. Tab "Việc của nhóm": chọn nhóm; xem dạng danh sách hoặc Kanban với các cột `OPEN`, `IN_PROGRESS`, `DONE`.
 - A2. Lọc theo trạng thái, người phụ trách (gồm "Chưa giao"), cuộc họp nguồn, hạn (quá hạn, trong 7 ngày tới), ưu tiên. Tìm theo tiêu đề.
-- A3. Tab "Chờ duyệt" (chủ trì và trưởng nhóm): các việc `SUGGESTED` theo cuộc họp, mở SCR-14.
+- A3. Tab "Chờ duyệt" (chủ trì và người quản lý việc): các việc `SUGGESTED` theo cuộc họp, mở SCR-14.
 
 Ngoại lệ: không có ngoại lệ riêng.
 

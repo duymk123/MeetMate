@@ -144,6 +144,19 @@ class SuggestionServiceImplTest {
     }
 
 
+    /** Phó nhóm và thư ký duyệt việc như trưởng nhóm (BR-TASK-05). */
+    @Test
+    void deputyAndSecretaryReviewLikeTheOwner() {
+        for (String role : List.of("DEPUTY", "SECRETARY")) {
+            when(teamClient.findMember(TEAM, MINH)).thenReturn(Optional.of(member(MINH, role)));
+            Task task = suggestion(null);
+
+            assertThat(service.list(actor(MINH), MEETING, null, false).items()).isEmpty();
+            assertThat(service.review(actor(MINH), request(new Decision(task.getId(), Action.REJECT, 0L, null))).results())
+                    .extracting(ReviewSuggestionsResponse.Result::outcome).containsExactly(Outcome.REJECTED);
+        }
+    }
+
     @Test
     void hostWhoLeftTheTeamNoLongerSeesOrReviews() {
         Task task = suggestion(null);

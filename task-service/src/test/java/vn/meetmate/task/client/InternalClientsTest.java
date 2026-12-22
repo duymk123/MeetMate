@@ -54,7 +54,7 @@ class InternalClientsTest {
         server.expect(requestTo("http://internal/internal/teams/" + TEAM + "/members/" + LAN))
                 .andRespond(withServerError());
 
-        assertThat(client.findMember(TEAM, MINH)).hasValueSatisfying(member -> assertThat(member.isOwner()).isTrue());
+        assertThat(client.findMember(TEAM, MINH)).hasValueSatisfying(member -> assertThat(member.managesTasks()).isTrue());
         assertThat(client.findMember(TEAM, LAN)).isEmpty();
         assertThat(client.teamName(TEAM)).isEqualTo("Nhóm đồ án");
         assertCode(() -> client.findMember(TEAM, LAN), ErrorCode.TEAM_SERVICE_UNAVAILABLE);

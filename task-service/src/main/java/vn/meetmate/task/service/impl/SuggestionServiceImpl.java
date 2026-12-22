@@ -76,7 +76,7 @@ public class SuggestionServiceImpl implements SuggestionService {
         }
         Set<TaskStatus> statuses = includeRejected ? PENDING_AND_REJECTED : PENDING;
         List<Task> found;
-        Set<UUID> ownerTeams = new HashSet<>();
+        Set<UUID> managedTeams = new HashSet<>();
         if (meetingId != null) {
             MeetingClient.InternalMeeting meeting = meetingClient.getMeeting(meetingId);
             if (teamId != null && !teamId.equals(meeting.teamId())) {
@@ -85,17 +85,17 @@ public class SuggestionServiceImpl implements SuggestionService {
             // Chủ trì cũng phải còn là thành viên nhóm (người dùng đồng ý ở DUY-22 đến DUY-25).
             TeamClient.InternalMember member = teamClient.findMember(meeting.teamId(), actor.userId())
                     .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "Meeting not found"));
-            if (member.isOwner()) {
-                ownerTeams.add(meeting.teamId());
+            if (member.managesTasks()) {
+                managedTeams.add(meeting.teamId());
             } else if (!actor.userId().equals(meeting.hostId())) {
-                throw new BusinessException(ErrorCode.FORBIDDEN, "Only the host or team owner can review");
+                throw new BusinessException(ErrorCode.FORBIDDEN, "Only the host or a team task manager can review");
             }
             found = tasks.findByMeetingIdAndStatusInOrderByCreatedAtAscIdAsc(meetingId, statuses);
         } else {
             TeamClient.InternalMember member = teamClient.findMember(teamId, actor.userId())
                     .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "Team not found"));
-            if (member.isOwner()) {
-                ownerTeams.add(teamId);
+            if (member.managesTasks()) {
+                managedTeams.add(teamId);
                 found = tasks.findByTeamIdAndStatusInOrderByMeetingStartedAtDescCreatedAtAscIdAsc(teamId, statuses);
             } else {
                 found = tasks.findByTeamIdAndMeetingHostIdAndStatusInOrderByMeetingStartedAtDescCreatedAtAscIdAsc(
@@ -103,7 +103,7 @@ public class SuggestionServiceImpl implements SuggestionService {
             }
         }
         int pending = (int) found.stream().filter(task -> task.getStatus() == TaskStatus.SUGGESTED).count();
-        return new SuggestionListResponse(pending, views.details(actor, found, ownerTeams));
+        return new SuggestionListResponse(pending, views.details(actor, found, managedTeams));
     }
 
     @Override
@@ -116,7 +116,7 @@ public class SuggestionServiceImpl implements SuggestionService {
         // Bước 1, chưa ghi gì: quyền (E1) và người phụ trách (BR-TASK-01). team-service lỗi thì cả request 503.
         Map<UUID, Optional<TeamClient.InternalMember>> roles = new HashMap<>();
         Set<UUID> visible = new HashSet<>();
-        Set<UUID> ownerTeams = new HashSet<>();
+        Set<UUID> managedTeams = new HashSet<>();
         for (Task task : loaded.values()) {
             Optional<TeamClient.InternalMember> member = roles.computeIfAbsent(task.getTeamId(),
                     team -> teamClient.findMember(team, actor.userId()));
@@ -124,13 +124,13 @@ public class SuggestionServiceImpl implements SuggestionService {
             if (member.isEmpty()) {
                 continue;
             }
-            if (member.get().isOwner()) {
-                ownerTeams.add(task.getTeamId());
+            if (member.get().managesTasks()) {
+                managedTeams.add(task.getTeamId());
             }
-            if (actor.userId().equals(task.getMeetingHostId()) || ownerTeams.contains(task.getTeamId())) {
+            if (actor.userId().equals(task.getMeetingHostId()) || managedTeams.contains(task.getTeamId())) {
                 visible.add(task.getId());
             } else {
-                throw new BusinessException(ErrorCode.FORBIDDEN, "Only the host or team owner can review");
+                throw new BusinessException(ErrorCode.FORBIDDEN, "Only the host or a team task manager can review");
             }
         }
         Map<String, Boolean> assigneeOk = new HashMap<>();
@@ -166,7 +166,7 @@ public class SuggestionServiceImpl implements SuggestionService {
         }
 
         // Trạng thái hiện tại của các việc, tên người lấy một lần sau khi mọi transaction đã commit.
-        Map<UUID, TaskDetailResponse> details = views.details(actor, tasks.findAllById(visible), ownerTeams).stream()
+        Map<UUID, TaskDetailResponse> details = views.details(actor, tasks.findAllById(visible), managedTeams).stream()
                 .collect(Collectors.toMap(TaskDetailResponse::taskId, Function.identity()));
         return new ReviewSuggestionsResponse(pending.stream()
                 .map(item -> new ReviewSuggestionsResponse.Result(item.taskId(), item.outcome(), item.errorCode(),
