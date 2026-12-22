@@ -220,7 +220,7 @@ Engine không đoán khi thiếu dữ liệu (FE-4):
 | `MEDIUM` | 60 / 120 giây | 3 phút | 300 / 300 giây | 10 phút |
 | `STRICT` | 30 / 60 giây | 90 giây | 150 / 150 giây | 5 phút |
 
-`MEDIUM` lấy đúng V14; `LIGHT` nhân đôi, `STRICT` giảm một nửa theo V14. Bảng này là giá trị seed của `focus_settings.levels`. Admin sửa được ở UC-ADM-03 trong khoảng 10 đến 1800 giây. focus-service chép ngưỡng của mức vào `meeting_focus_policies` lúc nhận `meeting.started`; admin sửa sau đó không đổi cuộc họp đang diễn ra.
+`MEDIUM` lấy đúng V14; `LIGHT` nhân đôi, `STRICT` giảm một nửa theo V14. Bảng này là giá trị seed của `focus_settings.levels`. Admin sửa được ở UC-ADM-03 trong khoảng 10 đến 1800 giây. Với mỗi tín hiệu, `nudgeAfterSeconds` và `warnAfterSeconds` so riêng: mức `STRICT` không lớn hơn `MEDIUM`, `MEDIUM` không lớn hơn `LIGHT`. focus-service chép ngưỡng của mức vào `meeting_focus_policies` lúc nhận `meeting.started`; admin sửa sau đó không đổi cuộc họp đang diễn ra.
 
 ```json
 {
@@ -278,7 +278,10 @@ Admin quản lý danh mục ở UC-ADM-03 (`app_catalog_items`). Mỗi lần s�
 |---|---|
 | Mục trình duyệt web nhận theo `windowTitleKeywords`, không theo `processNames` | Tên tiến trình trình duyệt không cho biết trang nào đang mở |
 | Chuỗi tiêu đề ưu tiên tên riêng của trang ("YouTube", "Facebook"), tránh từ chung ("video", "game") | Từ chung dễ khớp nhầm tài liệu làm việc |
-| Mục `MEETING` có sẵn (`is_system`), admin không xóa được | BR-FOCUS-06 |
+| Mục `MEETING` có sẵn (`is_system`), admin không xóa được và không đổi được nhóm. Tên, tên tiến trình, từ khóa vẫn sửa được | BR-FOCUS-06 |
+| Một tên tiến trình hay một từ khóa chỉ thuộc một mục đang dùng, so như `AppClassifier` (tên tiến trình không phân biệt hoa thường, từ khóa ở dạng NFC không phân biệt hoa thường) | Bộ phân loại gặp trùng thì lấy mục đầu tiên, kết quả sẽ tùy thứ tự các mục |
+| Mỗi mục có ít nhất một tên tiến trình hoặc một từ khóa | Mục không có cả hai thì không khớp cửa sổ nào |
+| Xóa mục chỉ đặt `active = FALSE`. Thêm lại cùng khóa thì bật lại dòng cũ với nội dung mới | Cảnh báo cũ vẫn hiện được tên; ngoại lệ của nhóm trỏ tới mục đã xóa tự mất vì team-service và desktop chỉ thấy mục đang dùng |
 | Ứng dụng nhắn tin (Zalo, Messenger) để category `SOCIAL`. Nhóm dùng chúng cho công việc thì thêm vào ngoại lệ | Danh mục không có category riêng cho nhắn tin |
 
 Danh mục seed đề xuất trong migration. Tên tiến trình là tên trên Windows; nhóm kiểm lại trên máy thật trước khi seed.

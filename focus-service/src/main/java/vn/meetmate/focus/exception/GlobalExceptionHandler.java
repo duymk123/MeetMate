@@ -35,7 +35,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleBusiness(BusinessException error, HttpServletRequest request) {
         ErrorCode code = error.getErrorCode();
         return ResponseEntity.status(code.httpStatus()).body(new ErrorResponse(code.name(), error.getMessage(),
-                Instant.now(), request.getRequestURI(), null, error.getExtra()));
+                Instant.now(), request.getRequestURI(), error.getFieldErrors(), error.getExtra()));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
