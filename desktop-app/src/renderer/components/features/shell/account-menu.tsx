@@ -1,5 +1,7 @@
 import { ChevronDown, LogOut, UserRound } from 'lucide-react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router'
+import { ConfirmDialog } from '@/components/features/shell/confirm-dialog'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -12,6 +14,7 @@ import {
 import { useAction } from '@/hooks/use-api'
 import { logout } from '@/lib/auth/session-actions'
 import { initials } from '@/lib/initials'
+import { currentRoom, leaveRoom } from '@/lib/meeting/room'
 import type { SessionUser } from '@/types'
 
 /**
@@ -21,7 +24,21 @@ import type { SessionUser } from '@/types'
 export function AccountMenu({ user }: { user: SessionUser }) {
   const { busy, run } = useAction()
   const navigate = useNavigate()
+  const [asking, setAsking] = useState(false)
+
+  function signOut() {
+    // UC-AUTH-03 A1: đang họp thì hỏi lại, đồng ý thì rời phòng rồi đăng xuất. Mất mạng vẫn đăng xuất (E1).
+    if (currentRoom.get()) return setAsking(true)
+    void run(logout)
+  }
+  const leaveAndSignOut = () => run(async () => {
+    const room = currentRoom.get()
+    if (room) await leaveRoom(room.meetingId).catch(() => undefined)
+    await logout()
+  })
+
   return (
+    <>
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="sm" className="gap-2" aria-label={`Tài khoản ${user.displayName}`}>
@@ -49,11 +66,23 @@ export function AccountMenu({ user }: { user: SessionUser }) {
           <UserRound aria-hidden />
           Hồ sơ
         </DropdownMenuItem>
-        <DropdownMenuItem disabled={busy} onSelect={() => void run(logout)}>
+        <DropdownMenuItem disabled={busy} onSelect={signOut}>
           <LogOut aria-hidden />
           Đăng xuất
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+    <ConfirmDialog
+      open={asking}
+      title="Bạn đang trong cuộc họp"
+      description="Đăng xuất sẽ đưa bạn ra khỏi phòng, ngừng gửi âm thanh và ngừng giám sát."
+      confirmLabel="Rời phòng và đăng xuất"
+      cancelLabel="Ở lại"
+      destructive
+      busy={busy}
+      onConfirm={() => void leaveAndSignOut()}
+      onClose={() => setAsking(false)}
+    />
+    </>
   )
 }

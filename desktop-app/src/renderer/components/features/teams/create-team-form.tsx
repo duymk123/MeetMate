@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Select } from '@/components/ui/select'
 import { teamsApi, type TeamDetail } from '@/lib/api/teams'
 
 const schema = z.object({
@@ -38,11 +39,11 @@ export function CreateTeamForm({ onCreated, onCancel }: { onCreated: (team: Team
   }
 
   return (
-    <form onSubmit={event => handleSubmit(submit)(event)} className="max-w-lg space-y-4 rounded-lg border bg-card p-5">
+    <form onSubmit={event => handleSubmit(submit)(event)} className="space-y-4 rounded-lg border bg-card p-5">
       <div className="space-y-2">
         <Label htmlFor="team-name">Tên nhóm</Label>
         <Input id="team-name" maxLength={100} {...register('name')} aria-invalid={!!errors.name} />
-        {errors.name && <p role="alert">{errors.name.message}</p>}
+        {errors.name && <p role="alert" className="text-sm text-destructive">{errors.name.message}</p>}
       </div>
       <div className="space-y-2">
         <Label htmlFor="team-description">Mô tả (tùy chọn)</Label>
@@ -50,11 +51,11 @@ export function CreateTeamForm({ onCreated, onCancel }: { onCreated: (team: Team
       </div>
       <div className="space-y-2">
         <Label htmlFor="team-timezone">Múi giờ</Label>
-        <select id="team-timezone" className="w-full rounded-md border bg-background p-2" {...register('timezone')}>
+        <Select id="team-timezone" {...register('timezone')}>
           {timezones.map(zone => <option key={zone}>{zone}</option>)}
-        </select>
+        </Select>
       </div>
-      {errors.root && <p role="alert">{errors.root.message}</p>}
+      {errors.root && <p role="alert" className="text-sm text-destructive">{errors.root.message}</p>}
       <div className="flex gap-2">
         <Button type="submit" disabled={isSubmitting}>{isSubmitting ? 'Đang tạo…' : 'Tạo'}</Button>
         <Button type="button" variant="outline" disabled={isSubmitting} onClick={onCancel}>Hủy</Button>

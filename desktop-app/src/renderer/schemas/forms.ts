@@ -104,3 +104,42 @@ export const aiSettingsSchema = z.object({
   }
 })
 export type AiSettingsValues = z.infer<typeof aiSettingsSchema>
+
+/** Các dòng không trống của ô nhập nhiều dòng (chương trình họp). */
+export const nonEmptyLines = (value: string) => value.split('\n').map((line) => line.trim()).filter(Boolean)
+
+// UC-MEET-01, UC-MEET-02. Giờ hẹn chỉ bắt buộc khi "Lên lịch"; "Họp ngay" bỏ trống nên kiểm ở màn hình.
+export const meetingSchema = z.object({
+  title: z.string().trim().refine((value) => characters(value) >= 3 && characters(value) <= 200, 'Tiêu đề cần từ 3 đến 200 ký tự.'),
+  description: z.string().trim().max(2000, 'Mô tả tối đa 2000 ký tự.'),
+  startAt: z.string(),
+  duration: z.coerce.number<string | number>().int().min(15, 'Thời lượng từ 15 phút.').max(240, 'Thời lượng tối đa 4 giờ.'),
+  agenda: z.string().refine((value) => {
+    const items = nonEmptyLines(value)
+    return items.length <= 20 && items.every((line) => characters(line) <= 200)
+  }, 'Tối đa 20 mục, mỗi mục tối đa 200 ký tự.'),
+  inviteeIds: z.array(z.string()).max(50, 'Mời tối đa 50 người.'),
+  captureMode: z.enum(['PER_DEVICE', 'HOST_LOOPBACK', 'ROOM']),
+  focusEnabled: z.boolean(),
+  focusLevel: z.enum(['LIGHT', 'MEDIUM', 'STRICT']),
+  cameraEnabled: z.boolean(),
+  externalMeetingUrl: z.string().trim().max(500, 'Đường link tối đa 500 ký tự.').refine((value) => {
+    if (!value) return true
+    try {
+      return ['http:', 'https:'].includes(new URL(value).protocol)
+    } catch {
+      return false
+    }
+  }, 'Nhập đường link bắt đầu bằng https://.'),
+})
+export type MeetingValues = z.infer<typeof meetingSchema>
+
+// UC-TASK-03, UC-TASK-04. Người phụ trách, hạn để trống được.
+export const taskSchema = z.object({
+  title: z.string().trim().refine((value) => characters(value) >= 3 && characters(value) <= 200, 'Tên việc cần từ 3 đến 200 ký tự.'),
+  description: z.string().trim().max(2000, 'Mô tả tối đa 2000 ký tự.'),
+  assigneeId: z.string(),
+  dueAt: z.string(),
+  priority: z.enum(['LOW', 'MEDIUM', 'HIGH']),
+})
+export type TaskValues = z.infer<typeof taskSchema>

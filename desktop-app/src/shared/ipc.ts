@@ -10,7 +10,9 @@ import type {
   LoginParams,
   LoopbackAllowParams,
   NotifyParams,
+  QuitGuardParams,
   RegisterParams,
+  SaveFileParams,
   TrayUnreadParams,
 } from './ipc-schemas'
 
@@ -21,7 +23,9 @@ export type {
   LoginParams,
   LoopbackAllowParams,
   NotifyParams,
+  QuitGuardParams,
   RegisterParams,
+  SaveFileParams,
   TrayUnreadParams,
 }
 
@@ -37,6 +41,8 @@ export const IPC = {
   linkOpen: 'link:open',
   pickRecording: 'file:pick-recording',
   readPart: 'file:read-part',
+  fileSave: 'file:save',
+  quitGuard: 'app:quit-guard',
   captureLoopbackAllow: 'capture:loopback-allow',
   focusStart: 'focus:start',
   focusStop: 'focus:stop',
@@ -171,9 +177,17 @@ export type RecordingFile = { fileId: string; name: string; sizeBytes: number }
 export interface MeetmateFileApi {
   pickRecording(): Promise<IpcResult<RecordingFile | null>>
   readPart(params: import('./ipc-schemas').ReadPartParams): Promise<IpcResult<ArrayBuffer>>
+  /** Mở hộp thoại lưu file của Windows (UC-SUM-06 bước 3). `saved` sai khi người dùng đóng hộp thoại. */
+  save(params: SaveFileParams): Promise<IpcResult<{ saved: boolean }>>
+}
+
+/** Nhóm `app`: báo main đang trong cuộc họp để hỏi lại khi thoát hẳn. */
+export interface MeetmateAppApi {
+  setQuitGuard(params: QuitGuardParams): Promise<void>
 }
 
 export interface MeetmateApi {
+  app: MeetmateAppApi
   file: MeetmateFileApi
   auth: MeetmateAuthApi
   notify: MeetmateNotifyApi

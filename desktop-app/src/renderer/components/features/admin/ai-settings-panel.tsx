@@ -32,8 +32,8 @@ function Connection({ mode, result, test }: {
   return <div className="flex flex-wrap items-center justify-between gap-2">
     <span role="status" className={result && !result.ok ? 'text-sm text-destructive' : 'text-sm text-muted-foreground'}>
       {!result ? 'Chưa gọi thử' : result.ok ? 'Kết nối thành công' : 'Lỗi kết nối'}
-      {result?.latencyMs != null && ' · ' + result.latencyMs + ' ms'}
-      {result?.errorCode && ' · ' + result.errorCode}
+      {result?.latencyMs != null && ', ' + result.latencyMs + ' ms'}
+      {result?.errorCode && ', ' + result.errorCode}
     </span>
     <Button type="button" variant="outline" size="sm" onClick={test}
       aria-label={'Gọi thử ' + LLM_MODE_LABELS[mode]}>Gọi thử</Button>

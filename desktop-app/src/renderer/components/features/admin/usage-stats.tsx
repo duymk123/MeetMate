@@ -32,7 +32,7 @@ function Panel<K extends StatsResource>({ resource, period, title, icon: Icon, c
     retry: false,
   })
   return (
-    <section aria-label={title} className="space-y-3 rounded-xl border bg-card p-4 text-card-foreground shadow-sm">
+    <section aria-label={title} className="space-y-3 rounded-lg border bg-card p-5 text-card-foreground">
       <h3 className="flex items-center gap-2 font-semibold">
         <Icon aria-hidden="true" className="size-4 text-primary" />{title}
       </h3>

@@ -45,9 +45,9 @@ export function RegisterPage() {
   }
 
   return (
-    <div className="space-y-6 rounded-lg border bg-card p-6 shadow-sm">
+    <div className="space-y-6 rounded-lg border bg-card p-7">
       <div className="space-y-1">
-        <h1 className="text-xl font-semibold tracking-tight">Tạo tài khoản</h1>
+        <h1 className="text-2xl font-semibold">Tạo tài khoản</h1>
         <p className="text-sm text-muted-foreground">{STEP_TITLES[step.name]}</p>
       </div>
 

@@ -1,11 +1,25 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
+@import '@fontsource/be-vietnam-pro/400.css';
+@import '@fontsource/be-vietnam-pro/500.css';
+@import '@fontsource/be-vietnam-pro/600.css';
+@import '@fontsource/be-vietnam-pro/700.css';
 
-/* Token màu khai bằng CSS variables (mục 17.5 COMMON-ARCHITECTURE). Component dùng lớp như bg-primary, không rải mã màu. */
+/* Giao diện lấy ý từ quyển vở ghi: mực bút bi xanh, giấy trắng, đường lề đỏ ngăn mốc giờ với nội dung (lớp `sheet`),
+   bút dạ quang cho đoạn khớp tìm kiếm, thanh bên là bìa vở. Đỏ chỉ dùng cho lề, đang ghi âm và thao tác nguy hiểm.
+
+   Token màu khai bằng CSS variables (mục 17.5 COMMON-ARCHITECTURE). Component dùng lớp như bg-primary, không rải mã màu. */
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  --font-sans: 'Be Vietnam Pro', 'Segoe UI', sans-serif;
+  --color-margin-line: var(--margin-line);
+  --color-live: var(--live);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-highlight: var(--highlight);
+  --color-highlight-foreground: var(--highlight-foreground);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -39,62 +53,74 @@
 }
 
 :root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --radius: 0.5rem;
+  --background: #f3f5fa;
+  --foreground: #18233f;
+  --card: #ffffff;
+  --card-foreground: #18233f;
+  --popover: #ffffff;
+  --popover-foreground: #18233f;
+  --primary: #1f45b0;
+  --primary-foreground: #ffffff;
+  --secondary: #e6ebf7;
+  --secondary-foreground: #22356f;
+  --muted: #ebeff7;
+  --muted-foreground: #55617f;
+  --accent: #e3e9f8;
+  --accent-foreground: #1b2f6e;
+  --destructive: #c22a40;
+  --border: #d5ddec;
+  --input: #b9c5dc;
+  --ring: #5f82dd;
+  --margin-line: #e58a96;
+  --live: #c8283f;
+  --success: #1a7350;
+  --warning: #8f5a00;
+  --highlight: #ffe978;
+  --highlight-foreground: #18233f;
+  --sidebar: #1c2e68;
+  --sidebar-foreground: #dbe3f8;
+  --sidebar-primary: #ffffff;
+  --sidebar-primary-foreground: #1c2e68;
+  --sidebar-accent: #2b4084;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #33488d;
+  --sidebar-ring: #9db3ee;
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --background: #111a31;
+  --foreground: #e6ebf8;
+  --card: #18233f;
+  --card-foreground: #e6ebf8;
+  --popover: #1c2849;
+  --popover-foreground: #e6ebf8;
+  --primary: #8aa6f2;
+  --primary-foreground: #111a31;
+  --secondary: #243257;
+  --secondary-foreground: #dbe3f8;
+  --muted: #202c4d;
+  --muted-foreground: #9eabca;
+  --accent: #283863;
+  --accent-foreground: #e6ebf8;
+  --destructive: #f07485;
+  --border: #2c3a62;
+  --input: #3d4d7d;
+  --ring: #8aa6f2;
+  --margin-line: #a04a59;
+  --live: #f07485;
+  --success: #67c9a0;
+  --warning: #e5b45c;
+  --highlight: #75641a;
+  --highlight-foreground: #fff6cf;
+  --sidebar: #0d1530;
+  --sidebar-foreground: #c6d1ee;
+  --sidebar-primary: #ffffff;
+  --sidebar-primary-foreground: #0d1530;
+  --sidebar-accent: #1f2d57;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #26345f;
+  --sidebar-ring: #8aa6f2;
 }
 
 @layer base {
@@ -102,7 +128,46 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground antialiased;
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  h1 {
+    letter-spacing: -0.02em;
+  }
+}
+
+/* Trang vở: cột lề bên trái giữ mốc giờ, đường đỏ, rồi tới nội dung. Mỗi dòng là một `sheet-row` có hai phần tử con. */
+@layer components {
+  .sheet {
+    --sheet-margin: 6rem;
+    position: relative;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: linear-gradient(var(--margin-line), var(--margin-line)) calc(var(--sheet-margin) - 1px) 0 / 1px 100%
+      no-repeat var(--card);
+  }
+  .sheet-row {
+    display: grid;
+    grid-template-columns: var(--sheet-margin) minmax(0, 1fr);
+  }
+  .sheet-row + .sheet-row {
+    border-top: 1px solid var(--border);
+  }
+  .sheet-row > :first-child {
+    padding: 0.875rem 0.75rem;
+    text-align: right;
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted-foreground);
+  }
+  .sheet-row > :last-child {
+    min-width: 0;
+    padding: 0.875rem 1.125rem;
   }
 }
 

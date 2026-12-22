@@ -61,7 +61,8 @@ afterEach(() => {
 
 function open() {
   render(<Providers><MemoryRouter initialEntries={['/meetings/m?segmentId=s2']}>
-    <Routes><Route path="/meetings/:meetingId" element={<ReviewPage />} /></Routes>
+    <Routes><Route path="/meetings/:meetingId" element={<ReviewPage />} />
+      <Route path="/meetings/:meetingId/lobby" element={<p>Phòng chờ</p>} /></Routes>
   </MemoryRouter></Providers>)
 }
 
@@ -149,11 +150,11 @@ it.each(['NOT_FOUND', 'TRANSCRIPT_EXPIRED'])('không hiện nội dung khi gặp
   expect(screen.queryByText('Câu đầu')).toBeNull()
 })
 
-it('cuộc họp đang diễn ra chỉ mở liên kết trực tiếp', async () => {
+it('cuộc họp đang diễn ra thì mở phòng chờ, không tải phiên âm', async () => {
   status = 'LIVE'
   open()
-  expect(await screen.findByRole('link')).toHaveAttribute('href', '/meetings/m/live')
-  expect(get).toHaveBeenCalledTimes(1)
+  expect(await screen.findByText('Phòng chờ')).toBeInTheDocument()
+  expect(get.mock.calls.every(([url]) => url.pathname === '/api/v1/meetings/m')).toBe(true)
 })
 
 function hostReview(conflict = false, draft = true) {

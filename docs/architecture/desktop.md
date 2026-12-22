@@ -177,7 +177,7 @@ api client (`src/renderer/lib/api/client.ts`) theo mục 17.2 COMMON-ARCHITECTUR
 | Base URL | `NEXT_PUBLIC_API_BASE_URL` | `import.meta.env.VITE_API_BASE_URL` |
 | Làm mới token | `POST /auth/refresh` có cookie | `window.meetmate.auth.accessToken()` qua IPC |
 | `credentials` | `include` | `omit`, không dùng cookie |
-| `X-Client-Version` | Không có | Main gửi trên `/auth/desktop/*`. CORS của Gateway đã cho header này (NEN-GW-04), renderer chưa gửi |
+| `X-Client-Version` | Không có | Main gửi trên `/auth/desktop/*`, renderer gửi trên mọi request. CORS của Gateway cho header này (NEN-GW-04) |
 
 Route dùng React Router (C10), tổ chức theo `src/renderer/app/`. Các quy tắc còn lại của mục 17 giữ nguyên: `endpoints.ts` khớp OpenAPI, `adapters.ts`, hook TanStack Query, bảng lỗi theo `code`, `Idempotency-Key` sinh một lần cho mỗi thao tác.
 
@@ -340,13 +340,13 @@ src/
 | Mục | Giá trị |
 |---|---|
 | Công cụ | electron-vite build, electron-builder đóng gói |
-| Bộ cài | NSIS cho Windows x64, cài theo người dùng (không cần quyền admin) |
+| Bộ cài | NSIS cho Windows x64, cài theo người dùng (không cần quyền admin). `npm run dist` tạo `release/MeetMate-Setup-<phiên bản>.exe`. Địa chỉ Gateway lấy từ `VITE_API_BASE_URL` lúc build, mặc định `http://localhost:8080` |
 | `appId` | `vn.meetmate.desktop` |
 | Ký số | Chưa có chứng chỉ ở giai đoạn đầu. Windows SmartScreen sẽ cảnh báo khi cài; tài liệu cài đặt ghi cách bỏ qua |
 | Model MediaPipe | File ở `desktop-app/resources/`, Vite chép vào `out/renderer/assets` cùng file WASM, không tải lúc chạy. Bản cài nặng thêm khoảng 15 MB |
 | Module native đọc cửa sổ | `koffi`, có sẵn bản dựng Node-API cho Windows x64 nên không build lại theo phiên bản Electron, máy dev không cần Visual Studio. `electron-builder` tự để `koffi.node` ở `app.asar.unpacked` |
-| Cập nhật | `electron-updater` với provider GitHub Releases của repo. Kiểm lúc khởi động và mỗi 6 giờ. Tải nền, hỏi người dùng cài khi không ở trong cuộc họp |
-| Phiên bản | SemVer, lấy từ `package.json`. Ghi vào header `X-Client-Version` để server log được. Hiện main đã gửi; renderer chưa gửi, CORS của Gateway đã cho phép (mục "Gọi REST") |
+| Cập nhật | `electron-updater` với provider GitHub Releases của repo. Kiểm lúc khởi động và mỗi 6 giờ. Tải nền, hỏi người dùng cài khi không ở trong cuộc họp (`src/main/updater.ts`). Phát hành: tạo Release có tag `v<phiên bản>` và tải lên file `.exe`, `.exe.blockmap`, `latest.yml` trong `release/` |
+| Phiên bản | SemVer, lấy từ `package.json`. Ghi vào header `X-Client-Version` để server log được. Cả main và renderer đều gửi (mục "Gọi REST") |
 
 Bản cập nhật chưa ký vẫn tải được nhưng `electron-updater` không kiểm được chữ ký. Khi nhóm có chứng chỉ, bật kiểm `publisherName`.
 

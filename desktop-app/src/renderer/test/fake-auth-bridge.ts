@@ -3,8 +3,10 @@ import type {
   ForegroundSample,
   IdleSample,
   LinkOpen,
+  MeetmateAppApi,
   MeetmateAuthApi,
   MeetmateCaptureApi,
+  MeetmateFileApi,
   MeetmateFocusApi,
   MeetmateNotifyApi,
   MeetmateTrayApi,
@@ -74,12 +76,20 @@ export function installFakeAuthBridge() {
       }
     },
   } satisfies MeetmateFocusApi
+  const file = {
+    pickRecording: vi.fn<MeetmateFileApi['pickRecording']>(async () => ({ ok: true, value: null })),
+    readPart: vi.fn<MeetmateFileApi['readPart']>(async () => ({ ok: true, value: new ArrayBuffer(0) })),
+    save: vi.fn<MeetmateFileApi['save']>(async () => ({ ok: true, value: { saved: true } })),
+  }
+  const app = { setQuitGuard: vi.fn<MeetmateAppApi['setQuitGuard']>(async () => undefined) }
   Object.defineProperty(window, 'meetmate', {
-    value: { auth: bridge, notify, tray, link, capture, focus },
+    value: { auth: bridge, notify, tray, link, capture, focus, file, app },
     configurable: true,
   })
   return {
     bridge,
+    file,
+    app,
     notify,
     tray,
     capture,

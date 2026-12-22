@@ -10,10 +10,10 @@ export function WarningItem({ warning, children }: { warning: WarningDto; childr
   const signal = SIGNAL_LABELS[warning.signal]
   const app = warningApp(warning)
   return (
-    <article aria-label={`${signal} lúc ${formatClockTime(warning.startedAt)}`} className="space-y-3 rounded-lg border p-4">
+    <article aria-label={`${signal} lúc ${formatClockTime(warning.startedAt)}`} className="space-y-3 rounded-lg border bg-card p-4">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-medium">
-          {signal}{app && <span className="text-muted-foreground"> · {app}</span>}
+          {signal}{app && <span className="text-muted-foreground"> ({app})</span>}
         </h3>
         <Badge variant={warning.status === 'RAISED' ? 'default' : 'secondary'}>{WARNING_STATUS_LABELS[warning.status]}</Badge>
       </header>

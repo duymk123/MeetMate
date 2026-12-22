@@ -4,6 +4,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, expect, it, vi } from 'vitest'
 import { Providers } from '@/app/providers'
 import { routes } from '@/app/routes'
+import { confirmer } from '@/lib/confirmer'
 import { session } from '@/lib/auth/session'
 import type { TeamDetail } from '@/lib/api/teams'
 import { signInAs, TEST_USERS } from '@/test/users'
@@ -50,12 +51,12 @@ function openTeam(role: TeamDetail['myRole'], leaveResponse?: () => Response) {
 
 it('thành viên xác nhận rồi rời nhóm và quay về danh sách nhóm', async () => {
   const { user, writes, router } = openTeam('MEMBER')
-  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+  const confirm = vi.spyOn(confirmer, 'ask').mockResolvedValueOnce(false).mockResolvedValueOnce(true)
   const leave = await screen.findByRole('button', { name: 'Rời nhóm' })
   await user.click(leave)
   expect(writes).toEqual([])
-  expect(confirm).toHaveBeenCalledWith(expect.stringContaining('mất quyền xem dữ liệu của nhóm'))
-  expect(confirm).toHaveBeenCalledWith(expect.stringContaining('không còn người phụ trách'))
+  expect(confirm).toHaveBeenCalledWith(expect.stringContaining('mất quyền xem dữ liệu của nhóm'), expect.anything())
+  expect(confirm).toHaveBeenCalledWith(expect.stringContaining('không còn người phụ trách'), expect.anything())
   await user.click(leave)
   expect(await screen.findByRole('heading', { name: 'Danh sách nhóm' })).toBeInTheDocument()
   expect(router.state.location.pathname).toBe('/teams')
@@ -66,7 +67,7 @@ it('thành viên xác nhận rồi rời nhóm và quay về danh sách nhóm', 
 
 it('trưởng nhóm được nhắc chuyển quyền trước, không gửi yêu cầu', async () => {
   const { user, writes } = openTeam('OWNER')
-  const confirm = vi.spyOn(window, 'confirm')
+  const confirm = vi.spyOn(confirmer, 'ask')
   await user.click(await screen.findByRole('button', { name: 'Rời nhóm' }))
   expect(await screen.findByRole('status')).toHaveTextContent('Hãy chuyển quyền trưởng nhóm cho một thành viên trước khi rời nhóm')
   expect(confirm).not.toHaveBeenCalled()
@@ -76,7 +77,7 @@ it('trưởng nhóm được nhắc chuyển quyền trước, không gửi yêu
 it('vai trò đổi trên server thì báo OWNER_CANNOT_LEAVE và ở lại SCR-06', async () => {
   const { user, router } = openTeam('MEMBER', () =>
     Response.json({ code: 'OWNER_CANNOT_LEAVE', message: 'x' }, { status: 409 }))
-  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  vi.spyOn(confirmer, 'ask').mockResolvedValue(true)
   await user.click(await screen.findByRole('button', { name: 'Rời nhóm' }))
   expect(await screen.findByText(/Hãy chuyển quyền trưởng nhóm cho một thành viên/)).toBeInTheDocument()
   expect(router.state.location.pathname).toBe('/teams/group')

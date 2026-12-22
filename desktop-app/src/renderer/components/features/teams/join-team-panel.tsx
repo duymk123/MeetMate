@@ -10,6 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { myInvitations } from '@/lib/api/invitations'
 import type { TeamDetail } from '@/lib/api/teams'
 import { useSession } from '@/hooks/use-api'
+import { confirmer } from '@/lib/confirmer'
 
 const codeForm = z.object({
   code: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{8}$/, 'Mã mời gồm 8 chữ cái hoặc chữ số.'),
@@ -49,37 +50,38 @@ export function JoinTeamPanel({ onJoined }: { onJoined: (team: TeamDetail) => vo
   }
 
   return (
-    <section className="space-y-4">
-      <h2 className="text-lg font-semibold">Lời mời của tôi</h2>
+    <section className="space-y-4 rounded-lg border bg-card p-5">
+      <h2 className="font-semibold">Lời mời của tôi</h2>
       {incoming.isPending && <Skeleton className="h-16" aria-label="Đang tải lời mời" />}
       {incoming.isError && <p role="alert">{incoming.error.message} <Button onClick={() => incoming.refetch()}>Tải lại lời mời</Button></p>}
-      {incoming.data?.length === 0 && <p className="text-muted-foreground">Bạn chưa có lời mời đang chờ.</p>}
-      {incoming.data && incoming.data.length > 0 && <ul className="divide-y rounded-lg border">
-        {incoming.data.map(item => <li key={item.invitationId} className="flex flex-wrap items-center justify-between gap-4 p-4">
+      {incoming.data?.length === 0 && <p className="text-sm text-muted-foreground">Bạn chưa có lời mời đang chờ.</p>}
+      {incoming.data && incoming.data.length > 0 && <ul className="divide-y">
+        {incoming.data.map(item => <li key={item.invitationId} className="flex flex-wrap items-center justify-between gap-3 py-3">
           <div>
             <strong>{item.teamName}</strong>
-            <p className="text-sm text-muted-foreground">{item.invitedByName} mời bạn · Hết hạn {new Date(item.expiresAt).toLocaleString('vi-VN')}</p>
+            <p className="text-sm text-muted-foreground">{item.invitedByName} mời bạn, hết hạn {new Date(item.expiresAt).toLocaleString('vi-VN')}</p>
           </div>
           <div className="flex gap-2">
-            <Button disabled={busy} onClick={() => respond(() => myInvitations.accept(item.invitationId))}>Chấp nhận</Button>
-            <Button variant="outline" disabled={busy} onClick={() => {
-              if (window.confirm('Từ chối lời mời vào ' + item.teamName + '?')) {
+            <Button size="sm" disabled={busy} onClick={() => respond(() => myInvitations.accept(item.invitationId))}>Chấp nhận</Button>
+            <Button size="sm" variant="outline" disabled={busy} onClick={async () => {
+              if (await confirmer.ask('Muốn vào nhóm sau này, bạn cần được mời lại hoặc có mã mời.',
+                { title: 'Từ chối lời mời vào ' + item.teamName + '?', confirmLabel: 'Từ chối' })) {
                 void respond(() => myInvitations.decline(item.invitationId))
               }
             }}>Từ chối</Button>
           </div>
         </li>)}
       </ul>}
-      <form className="max-w-md space-y-2" onSubmit={e => handleSubmit(({ code }) => respond(() => myInvitations.joinByCode(code)))(e)}>
+      <form className="space-y-2 border-t pt-4" onSubmit={e => handleSubmit(({ code }) => respond(() => myInvitations.joinByCode(code)))(e)}>
         <Label htmlFor="join-code">Mã mời nhóm</Label>
         <div className="flex gap-2">
           <Input id="join-code" maxLength={8} autoComplete="off" {...register('code')} aria-invalid={!!errors.code} />
           <Button type="submit" variant="outline" disabled={busy}>Tham gia bằng mã</Button>
         </div>
-        {errors.code && <p role="alert">{errors.code.message}</p>}
+        {errors.code && <p role="alert" className="text-sm text-destructive">{errors.code.message}</p>}
       </form>
-      {error && <p role="alert">{error}</p>}
-      {notice && <p role="status">{notice}</p>}
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {notice && <p role="status" className="text-sm">{notice}</p>}
     </section>
   )
 }

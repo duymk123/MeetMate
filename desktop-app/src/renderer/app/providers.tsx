@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Toaster } from 'sonner'
+import { ConfirmHost } from '@/components/features/shell/confirm-host'
 import { pruneUploads } from '@/lib/api/recordings'
 import { ApiError } from '@/lib/api/errors'
 import { session } from '@/lib/auth/session'
@@ -44,7 +45,8 @@ export function Providers({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
       {children}
-      <Toaster richColors closeButton position="top-right" />
+      <ConfirmHost />
+      <Toaster richColors closeButton position="bottom-right" />
     </QueryClientProvider>
   )
 }

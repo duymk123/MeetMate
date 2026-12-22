@@ -47,9 +47,9 @@ export function ForgotPasswordPage() {
   }
 
   return (
-    <div className="space-y-6 rounded-lg border bg-card p-6 shadow-sm">
+    <div className="space-y-6 rounded-lg border bg-card p-7">
       <div className="space-y-1">
-        <h1 className="text-xl font-semibold tracking-tight">Quên mật khẩu</h1>
+        <h1 className="text-2xl font-semibold">Quên mật khẩu</h1>
         <p className="text-sm text-muted-foreground">{STEP_TITLES[step.name]}</p>
       </div>
 

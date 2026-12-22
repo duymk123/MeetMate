@@ -1,16 +1,25 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { LiveFocusPanel } from '@/components/features/focus/live-focus-panel'
+import { BookmarksPanel } from '@/components/features/meeting/bookmarks-panel'
+import { MeetingStatusBadge } from '@/components/features/meeting/meeting-status-badge'
+import { PeopleList } from '@/components/features/meeting/people-list'
+import { MeetingClock, RoomControls } from '@/components/features/meeting/room-controls'
+import { PageHeader, Panel } from '@/components/features/shell/page-header'
+import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
+import { useMeeting } from '@/hooks/use-meeting'
+import type { MeetingDetail } from '@/lib/api/meetings'
+import { formatOffset as timestamp } from '@/lib/format'
+import { closeRoom, openRoom } from '@/lib/meeting/room'
 import { watchTranscript, type Line } from '@/lib/live/transcript'
 import { useSession } from '@/hooks/use-api'
 import { LiveMicrophone } from './live-microphone'
 
-function timestamp(ms: number) {
-  const sec = Math.floor(ms / 1000)
-  return [Math.floor(sec / 3600), Math.floor(sec / 60) % 60, sec % 60].map(v => String(v).padStart(2, '0')).join(':')
-}
-
-export function LiveTranscript({ meetingId }: { meetingId: string }) {
+/** `sendsAudio` sai: máy này không gửi âm thanh theo chế độ thu âm (UC-MEET-05 A2). */
+export function LiveTranscript({ meetingId, autoStart = false, sendsAudio = true }: {
+  meetingId: string; autoStart?: boolean; sendsAudio?: boolean
+}) {
   const session = useSession()
   const [lines, setLines] = useState<Map<string, Line>>(new Map())
   const [partial, setPartial] = useState<{ text: string; startMs: number } | null>(null)
@@ -47,36 +56,108 @@ export function LiveTranscript({ meetingId }: { meetingId: string }) {
       if (clear) { setDenied(true); setLines(new Map()); setPartial(null); setLagging(false); setDropped(false) }
     },
   }), [meetingId, session.user?.userId])
+  const end = useRef<HTMLDivElement>(null)
+  const count = lines.size
+  // Đang xem cuối trang thì cuộn theo câu mới; đã cuộn lên đọc lại thì để yên.
+  useEffect(() => {
+    const box = end.current?.closest('main')
+    if (box && box.scrollHeight - box.scrollTop - box.clientHeight < 240) end.current?.scrollIntoView?.({ block: 'end' })
+  }, [count, partial])
   const sorted = [...lines.values()].sort((a, b) => a.startMs - b.startMs || a.segmentId.localeCompare(b.segmentId))
   return (
-    <section aria-labelledby="live-transcript-heading" className="max-w-3xl space-y-4">
-      <h1 id="live-transcript-heading" className="text-2xl font-semibold">Phiên âm trực tiếp</h1>
-      {!denied && session.user && <LiveMicrophone meetingId={meetingId} userId={session.user.userId} />}
-      {status && <p role="status">{status}</p>}
-      {lagging && <p role="status">Phiên âm đang chậm</p>}
-      {dropped && <p role="status">Mất một phần âm thanh</p>}
-      {!status && sorted.length === 0 && !partial && <p>Chưa có đoạn phiên âm.</p>}
-      <ol aria-label="Các đoạn phiên âm" className="divide-y">
-        {sorted.map(line => <li key={line.segmentId} className="py-3">
-          <strong>{line.speakerName}</strong> <span className="text-sm text-muted-foreground">{timestamp(line.startMs)}</span>
-          <p>{line.text}</p>
-        </li>)}
-      </ol>
-      {partial && <p aria-label="Phiên âm tạm của bạn" className="text-muted-foreground">{partial.text}</p>}
+    <section aria-labelledby="live-transcript-heading" className="space-y-4">
+      {!denied && session.user && (sendsAudio
+        ? <LiveMicrophone meetingId={meetingId} userId={session.user.userId} autoStart={autoStart} />
+        : <p className="rounded-lg border bg-card p-4 text-sm">Máy của bạn không gửi âm thanh trong cuộc họp này, chỉ xem phiên âm.</p>)}
+      <h2 id="live-transcript-heading" className="text-lg font-semibold">Phiên âm trực tiếp</h2>
+      {status && <p role="status" className="text-sm text-muted-foreground">{status}</p>}
+      {lagging && <p role="status" className="text-sm text-warning">Phiên âm đang chậm</p>}
+      {dropped && <p role="status" className="text-sm text-warning">Mất một phần âm thanh</p>}
+      {!status && sorted.length === 0 && !partial && <p className="text-sm text-muted-foreground">Chưa có đoạn phiên âm.</p>}
+      {(sorted.length > 0 || partial) && <div className="sheet">
+        <ol aria-label="Các đoạn phiên âm">
+          {sorted.map(line => <li key={line.segmentId} className="sheet-row">
+            <span>{timestamp(line.startMs)}</span>
+            <div>
+              <strong className="text-sm font-semibold text-primary">{line.speakerName}</strong>
+              <p className="leading-relaxed">{line.text}</p>
+            </div>
+          </li>)}
+        </ol>
+        {partial && <div className="sheet-row border-t">
+          <span aria-hidden>{timestamp(partial.startMs)}</span>
+          <p aria-label="Phiên âm tạm của bạn" className="text-muted-foreground">{partial.text}</p>
+        </div>}
+      </div>}
+      <div ref={end} />
     </section>
   )
 }
 
+/** SCR-11 Phòng họp trực tiếp: phiên âm, mic, điều khiển của chủ trì, người trong phòng, đánh dấu, giám sát. */
 export function LiveTranscriptPage() {
   const { meetingId = '' } = useParams()
   const session = useSession()
-  return <div className="space-y-4">
-    <Link className="text-sm underline" to={'/meetings/' + encodeURIComponent(meetingId)}>
-      Chi tiết cuộc họp và bản phiên âm
-    </Link>
-    <div className="grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_17rem] xl:gap-8 xl:grid-cols-[minmax(0,1fr)_20rem]">
-      <div className="md:order-last"><LiveFocusPanel key={meetingId} meetingId={meetingId} /></div>
-      <LiveTranscript key={meetingId + '/' + session.user?.userId} meetingId={meetingId} />
+  // Khung giám sát (LiveFocusPanel) dùng chung khóa cache và tự hiện lỗi, nên ở đây lỗi chỉ ẩn phần điều khiển.
+  const meeting = useMeeting(meetingId).data
+  const userId = session.user?.userId ?? ''
+  const joined = meeting?.myStatus === 'JOINED'
+  const over = meeting?.status === 'ENDED' || meeting?.status === 'CANCELLED'
+  const title = meeting?.title ?? ''
+  const status = meeting?.status
+  useEffect(() => {
+    if (!status) return
+    if (joined && !over) openRoom({ meetingId, title, live: status === 'LIVE' })
+    else closeRoom(meetingId)
+  }, [joined, meetingId, over, status, title])
+  const me = meeting?.invitees?.find(person => person.userId === userId)
+  const sendsAudio = me?.sendsAudio !== false
+  const autoStart = joined && status === 'LIVE' && me?.sendsAudio === true && meeting?.consentRequired === false
+
+  if (over) return <MeetingOver meetingId={meetingId} title={title} cancelled={status === 'CANCELLED'} />
+  return <div className="space-y-5">
+    <PageHeader title={title || 'Phòng họp'}
+      badges={meeting && <><MeetingStatusBadge status={meeting.status} /><MeetingClock meeting={meeting} /></>}
+      description={meeting?.teamName}
+      actions={meeting && joined && <RoomControls meeting={meeting} />} />
+    {!meeting && <Skeleton className="h-9 w-80" aria-label="Đang tải phòng họp" />}
+    {meeting && <RoomNotice meeting={meeting} joined={joined} />}
+    <div className="grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_17rem] xl:grid-cols-[minmax(0,1fr)_20rem]">
+      <LiveTranscript key={meetingId + '/' + userId} meetingId={meetingId} autoStart={autoStart} sendsAudio={sendsAudio} />
+      <div className="space-y-5">
+        <div className="rounded-lg border bg-card p-5"><LiveFocusPanel key={meetingId} meetingId={meetingId} /></div>
+        {meeting?.invitees && <Panel title={'Trong phòng (' + meeting.invitees.filter(person => person.status === 'JOINED').length + ')'}>
+          <PeopleList people={meeting.invitees} live />
+        </Panel>}
+        {meeting && joined && status !== 'SCHEDULED' && <BookmarksPanel meetingId={meetingId} userId={userId} active={status === 'LIVE'} />}
+      </div>
     </div>
   </div>
+}
+
+function RoomNotice({ meeting, joined }: { meeting: MeetingDetail; joined: boolean }) {
+  const box = 'flex flex-wrap items-center gap-3 rounded-lg p-4 text-sm'
+  if (!joined || meeting.consentRequired) return <div role="status" className={box + ' bg-warning/12'}>
+    <p className="mr-auto">{joined ? 'Điều khoản vừa thay đổi, bạn cần đồng ý lại để tiếp tục gửi âm thanh.' : 'Bạn chưa ở trong phòng này nên giọng của bạn không được ghi.'}</p>
+    <Button asChild size="sm"><Link to={'/meetings/' + encodeURIComponent(meeting.meetingId) + '/lobby'}>{joined ? 'Đọc điều khoản' : 'Vào phòng'}</Link></Button>
+  </div>
+  if (meeting.status === 'SCHEDULED') return <p role="status" className={box + ' bg-primary/10'}>
+    {meeting.myRole === 'HOST' ? 'Chưa ghi âm. Bấm "Bắt đầu" khi mọi người đã sẵn sàng.' : 'Đang chờ chủ trì bắt đầu. MeetMate chưa ghi âm.'}
+  </p>
+  if (meeting.status === 'PAUSED') return <p role="status" className={box + ' bg-warning/12'}>Đang tạm dừng ghi âm. Lời nói lúc này không được ghi lại.</p>
+  return null
+}
+
+function MeetingOver({ meetingId, title, cancelled }: { meetingId: string; title: string; cancelled: boolean }) {
+  const path = '/meetings/' + encodeURIComponent(meetingId)
+  return <section className="mx-auto max-w-2xl space-y-5 pt-10">
+    <PageHeader title={cancelled ? 'Cuộc họp đã bị hủy' : 'Cuộc họp đã kết thúc'} description={title} />
+    {cancelled ? <Button asChild variant="outline"><Link to="/meetings">Về danh sách cuộc họp</Link></Button> : <>
+      <p>Ghi âm và giám sát đã dừng. AI đang tạo biên bản. Chủ trì sẽ nhận thông báo khi bản nháp sẵn sàng, bạn có thể làm việc khác trong lúc chờ.</p>
+      <div className="flex flex-wrap gap-2">
+        <Button asChild><Link to={path + '/minutes'}>Xem tiến độ biên bản</Link></Button>
+        <Button asChild variant="outline"><Link to={path}>Xem phiên âm</Link></Button>
+      </div>
+    </>}
+  </section>
 }

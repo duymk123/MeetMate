@@ -12,6 +12,7 @@ import {
   SAVED_FOR_NEW_MEETINGS, teamSettings, type LlmMode, type TeamSettings, type UpdateTeamSettings,
 } from '@/lib/api/team-settings'
 import type { TeamDetail } from '@/lib/api/teams'
+import { confirmer } from '@/lib/confirmer'
 
 const MODES: { value: LlmMode; label: string; hint: string }[] = [
   {
@@ -60,9 +61,9 @@ function SettingsEditor({ team, saved, modes }: { team: TeamDetail; saved: TeamS
       transcriptDays < saved.transcriptRetentionDays && 'phiên âm',
       (minutesDays ?? Infinity) < (savedMinutes ?? Infinity) && 'biên bản',
     ].filter(Boolean)
-    if (shorter.length > 0 && !window.confirm(
-      `Bạn đang giảm thời gian lưu. Cuộc họp tạo sau khi lưu sẽ bị xóa ${shorter.join(' và ')} sớm hơn. `
-      + 'Cuộc họp đã tạo giữ thời gian lưu cũ. Tiếp tục lưu?')) return
+    if (shorter.length > 0 && !await confirmer.ask(
+      `Cuộc họp tạo sau khi lưu sẽ bị xóa ${shorter.join(' và ')} sớm hơn. `
+      + 'Cuộc họp đã tạo giữ thời gian lưu cũ.', { title: 'Giảm thời gian lưu?', confirmLabel: 'Lưu', destructive: true })) return
     const body: UpdateTeamSettings = {
       llmMode, transcriptRetentionDays: transcriptDays, minutesRetentionDays: minutesDays, version: saved.version,
     }

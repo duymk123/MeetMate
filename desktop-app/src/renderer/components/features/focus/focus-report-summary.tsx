@@ -8,7 +8,7 @@ const SIGNALS = Object.keys(SIGNAL_LABELS) as SignalType[]
 export function FocusReportSummary({ report }: { report: ParticipantReportDto }) {
   const counted = SIGNALS.filter((signal) => report.warningCounts[signal])
   return (
-    <section aria-label="Báo cáo" className="space-y-4 rounded-lg border p-4">
+    <section aria-label="Báo cáo" className="space-y-4 rounded-lg border bg-card p-5">
       <dl className="grid grid-cols-3 gap-4">
         <div>
           <dt className="text-sm text-muted-foreground">Thời gian tập trung</dt>

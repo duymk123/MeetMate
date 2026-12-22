@@ -5,7 +5,7 @@ import { ApiError, toApiError, type ErrorMessages } from './errors'
 
 // API client duy nhất của renderer (DA-3), theo mục 17.2 COMMON-ARCHITECTURE với ba điểm khác của desktop
 // (mục "Gọi REST" của desktop.md): base URL từ VITE_API_BASE_URL, token lấy qua IPC, `credentials: 'omit'`.
-// Header X-Client-Version chưa gửi từ renderer vì CORS của Gateway chưa cho phép (chờ NEN-GW-04).
+// Header X-Client-Version lấy từ package.json lúc build (mục "Đóng gói và cập nhật" của desktop.md).
 
 const PREFIX = '/api/v1'
 
@@ -21,7 +21,10 @@ export interface RequestOptions {
   method?: string
   /** Object thì gửi JSON; chuỗi, FormData, Blob gửi nguyên. */
   body?: unknown
-  query?: Record<string, string | number | boolean | null | undefined>
+  /** Mảng thì lặp tham số: `status=LIVE&status=PAUSED`. */
+  query?: Record<string, string | number | boolean | readonly string[] | null | undefined>
+  /** 'blob' cho endpoint trả file (xuất biên bản). Mặc định đọc JSON. */
+  responseType?: 'json' | 'blob'
   headers?: HeadersInit
   /** false cho endpoint `security: []` (đăng ký, OTP, quên mật khẩu): không gắn token. */
   auth?: boolean
@@ -35,7 +38,8 @@ export interface RequestOptions {
 function buildUrl(path: string, query: RequestOptions['query']): URL {
   const url = new URL(PREFIX + path, import.meta.env.VITE_API_BASE_URL)
   for (const [key, value] of Object.entries(query ?? {})) {
-    if (value !== undefined && value !== null) url.searchParams.set(key, String(value))
+    if (Array.isArray(value)) value.forEach((item) => url.searchParams.append(key, String(item)))
+    else if (value !== undefined && value !== null) url.searchParams.set(key, String(value))
   }
   return url
 }
@@ -85,7 +89,8 @@ async function send(url: URL, init: RequestInit, token: string | null, options: 
 export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const auth = options.auth !== false
   const headers = new Headers(options.headers)
-  if (!headers.has('Accept')) headers.set('Accept', 'application/json')
+  if (!headers.has('Accept')) headers.set('Accept', options.responseType === 'blob' ? '*/*' : 'application/json')
+  if (import.meta.env.VITE_APP_VERSION) headers.set('X-Client-Version', import.meta.env.VITE_APP_VERSION)
   const init: RequestInit = {
     method: options.method ?? 'GET',
     headers,
@@ -118,6 +123,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
 
   if (!response.ok) throw await toApiError(response, options.errorMessages)
   if (response.status === 204) return undefined as T
+  if (options.responseType === 'blob') return (await response.blob()) as T
   const text = await response.text()
   return (text ? JSON.parse(text) : undefined) as T
 }

@@ -8,6 +8,7 @@ import { session } from '@/lib/auth/session'
 import type { TeamDetail } from '@/lib/api/teams'
 import type { TeamMember } from '@/lib/api/team-members'
 import { signInAs, TEST_USERS } from '@/test/users'
+import { confirmer } from '@/lib/confirmer'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -34,6 +35,7 @@ function openTeam(role: TeamDetail['myRole']) {
     if (url.pathname === path + '/members') return Response.json(roster)
     // Khung app tải số thông báo chưa đọc của mọi người dùng đã đăng nhập.
     if (url.pathname === '/api/v1/notifications/unread-count') return Response.json({ unread: 0 })
+    if (url.pathname === '/api/v1/meetings') return Response.json({ content: [], page: { number: 0, size: 10, totalElements: 0, totalPages: 0 } })
     writes.push(opts.method + ' ' + url.pathname)
     if (opts.method === 'DELETE' && url.pathname === path + '/members/member') {
       roster = roster.filter(member => member.userId !== 'member')
@@ -64,12 +66,12 @@ it('thành viên xem danh sách và không thấy thao tác quản trị', async
 
 it('yêu cầu xác nhận và chỉ xóa sau khi trưởng nhóm đồng ý', async () => {
   const { user, writes } = openTeam('OWNER')
-  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+  const confirm = vi.spyOn(confirmer, 'ask').mockResolvedValueOnce(false).mockResolvedValueOnce(true)
   const remove = await screen.findByRole('button', { name: 'Xóa Hà khỏi nhóm' })
   expect(screen.queryByRole('button', { name: 'Xóa Nam khỏi nhóm' })).not.toBeInTheDocument()
   await user.click(remove)
   expect(writes).toEqual([])
-  expect(confirm).toHaveBeenCalledWith(expect.stringContaining('mất quyền xem dữ liệu nhóm'))
+  expect(confirm).toHaveBeenCalledWith(expect.stringContaining('mất quyền xem dữ liệu nhóm'), expect.anything())
   await user.click(remove)
   await waitFor(() => expect(screen.queryByText('Hà')).not.toBeInTheDocument())
   expect(await screen.findByText(/1\/50 thành viên/)).toBeInTheDocument()
@@ -78,7 +80,7 @@ it('yêu cầu xác nhận và chỉ xóa sau khi trưởng nhóm đồng ý', a
 
 it('chuyển quyền cập nhật vai trò và ẩn ngay các nút quản lý của chủ cũ', async () => {
   const { user, writes } = openTeam('OWNER')
-  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  vi.spyOn(confirmer, 'ask').mockResolvedValue(true)
   await user.click(await screen.findByRole('button', { name: 'Chuyển quyền trưởng nhóm cho Hà' }))
   expect(await screen.findByText('Vai trò của bạn: Thành viên')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /Xóa|Chuyển quyền|Mời thành viên/ })).not.toBeInTheDocument()

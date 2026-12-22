@@ -1,6 +1,9 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { Focus } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { PageHeader } from '@/components/features/shell/page-header'
+import { EmptyState, LoadError } from '@/components/features/shell/states'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { focusApi, focusKeys, type MyFocusMeeting } from '@/lib/api/focus'
@@ -16,23 +19,16 @@ export function MyFocusPage() {
   })
   const totalPages = Math.max(meetings.data?.page.totalPages ?? 1, 1)
   return (
-    <section className="max-w-3xl space-y-5">
-      <header className="space-y-1">
-        <h1 className="text-2xl font-semibold">Dữ liệu tập trung của tôi</h1>
-        <p className="text-sm text-muted-foreground">
-          Chỉ bạn và chủ trì cuộc họp xem được. Dữ liệu từng người bị xóa khi hết hạn giải trình và hạn xử lý.
-        </p>
-      </header>
+    <section className="mx-auto max-w-4xl space-y-6">
+      <PageHeader title="Dữ liệu tập trung của tôi"
+        description="Chỉ bạn và chủ trì cuộc họp xem được. Dữ liệu từng người bị xóa khi hết hạn giải trình và hạn xử lý." />
       {meetings.isPending && <Skeleton className="h-20" aria-label="Đang tải danh sách cuộc họp" />}
       {meetings.isError && (
-        <div role="alert" className="space-y-2">
-          <p>{meetings.error.message}</p>
-          <Button onClick={() => void meetings.refetch()}>Thử lại</Button>
-        </div>
+        <LoadError error={meetings.error} onRetry={() => void meetings.refetch()} />
       )}
-      {meetings.data?.content.length === 0 && <p>Chưa có cuộc họp nào còn dữ liệu giám sát của bạn.</p>}
+      {meetings.data?.content.length === 0 && <EmptyState icon={Focus} title="Chưa có cuộc họp nào còn dữ liệu giám sát của bạn." />}
       {meetings.data && meetings.data.content.length > 0 && (
-        <ul className="divide-y rounded-lg border">
+        <ul className="divide-y overflow-hidden rounded-lg border bg-card">
           {meetings.data.content.map((meeting) => <li key={meeting.meetingId}><MeetingRow meeting={meeting} /></li>)}
         </ul>
       )}
@@ -52,7 +48,7 @@ export function MyFocusPage() {
 function MeetingRow({ meeting }: { meeting: MyFocusMeeting }) {
   return (
     <Link to={'/focus/me/' + encodeURIComponent(meeting.meetingId)}
-      className="flex items-center justify-between gap-4 p-4 hover:bg-muted">
+      className="flex items-center justify-between gap-4 px-5 py-4 hover:bg-accent">
       <span>
         <strong>{meeting.meetingTitle}</strong>
         <span className="block text-sm text-muted-foreground">

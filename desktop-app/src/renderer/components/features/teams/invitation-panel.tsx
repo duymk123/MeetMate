@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { teamInvitations, type InviteCode, type InviteResult } from '@/lib/api/invitations'
+import { confirmer } from '@/lib/confirmer'
 
 const emailAddress = z.email().max(254)
 const emailForm = z.object({
@@ -73,28 +74,30 @@ export function InvitationPanel({ teamId }: { teamId: string }) {
       }))(event)}>
         <Label htmlFor="invite-emails">Email người được mời</Label>
         <textarea id="invite-emails" rows={3} aria-invalid={!!errors.addresses} {...register('addresses')}
-          className="w-full rounded-md border bg-background p-2" placeholder="Mỗi email cách nhau bằng dấu phẩy hoặc xuống dòng" />
+          className="w-full rounded-md border border-input bg-card p-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50" placeholder="Mỗi email cách nhau bằng dấu phẩy hoặc xuống dòng" />
         {errors.addresses && <p role="alert">{errors.addresses.message || 'Kiểm tra từng địa chỉ email trong danh sách.'}</p>}
         <Button type="submit" disabled={busy}>Gửi lời mời</Button>
       </form>
       {results.length > 0 && <ul aria-label="Kết quả gửi lời mời" aria-live="polite">
-        {results.map((item, index) => <li key={index}>{item.email} · {outcomes[item.outcome]}</li>)}
+        {results.map((item, index) => <li key={index}>{item.email}: {outcomes[item.outcome]}</li>)}
       </ul>}
       <div className="space-y-2">
         <h2 className="font-semibold">Mã mời nhóm</h2>
         {code && <div className="flex flex-wrap items-center gap-2">
-          <input ref={codeField} aria-label="Mã mời" readOnly value={code.code} className="w-28 rounded border p-2 font-mono" />
+          <input ref={codeField} aria-label="Mã mời" readOnly value={code.code} className="w-32 rounded-md border border-input bg-card p-2 text-center font-semibold tracking-widest" />
           <Button variant="outline" onClick={copyCode}>Sao chép</Button>
           <span>Hết hạn {expiry(code.expiresAt)}</span>
         </div>}
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" disabled={busy} onClick={() => {
-            if (window.confirm('Tạo mã mới sẽ thay thế mã đang dùng. Tiếp tục?')) {
+          <Button variant="outline" disabled={busy} onClick={async () => {
+            if (await confirmer.ask('Nếu nhóm đang có mã mời, mã đó ngừng dùng được.',
+              { title: 'Tạo mã mời mới?', confirmLabel: 'Tạo mã' })) {
               void change(async () => { setCode(await api.generate()) })
             }
           }}>Tạo mã mời mới</Button>
-          <Button variant="outline" disabled={busy} onClick={() => {
-            if (window.confirm('Tắt mã mời đang dùng của nhóm?')) void change(async () => {
+          <Button variant="outline" disabled={busy} onClick={async () => {
+            if (await confirmer.ask('Không ai vào nhóm bằng mã này được nữa. Lời mời qua email vẫn còn.',
+              { title: 'Tắt mã mời của nhóm?', confirmLabel: 'Tắt mã' })) void change(async () => {
               await api.disable()
               setCode(null)
               setMessage('Đã tắt mã mời.')
@@ -110,12 +113,13 @@ export function InvitationPanel({ teamId }: { teamId: string }) {
         {list.data && <ul className="divide-y">{list.data.map(item => {
           const status = item.status
           return <li key={item.invitationId} className="flex flex-wrap items-center justify-between gap-2 py-2">
-            <div>{item.email}<p className="text-sm text-muted-foreground">{statuses[status]} · Hạn {expiry(item.expiresAt)}</p></div>
+            <div>{item.email}<p className="text-sm text-muted-foreground">{statuses[status]}, hạn {expiry(item.expiresAt)}</p></div>
             <div className="flex gap-2">
               {(status === 'PENDING' || status === 'EXPIRED') && <Button variant="outline" disabled={busy}
                 onClick={() => change(async () => { await api.resend(item.invitationId); setMessage('Đã gửi lại lời mời.') })}>Gửi lại</Button>}
-              {status === 'PENDING' && <Button variant="outline" disabled={busy} onClick={() => {
-                if (window.confirm('Thu hồi lời mời của ' + item.email + '?')) void change(async () => {
+              {status === 'PENDING' && <Button variant="outline" disabled={busy} onClick={async () => {
+                if (await confirmer.ask(item.email + ' không dùng lời mời này để vào nhóm được nữa.',
+                  { title: 'Thu hồi lời mời?', confirmLabel: 'Thu hồi' })) void change(async () => {
                   await api.revoke(item.invitationId)
                   setMessage('Đã thu hồi lời mời.')
                 })

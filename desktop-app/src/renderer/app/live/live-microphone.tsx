@@ -1,10 +1,13 @@
+import { Mic, MicOff } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { clockOffsetFrom } from '@/audio/clock'
 import { getPreferredMic } from '@/audio/devices'
 import { activeAudioSession, startAudioSession, subscribeAudioSession, type LiveCaptureMode } from '@/audio/session'
+import { MicLevelMeter } from '@/components/features/meeting/mic-level-meter'
 import { Button } from '@/components/ui/button'
 import { api } from '@/lib/api/client'
 import { realtime } from '@/lib/realtime/connection'
+import { useStore, type ReadableStore } from '@/lib/store'
 
 type Detail = {
   meetingId: string
@@ -17,9 +20,11 @@ type Detail = {
 }
 
 // Trang trực tiếp chỉ dùng quyền đã được cấp khi vào phòng, không tự join hay đồng ý thay người dùng.
-export function LiveMicrophone({ meetingId, userId }: { meetingId: string; userId: string }) {
+// `autoStart`: người dùng đã vào phòng và cuộc họp LIVE thì bật mic luôn (UC-MEET-05 bước 5, UC-MEET-06 bước 6).
+export function LiveMicrophone({ meetingId, userId, autoStart = false }: { meetingId: string; userId: string; autoStart?: boolean }) {
   const [sending, setSending] = useState(() => activeAudioSession()?.meetingId === meetingId)
   const [muted, setMuted] = useState(false)
+  const [paused, setPaused] = useState(false)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const start = useRef<() => void>(() => undefined)
@@ -93,6 +98,7 @@ export function LiveMicrophone({ meetingId, userId }: { meetingId: string; userI
         if (request.signal.aborted) return
         if (allowed(detail) && detail.status === 'LIVE') {
           current?.resume()
+          setPaused(false)
           setNotice('')
           return
         }
@@ -122,9 +128,11 @@ export function LiveMicrophone({ meetingId, userId }: { meetingId: string; userI
       resync?.abort()
       if (state.status === 'PAUSED' && current && typeof state.offsetMs === 'number') {
         current.pause(state.offsetMs)
+        setPaused(true)
         setNotice('Cuộc họp đang tạm dừng.')
       } else if (state.status === 'LIVE') {
         current?.resume()
+        setPaused(false)
         setNotice('')
       } else stop()
     }, { onError: stop, onResync: () => void checkAfterReconnect() })
@@ -136,6 +144,10 @@ export function LiveMicrophone({ meetingId, userId }: { meetingId: string; userI
     }
   }, [meetingId, userId])
 
+  useEffect(() => {
+    if (autoStart) start.current()
+  }, [autoStart, meetingId, userId])
+
   function toggle() {
     const session = activeAudioSession()
     if (!session) return start.current()
@@ -144,11 +156,27 @@ export function LiveMicrophone({ meetingId, userId }: { meetingId: string; userI
     setMuted(!muted)
   }
 
-  return <div className="space-y-2">
-    <Button variant="outline" disabled={busy} onClick={toggle}>
+  return <div className="space-y-2 rounded-lg border bg-card p-4">
+    <div className="flex flex-wrap items-center gap-3">
+    <Button variant={sending && !muted ? 'outline' : 'default'} disabled={busy} onClick={toggle}>
+      {sending && !muted ? <MicOff aria-hidden /> : <Mic aria-hidden />}
       {busy ? 'Đang mở micro…' : sending && !muted ? 'Tắt mic MeetMate' : 'Bật mic MeetMate'}
     </Button>
+    {sending && !muted && (paused ? <span className="text-sm text-muted-foreground">Tạm dừng ghi</span> : <SendingLevel />)}
+    </div>
     <p className="text-sm text-muted-foreground">Nút này chỉ điều khiển âm thanh gửi đến MeetMate. Ở chế độ thu âm hệ thống, máy chủ trì gửi cả tiếng từ loa và micro.</p>
-    {notice && <p role="status">{notice}</p>}
+    {notice && <p role="status" className="text-sm font-medium">{notice}</p>}
   </div>
+}
+
+/** Mức âm lượng đang gửi, để người dùng biết mic có thu được giọng mình. */
+function SendingLevel() {
+  const level = activeAudioSession()?.level
+  return level ? <LevelOf store={level} /> : null
+}
+
+function LevelOf({ store }: { store: ReadableStore<number> }) {
+  return <span className="flex w-40 items-center gap-2 text-sm text-live">
+    Đang ghi<MicLevelMeter level={useStore(store)} className="flex-1" />
+  </span>
 }

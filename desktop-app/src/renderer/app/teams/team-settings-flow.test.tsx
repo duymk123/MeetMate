@@ -83,7 +83,7 @@ it('SCR-06 có đường vào SCR-07 cho mọi thành viên', async () => {
   await router.navigate('/teams/group')
   await user.click(await screen.findByRole('link', { name: 'Cài đặt nhóm' }))
   expect(router.state.location.pathname).toBe('/teams/group/settings')
-  expect(await screen.findByRole('heading', { name: 'Cài đặt nhóm Nhóm đồ án' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Cài đặt Nhóm đồ án' })).toBeInTheDocument()
 })
 
 it('trưởng nhóm đổi chính sách, chọn ngoại lệ rồi lưu kèm version', async () => {

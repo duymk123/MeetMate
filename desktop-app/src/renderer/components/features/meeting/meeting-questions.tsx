@@ -38,7 +38,7 @@ export function MeetingQuestions({ meetingId }: { meetingId: string }) {
   })
 
   return <div className="space-y-5">
-    <form className="space-y-3 rounded-lg border p-5" onSubmit={event => void handleSubmit(submit)(event)}>
+    <form className="space-y-3 rounded-lg border bg-card p-5" onSubmit={event => void handleSubmit(submit)(event)}>
       <Label htmlFor="meeting-question">Câu hỏi của bạn</Label>
       <Textarea id="meeting-question" rows={3} className="min-h-24" readOnly={busy}
         autoComplete="off" aria-describedby="question-help" aria-invalid={!!errors.question}

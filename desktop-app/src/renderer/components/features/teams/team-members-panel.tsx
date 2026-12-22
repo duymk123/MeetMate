@@ -1,9 +1,11 @@
 import { useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Avatar } from '@/components/features/shell/avatar'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { teamMembers, type TeamMember } from '@/lib/api/team-members'
 import type { TeamDetail } from '@/lib/api/teams'
+import { confirmer } from '@/lib/confirmer'
 
 export function TeamMembersPanel({ team }: { team: TeamDetail }) {
   const api = teamMembers(team.teamId)
@@ -18,10 +20,12 @@ export function TeamMembersPanel({ team }: { team: TeamDetail }) {
 
   async function manage(member: TeamMember, action: 'remove' | 'transfer') {
     if (pending.current) return
-    const question = action === 'remove'
-      ? `Xóa ${member.displayName} khỏi nhóm? Người này sẽ mất quyền xem dữ liệu nhóm. Các việc đang giao cho họ và chưa hoàn thành sẽ không còn người phụ trách.`
-      : `Chuyển quyền trưởng nhóm cho ${member.displayName}? Bạn sẽ trở thành thành viên và mất quyền quản lý nhóm.`
-    if (!window.confirm(question)) return
+    const [description, title, confirmLabel] = action === 'remove'
+      ? ['Người này sẽ mất quyền xem dữ liệu nhóm. Các việc đang giao cho họ và chưa hoàn thành sẽ không còn người phụ trách.',
+        `Xóa ${member.displayName} khỏi nhóm?`, 'Xóa khỏi nhóm']
+      : ['Bạn sẽ trở thành thành viên và mất quyền quản lý nhóm.',
+        `Chuyển quyền trưởng nhóm cho ${member.displayName}?`, 'Chuyển quyền']
+    if (!await confirmer.ask(description, { title, confirmLabel, destructive: true })) return
     pending.current = true
     setBusy(true)
     setNotice('')
@@ -49,25 +53,26 @@ export function TeamMembersPanel({ team }: { team: TeamDetail }) {
   }
 
   return (
-    <section aria-labelledby="team-members-heading" className="space-y-3">
-      <h2 id="team-members-heading" className="text-lg font-semibold">Thành viên nhóm</h2>
+    <section aria-labelledby="team-members-heading" className="space-y-3 rounded-lg border bg-card p-5">
+      <h2 id="team-members-heading" className="font-semibold">Thành viên nhóm</h2>
       {list.isPending && <Skeleton className="h-16" aria-label="Đang tải thành viên" />}
       {list.isError && <p role="alert">{list.error.message} <Button onClick={() => list.refetch()}>Tải lại thành viên</Button></p>}
       {list.isSuccess && (list.data.length === 0 ? <p>Danh sách thành viên trống.</p> :
-        <ul className="divide-y rounded-lg border">{list.data.map(member => (
-          <li key={member.userId} className="flex flex-wrap items-center justify-between gap-3 p-4">
-            <div>
+        <ul className="divide-y">{list.data.map(member => (
+          <li key={member.userId} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3 first:pt-1 last:pb-0">
+            <Avatar name={member.displayName} url={member.avatarUrl} className="size-9" />
+            <div className="min-w-0 flex-1 text-sm">
               <strong>{member.displayName}</strong>
-              {member.fullName && member.fullName !== member.displayName && <span> · {member.fullName}</span>}
+              {member.fullName && member.fullName !== member.displayName && <span className="text-muted-foreground"> ({member.fullName})</span>}
               <p className="text-sm text-muted-foreground">
-                {member.role === 'OWNER' ? 'Trưởng nhóm' : 'Thành viên'} · Tham gia {new Date(member.joinedAt).toLocaleDateString('vi-VN', { timeZone: team.timezone })}
+                {member.role === 'OWNER' ? 'Trưởng nhóm' : 'Thành viên'}, tham gia {new Date(member.joinedAt).toLocaleDateString('vi-VN', { timeZone: team.timezone })}
               </p>
             </div>
-            {team.myRole === 'OWNER' && member.role === 'MEMBER' && <div className="flex flex-wrap gap-2">
-              <Button variant="outline" size="sm" disabled={busy} onClick={() => manage(member, 'transfer')}
-                aria-label={'Chuyển quyền trưởng nhóm cho ' + member.displayName}>Chuyển quyền trưởng nhóm</Button>
-              <Button variant="destructive" size="sm" disabled={busy} onClick={() => manage(member, 'remove')}
-                aria-label={'Xóa ' + member.displayName + ' khỏi nhóm'}>Xóa khỏi nhóm</Button>
+            {team.myRole === 'OWNER' && member.role === 'MEMBER' && <div className="-mt-1 flex w-full flex-wrap pl-9">
+              <Button variant="ghost" size="sm" disabled={busy} onClick={() => manage(member, 'transfer')}
+                aria-label={'Chuyển quyền trưởng nhóm cho ' + member.displayName}>Chuyển quyền</Button>
+              <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" disabled={busy} onClick={() => manage(member, 'remove')}
+                aria-label={'Xóa ' + member.displayName + ' khỏi nhóm'}>Xóa</Button>
             </div>}
           </li>
         ))}</ul>)}

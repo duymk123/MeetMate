@@ -4,6 +4,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, expect, it, vi } from 'vitest'
 import { Providers } from '@/app/providers'
 import { routes } from '@/app/routes'
+import { confirmer } from '@/lib/confirmer'
 import { session } from '@/lib/auth/session'
 import type { LlmModeAvailability } from '@/lib/api/ai'
 import type { TeamSettings, UpdateTeamSettings } from '@/lib/api/team-settings'
@@ -82,7 +83,7 @@ const radio = (group: string, name: string) =>
 
 it('trưởng nhóm đổi chế độ và giảm thời gian lưu thì phải xác nhận trước khi lưu', async () => {
   const { user, saved } = await openAiTab()
-  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+  const confirm = vi.spyOn(confirmer, 'ask').mockResolvedValueOnce(false).mockResolvedValueOnce(true)
   expect(await screen.findByRole('radio', { name: 'LLM nội bộ' })).toBeInTheDocument()
   expect(screen.getByText('Nội dung phiên âm được gửi tới nhà cung cấp LLM bên ngoài để tóm tắt.')).toBeInTheDocument()
   expect(radio('Thời gian lưu phiên âm', '90 ngày')).toBeChecked()
@@ -94,7 +95,7 @@ it('trưởng nhóm đổi chế độ và giảm thời gian lưu thì phải x
   await user.click(radio('Thời gian lưu phiên âm', '30 ngày'))
   await user.click(radio('Thời gian lưu biên bản', '365 ngày'))
   await user.click(save)
-  expect(confirm).toHaveBeenLastCalledWith(expect.stringContaining('sẽ bị xóa phiên âm và biên bản sớm hơn'))
+  expect(confirm).toHaveBeenLastCalledWith(expect.stringContaining('sẽ bị xóa phiên âm và biên bản sớm hơn'), expect.anything())
   expect(saved).toEqual([])
 
   await user.click(save)
@@ -109,7 +110,7 @@ it('tăng thời gian lưu thì lưu luôn, gửi null khi chọn không tự x�
   const { user, saved } = await openAiTab({
     settings: { llmMode: 'EXTERNAL_API', transcriptRetentionDays: 30, minutesRetentionDays: 180, version: 3 },
   })
-  const confirm = vi.spyOn(window, 'confirm')
+  const confirm = vi.spyOn(confirmer, 'ask')
   await user.click(radio('Thời gian lưu phiên âm', '365 ngày'))
   await user.click(radio('Thời gian lưu biên bản', 'Không tự xóa'))
   await user.click(screen.getByRole('button', { name: 'Lưu' }))

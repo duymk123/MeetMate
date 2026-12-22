@@ -26,6 +26,7 @@ it('giữ khóa tạo nhóm khi thử lại và mở chi tiết từ nhóm trả
   vi.stubGlobal('fetch', async (url: URL, options: RequestInit) => {
     // Khung app tải số thông báo chưa đọc của mọi người dùng đã đăng nhập.
     if (url.pathname === '/api/v1/notifications/unread-count') return Response.json({ unread: 0 })
+    if (url.pathname === '/api/v1/meetings') return Response.json({ content: [], page: { number: 0, size: 10, totalElements: 0, totalPages: 0 } })
     requests.push(url)
     if (url.pathname === '/api/v1/team-invitations/me') return Response.json([])
     if (url.pathname === '/api/v1/teams/' + id + '/members') return Response.json([])

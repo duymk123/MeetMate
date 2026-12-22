@@ -1,9 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { useParams } from 'react-router'
 import { FocusReportSummary } from '@/components/features/focus/focus-report-summary'
 import { ResolveDisputeForm } from '@/components/features/focus/resolve-dispute-form'
 import { WarningItem } from '@/components/features/focus/warning-item'
+import { PageHeader } from '@/components/features/shell/page-header'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ApiError } from '@/lib/api/errors'
@@ -31,8 +32,9 @@ export function ParticipantFocusPage() {
     ?? report.data?.participants.find((item) => item.userId === userId)?.displayName
 
   return (
-    <section className="max-w-3xl space-y-5">
-      <Link to={`/meetings/${encodeURIComponent(meetingId)}/focus-report`} className="text-sm underline">Báo cáo cả cuộc họp</Link>
+    <section className="mx-auto max-w-4xl space-y-6">
+      <PageHeader title={person ?? 'Người tham gia'} back={{ to: `/meetings/${encodeURIComponent(meetingId)}/focus-report`, label: 'Báo cáo cả cuộc họp' }}
+        description={detail.isSuccess && <><p>{detail.data.meetingTitle}</p>{deadline && <p>{deadline}</p>}</>} />
       {detail.isPending && <Skeleton className="h-40" aria-label="Đang tải báo cáo của người tham gia" />}
       {detail.isError && (
         <div role="alert" className="space-y-2">
@@ -41,12 +43,6 @@ export function ParticipantFocusPage() {
         </div>
       )}
       {detail.isSuccess && <>
-        <header className="space-y-1">
-          <h1 className="text-2xl font-semibold">{person ?? 'Người tham gia'}</h1>
-          <p className="text-sm text-muted-foreground">
-            {[detail.data.meetingTitle, deadline].filter(Boolean).join(' · ')}
-          </p>
-        </header>
         {detail.data.report
           ? <FocusReportSummary report={detail.data.report} />
           : <p>Người này không có khoảng thời gian nào được giám sát.</p>}

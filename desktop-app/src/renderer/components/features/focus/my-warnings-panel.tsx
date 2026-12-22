@@ -12,9 +12,9 @@ export function MyWarningsPanel({ meetingId }: { meetingId: string }) {
   const notMonitoredYet = detail.error instanceof ApiError && detail.error.code === 'NOT_FOUND'
   return (
     <section aria-label="Cảnh báo của tôi" className="space-y-3">
-      <h2 className="text-lg font-semibold">Cảnh báo của tôi</h2>
+      <h2 className="font-semibold">Cảnh báo của tôi</h2>
       {detail.isPending && <Skeleton aria-label="Đang tải cảnh báo" className="h-20" />}
-      {notMonitoredYet && <p>Bạn không có cảnh báo nào trong cuộc họp này.</p>}
+      {notMonitoredYet && <p className="text-sm text-muted-foreground">Bạn không có cảnh báo nào trong cuộc họp này.</p>}
       {detail.isError && !notMonitoredYet && (
         <div role="alert" className="space-y-2">
           <p>{detail.error.message}</p>

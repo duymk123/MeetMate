@@ -53,7 +53,7 @@ async function form() {
     <Route path="/meetings/m" element={<p>Đã mở cuộc họp</p>} />
   </Routes></Providers></MemoryRouter>)
   fireEvent.click(screen.getByText('Chọn file ghi âm'))
-  await screen.findByText(/thu.wav ·/)
+  await screen.findByText(/thu.wav \(/)
   fireEvent.change(screen.getByLabelText('Tiêu đề cuộc họp'), { target: { value: 'Họp tuần' } })
   fireEvent.change(screen.getByLabelText('Thời gian bắt đầu'), { target: { value: '2025-01-01T10:00' } })
   fireEvent.change(screen.getByLabelText(/Chương trình/), { target: { value: 'Một\n Hai ' } })

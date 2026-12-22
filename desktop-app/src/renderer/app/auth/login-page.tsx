@@ -4,8 +4,8 @@ import { LoginForm } from '@/components/features/auth/login-form'
 /** SCR-01 Đăng nhập (UC-AUTH-02). */
 export function LoginPage() {
   return (
-    <div className="space-y-6 rounded-lg border bg-card p-6 shadow-sm">
-      <h1 className="text-xl font-semibold tracking-tight">Đăng nhập</h1>
+    <div className="space-y-6 rounded-lg border bg-card p-7">
+      <h1 className="text-2xl font-semibold">Đăng nhập</h1>
       <LoginForm />
       <p className="text-center text-sm">
         <Link to="/forgot-password" className="text-muted-foreground underline">Quên mật khẩu?</Link>
