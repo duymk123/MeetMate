@@ -245,7 +245,7 @@ paths:
       tags: [Participants]
       operationId: getMeetingTerms
       summary: Điều khoản ghi âm, giám sát của cuộc họp
-      description: 'Quyền: người được mời. Nội dung sinh từ chính sách cuộc họp (UC-MEET-04).'
+      description: 'Quyền: người được mời. Đồng bộ hạn audio khi còn SCHEDULED. Thay đổi làm tăng termsVersion (UC-MEET-04).'
       x-use-cases: [UC-MEET-04]
       responses:
         '200':
@@ -255,6 +255,16 @@ paths:
               schema: { $ref: '#/components/schemas/MeetingTerms' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '503':
+          description: '`AI_SERVICE_UNAVAILABLE` khi chưa xác minh được chính sách audio trước lúc họp'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '409':
+          description: '`TERMS_OUTDATED` khi chính sách đổi đồng thời. Đọc lại điều khoản.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
 
   /api/v1/meetings/{meetingId}/consent:
     parameters:
@@ -287,6 +297,11 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '503':
+          description: '`AI_SERVICE_UNAVAILABLE` khi chưa xác minh được chính sách audio trước lúc họp'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
 
   /api/v1/meetings/{meetingId}/join:
     parameters:
@@ -306,7 +321,12 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: '`CONSENT_REQUIRED`, `MEETING_NOT_OPEN_YET` (kèm `opensAt`), `INVALID_STATE`'
+          description: '`CONSENT_REQUIRED`, `TERMS_OUTDATED`, `MEETING_NOT_OPEN_YET` (kèm `opensAt`), `INVALID_STATE`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '503':
+          description: '`AI_SERVICE_UNAVAILABLE` khi chưa xác minh được chính sách audio trước lúc họp'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
@@ -384,7 +404,12 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: '`INVALID_STATE`, `MEETING_NOT_OPEN_YET`, `CONSENT_REQUIRED`, `HOST_NOT_JOINED`'
+          description: '`INVALID_STATE`, `MEETING_NOT_OPEN_YET`, `CONSENT_REQUIRED`, `TERMS_OUTDATED`, `HOST_NOT_JOINED`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '503':
+          description: '`AI_SERVICE_UNAVAILABLE` khi chưa xác minh được chính sách audio trước lúc họp'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }

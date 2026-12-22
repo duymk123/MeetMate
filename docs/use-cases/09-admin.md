@@ -137,6 +137,8 @@ Dữ liệu cấu hình (C13):
 
 Thời gian lưu phiên âm và biên bản do từng nhóm chọn (UC-TEAM-07), admin không sửa.
 
+Hạn audio được chốt khi bắt đầu họp (UC-MEET-04, UC-MEET-06). Đổi hạn không ngắt cuộc họp LIVE hoặc PAUSED. Khi giảm hạn, những cuộc họp đã kết thúc có thể bị rút ngắn hạn lưu. Không kéo dài quá hạn đã chốt hoặc khôi phục audio hết hạn. Bản ghi cũ và file nhập không có hạn đã chốt tiếp tục theo chính sách hệ thống.
+
 Luồng chính:
 
 1. Admin sửa giá trị và bấm "Lưu".

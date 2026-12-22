@@ -9,7 +9,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param heartbeatTimeoutSeconds  quá thời gian này không có heartbeat thì chuyển LEFT (UC-MEET-05 A4)
  * @param timeoutBatchSize         số người tối đa scheduler xử lý mỗi lượt
  * @param audioRetentionDays       số ngày giữ audio ghi trong điều khoản. C13: mặc định 7, admin chỉnh 0 đến 30
- *                                 ở UC-ADM-04; meeting-service chưa đọc được giá trị admin nên lấy từ cấu hình
+ *                                 ở UC-ADM-04. Chỉ dùng giá trị cũ này khi chưa có bản chụp.
  * @param disputeWindowDays        C13: hạn giải trình tính từ khi báo cáo giám sát sẵn sàng
  * @param disputeReviewDays        C13: thời gian chủ trì xử lý giải trình sau hạn trên
  */

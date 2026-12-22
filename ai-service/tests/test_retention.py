@@ -22,7 +22,7 @@ from app.api import admin_ai, transcripts
 from app.config import Settings, get_settings
 from app.live.events import apply_event
 from app.live.store import AudioObjects
-from app.security import Actor, authenticate
+from app.security import Actor, ServiceCaller, authenticate
 from app.summary.jobs import transition
 
 DB = os.getenv("NAM17_TEST_DB_URL")
@@ -52,6 +52,7 @@ async def exercise():
     app = FastAPI()
     errors.install(app)
     app.include_router(admin_ai.router)
+    app.include_router(admin_ai.internal_router)
     app.include_router(transcripts.router)
     actor = Actor(uuid4(), "ADMIN", None)
     app.dependency_overrides[authenticate] = lambda: actor
@@ -69,7 +70,7 @@ async def exercise():
             app.state.sessions = async_sessionmaker(conn, join_transaction_mode="create_savepoint")
             await conn.execute(text("DELETE FROM ai_settings WHERE config_key='global'"))
             async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as http:
-                await check_retention(app.state, conn, http, objects)
+                await check_retention(app, conn, http, objects)
     finally:
         await engine.dispose()
         for item in client.list_objects(bucket, recursive=True):
@@ -77,7 +78,8 @@ async def exercise():
         client.remove_bucket(bucket)
 
 
-async def check_retention(state, conn, http, objects):
+async def check_retention(app, conn, http, objects):
+    state = app.state
     sessions = state.sessions
     client, bucket = objects.client, objects.bucket
     client.set_bucket_lifecycle(bucket, LifecycleConfig([
@@ -101,13 +103,16 @@ async def check_retention(state, conn, http, objects):
     def put(key):
         client.put_object(bucket, key, io.BytesIO(b"test"), 4)
 
-    async def meeting(age, imported=False):
+    async def meeting(age, imported=False, policy=None):
         event = json.loads((Path(__file__).resolve().parents[2] / "docs/kafka/samples/meeting.ended.json")
                            .read_text(encoding="utf8"))
         mid = str(uuid4())
         end = datetime.now(timezone.utc).replace(microsecond=0) - timedelta(days=age)
         event.update(meetingId=mid, messageId=str(uuid4()), endedAt=end.isoformat(),
                      startedAt=(end-timedelta(minutes=2)).isoformat(), captureMode="PER_DEVICE")
+        event.pop("audioRetentionDays", None)  # Bản ghi cũ hoặc IMPORT
+        if policy is not None:
+            event["audioRetentionDays"] = policy
         if imported:
             rid = str(uuid4())
             event.update(captureMode="IMPORT", recordingId=rid, endReason="IMPORTED")
@@ -153,10 +158,30 @@ async def check_retention(state, conn, http, objects):
     untouched = {f"recordings/{uuid4()}/audio.wav", f"audio/{uuid4()}/live/0.pcm"}
     for item in untouched:
         put(item)
+    frozen, frozen_end, _ = await meeting(0, policy=12)
+    immediate, _, _ = await meeting(0, policy=0)
     assert (await save(30, 0)).status_code == 200
+    assert (await deadline(frozen)).audio_expires_at == frozen_end + timedelta(days=12)
+    assert (await deadline(immediate)).audio_expires_at is None
+    await complete(immediate)
+    assert (await deadline(immediate)).audio_expires_at is not None
+    policy_path = "/internal/audio-retention"
+    overrides = app.dependency_overrides
+    admin = overrides[authenticate]
+    assert (await http.get(policy_path)).status_code == 403
+    overrides[authenticate] = lambda: ServiceCaller("meetmate-team-service", "SVC_TEAM")
+    assert (await http.get(policy_path)).status_code == 403
+    overrides[authenticate] = lambda: ServiceCaller("meetmate-meeting-service", "SVC_MEETING")
+    assert (await http.get(policy_path)).json() == {"audioRetentionDays": 30}
+    overrides[authenticate] = admin
+    # Đã đồng ý lưu 12 ngày, admin đổi trong lúc họp. Khởi động lại cũng không thay đổi hạn.
+    await retention.reschedule(conn, 7, legacy_only=True)
+    assert (await deadline(frozen)).audio_expires_at == frozen_end + timedelta(days=12)
+    await retention.reschedule(conn, 30, legacy_only=True)
     assert (await deadline(mid)).audio_expires_at == end + timedelta(days=30)
     assert (await save(1, 0)).status_code == 409
     assert (await save(2, 1)).status_code == 200 and state.retention_wakeup.is_set()
+    assert (await deadline(frozen)).audio_expires_at == frozen_end + timedelta(days=2)
     assert (await deadline(mid)).audio_expires_at == end + timedelta(days=2)
     assert (await http.get(url + f"/{seg}/audio")).status_code == 410
 

@@ -162,3 +162,7 @@ FULLTEXT `ngram` dùng `ngram_token_size` mặc định 2 của MySQL. Tìm ki�
 | `Upload`, `Recording` | `recordings`, `recording_upload_parts` |
 | `AiSettings`, `LlmModeAvailability` | `ai_settings` |
 | `AiStats` | `processing_jobs` theo `idx_processing_jobs_stats`, tổng thời lượng từ `meeting_contexts` |
+
+### Hạn audio theo điều khoản
+
+Alembic 0005 thêm `meeting_contexts.audio_retention_days` nhận từ `meeting.ended`. Giá trị 0 yêu cầu xóa khi job hoàn tất. NULL chỉ sự kiện cũ hoặc file nhập. Khởi động lại không được tính lại hạn đã chốt.

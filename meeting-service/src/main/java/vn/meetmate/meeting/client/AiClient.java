@@ -17,7 +17,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Gọi REST nội bộ của ai-service (docs/api/ai-service-openapi.yaml, tag Internal). 409 thành PROCESSING_IN_PROGRESS,
+ * Gọi REST nội bộ của ai-service (docs/api/ai-service-openapi.yaml, tag Internal). 409 phân biệt hết lượt và đang xử lý,
  * 410 thành TRANSCRIPT_EXPIRED; mọi lỗi khác (404, 401, 403, 5xx, timeout, kết nối) thành AI_SERVICE_UNAVAILABLE
  * để UC-SUM-04 không tính lần đó vào V11.
  */
@@ -42,6 +42,14 @@ public class AiClient {
         } catch (RestClientResponseException error) {
             int status = error.getStatusCode().value();
             if (status == 409) {
+                try {
+                    AiError body = error.getResponseBodyAs(AiError.class);
+                    if (body != null && "REPROCESS_LIMIT_REACHED".equals(body.code())) {
+                        throw new BusinessException(ErrorCode.REPROCESS_LIMIT_REACHED, "Minutes were regenerated 5 times");
+                    }
+                } catch (RestClientException | IllegalStateException ignored) {
+                    // Bản cũ có thể chỉ trả HTTP 409 mà không có JSON.
+                }
                 throw new BusinessException(ErrorCode.PROCESSING_IN_PROGRESS, "AI processing is in progress");
             }
             if (status == 410) {
@@ -90,6 +98,23 @@ public class AiClient {
         return recording;
     }
 
+    /** Chỉ đọc hạn lưu audio. Không cần quyền ADMIN hoặc các trường cấu hình model. */
+    public int audioRetentionDays() {
+        AudioRetention body;
+        try {
+            body = client.get().uri("/internal/audio-retention").retrieve().body(AudioRetention.class);
+        } catch (RestClientException | IllegalStateException error) {
+            throw unavailable();
+        }
+        if (body == null || body.audioRetentionDays() == null
+                || body.audioRetentionDays() < 0 || body.audioRetentionDays() > 30) {
+            throw unavailable();
+        }
+        return body.audioRetentionDays();
+    }
+
+    private record AudioRetention(Integer audioRetentionDays) {}
+
     public static BusinessException notReady() {
         return new BusinessException(ErrorCode.RECORDING_NOT_READY, "Recording is not ready for this user");
     }
@@ -97,6 +122,9 @@ public class AiClient {
     private static BusinessException unavailable() {
         return new BusinessException(ErrorCode.AI_SERVICE_UNAVAILABLE, "AI service unavailable");
     }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record AiError(String code) {}
 
     record ReprocessRequest(UUID requestedBy, boolean reextractTasks) {}
 

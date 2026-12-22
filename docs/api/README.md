@@ -79,6 +79,7 @@ Bổ sung cho bảng 7.2 SYSTEM-OVERVIEW. Các dòng có dấu (mới) phát sin
 | team | `GET /internal/llm-modes` (ai) (mới) | Kiểm chế độ LLM admin đã bật khi trưởng nhóm lưu cài đặt |
 | team | `GET /internal/app-catalog/items` (focus) (mới) | Kiểm mục ngoại lệ ứng dụng có trong danh mục |
 | meeting | `GET /internal/teams/{teamId}/members/{userId}`, `GET /internal/teams/{teamId}/members`, `GET /internal/teams/{teamId}/meeting-defaults` (team) | Kiểm thành viên, lấy giá trị để chụp vào cuộc họp |
+| meeting | `GET /internal/audio-retention` (ai) | Đọc số ngày lưu audio cho điều khoản khi còn SCHEDULED, chốt lúc bắt đầu |
 | meeting | `GET /internal/recordings/{recordingId}` (ai) | Kiểm file nhập đã sẵn sàng |
 | meeting | `POST /internal/meetings/{meetingId}/reprocess` (ai) | Tạo lại tóm tắt |
 | ai | `GET /internal/tasks?meetingId=` (task) | Tiêu đề và trạng thái của các việc đã xử lý để tránh gợi ý trùng khi trích xuất lại (UC-SUM-04 A1) |

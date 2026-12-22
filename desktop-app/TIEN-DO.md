@@ -91,11 +91,11 @@ Mã việc lấy theo file chia việc.
 | NAM-07 | UC-TRANS-03 | Tìm phiên âm theo nhóm và trong cuộc họp ở SCR-06, SCR-12 | 3 | Đang làm | NEN-DESK-01, NEN-DESK-02, NEN-MEET-02 |
 | NAM-13 | UC-TRANS-04 | Sửa phiên âm và gán tên người nói ở SCR-12 | 5 | Đang làm | NEN-DESK-01, NEN-DESK-02, NEN-MEET-02 |
 | NAM-14 | UC-MEET-10 | Nhập file ghi âm trên SCR-20 | 5 | Chờ review | NEN-DESK-01, NEN-DESK-02, DUY-31 |
-| NAM-08 | UC-SUM-01 | Tiến độ xử lý sau họp và lý do lỗi tại SCR-08 | 3 | Đang làm | NAM-08 (ai-service), DUY-14, DUY-15 |
+| NAM-08 | UC-SUM-01 | Tiến độ xử lý sau họp và lý do lỗi tại SCR-08 | 3 | Chờ review | NAM-08 (ai-service), DUY-14, DUY-15 |
 | NAM-15 | UC-SUM-07 | SCR-21 hỏi đáp và mở nguồn trong bản phiên âm | 5 | Chờ review | NEN-DESK-01, NEN-DESK-02, NAM-15 (ai-service) |
 | TRUONG-07 | UC-FOCUS-03 | Nhắc riêng người đang làm việc riêng | 4 | Đã merge | NEN-DESK-01 |
 | NAM-16 | UC-ADM-02 | Cấu hình AI ở SCR-19 | 5 | Đang làm | NEN-DESK-01, NEN-DESK-02, NAM-16 (ai-service và team-service) |
-| NAM-18 | UC-ADM-05 | Thống kê sử dụng ở SCR-19 | 5 | Đang làm | NEN-DESK-01, NEN-DESK-02, API thống kê của auth, team, meeting, task và AI |
+| NAM-18 | UC-ADM-05 | Thống kê sử dụng ở SCR-19 | 5 | Chờ review | NEN-DESK-01, NEN-DESK-02, API thống kê của auth, team, meeting, task và AI |
 
 Màn hình của use case khác do người phụ trách use case đó làm, đều cần NEN-DESK-01 và NEN-DESK-02.
 
@@ -142,3 +142,4 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | 2026-12-22 | Nam | NAM-16 | Thêm tab AI cho ADMIN ở SCR-19. Gọi thử cấu hình đã lưu, chọn LLM, STT và prompt, giữ thời hạn audio, cảnh báo theo số nhóm đang dùng, xác nhận nếu LLM lỗi và tải lại khi xung đột phiên bản. Chạy `npm run lint`, `npm run build` (gồm typecheck) và `npm test -- --maxWorkers=2` qua 524 test, gồm 8 test tab AI với Gateway giả theo OpenAPI. |
 | 2026-12-22 | Nam | NAM-18 | Tab Thống kê cho ADMIN tải song song 5 dịch vụ, chọn kỳ 7/30/90 ngày, thử lại từng ô lỗi và phân biệt cuộc họp tạo trong kỳ với cuộc họp kết thúc trong kỳ. Chạy `npm run lint`, `npm run build` và `npm test -- --maxWorkers=2` trong desktop-app qua 537 test, gồm 5 test tab Thống kê với Gateway giả lập. Chưa chạy xuyên suốt qua Gateway thật. |
 | 2026-12-22 | Nam | NAM-03 đến NAM-18 | Kiểm thử bản ghép cục bộ, giữ màn hình hỏi đáp của NAM-15 cùng các tab AI, Lưu trữ và Thống kê. Chạy `npm run lint`, `npm run build` và `npm test -- --maxWorkers=2` trong desktop-app qua 549 test. Chưa chạy xuyên suốt Electron qua Gateway thật. |
+| 2026-12-22 | Nam | NAM-15, NAM-18 | Ghép SCR-21 và tab Thống kê SCR-19 cùng tab Lưu trữ. Bản renderer không đổi sau `npm run lint`, `npm run build`, `npm test -- --maxWorkers=2` (549 test qua). Chưa chạy xuyên suốt Electron qua Gateway thật. |

@@ -6,6 +6,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.SimpleTransactionStatus;
+import vn.meetmate.meeting.client.AiClient;
 import vn.meetmate.meeting.common.Actor;
 import vn.meetmate.meeting.common.BusinessRole;
 import vn.meetmate.meeting.common.CaptureMode;
@@ -71,10 +72,13 @@ class ParticipationServiceImplTest {
     private final MeetingConsentRepository consents = mock(MeetingConsentRepository.class);
     private final OutboxWriter outbox = mock(OutboxWriter.class);
     private Meeting meeting;
+    private final AiClient ai = mock(AiClient.class);
 
     @BeforeEach
     void setUp() {
         meeting = scheduledMeeting();
+        when(ai.audioRetentionDays()).thenReturn(7);
+        when(meetings.findByIdForUpdate(MEETING)).thenAnswer(call -> Optional.of(meeting));
         when(meetings.findById(MEETING)).thenAnswer(call -> Optional.of(meeting));
         when(meetings.findByIdForShare(MEETING)).thenAnswer(call -> Optional.of(meeting));
         when(consents.saveAndFlush(any(MeetingConsent.class))).thenAnswer(call -> call.getArgument(0));
@@ -103,6 +107,28 @@ class ParticipationServiceImplTest {
                 .contains("figma").contains("7 ngày").contains("14 ngày").contains("không thấy tên");
         assertThat(terms.focusPolicy().cameraEnabled()).isTrue();
         assertThat(terms.myConsent()).isNull();
+    }
+
+    @Test
+    void scheduledChangeInvalidatesOldConsentButLiveAndPausedKeepSnapshot() {
+        var service = service(AFTER_OPEN);
+        assertThat(service.getTerms(MINH_ACTOR, MEETING).termsVersion()).isEqualTo(2);
+        when(consents.findByMeetingIdAndUserIdAndTermsVersion(MEETING, MINH, 2))
+                .thenReturn(Optional.of(consent(MINH, 2)));
+        when(ai.audioRetentionDays()).thenReturn(30);
+        assertCode(() -> service.consent(MINH_ACTOR, MEETING, 2), ErrorCode.TERMS_OUTDATED);
+        assertCode(() -> service.join(MINH_ACTOR, MEETING), ErrorCode.CONSENT_REQUIRED);
+        var terms = service.getTerms(MINH_ACTOR, MEETING);
+        assertThat(terms.termsVersion()).isEqualTo(3);
+        assertThat(terms.myConsent()).isNull();
+        assertThat(body(terms, TermsSection.Key.RECORDING)).contains("30 ngày");
+        service.consent(MINH_ACTOR, MEETING, 3);
+        when(ai.audioRetentionDays()).thenThrow(new AssertionError("Không gọi AI khi đã bắt đầu"));
+        for (MeetingStatus status : List.of(MeetingStatus.LIVE, MeetingStatus.PAUSED)) {
+            meeting.setStatus(status);
+            assertThat(body(service.getTerms(MINH_ACTOR, MEETING), TermsSection.Key.RECORDING)).contains("30 ngày");
+            assertThat(meeting.getTermsVersion()).isEqualTo(3);
+        }
     }
 
     @Test
@@ -468,7 +494,8 @@ class ParticipationServiceImplTest {
         when(transactions.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
         ParticipationProperties properties = ParticipationProperties.defaults();
         return new ParticipationServiceImpl(meetings, participants, consents, new MeetingTermsBuilder(properties),
-                outbox, properties, Clock.fixed(now, ZoneOffset.UTC), transactions);
+                outbox, properties, Clock.fixed(now, ZoneOffset.UTC), transactions,
+                new MeetingAudioRetention(meetings, ai, properties, transactions));
     }
 
     private int transition(UUID participantId, List<ParticipantStatus> from, ParticipantStatus to, Instant at) {

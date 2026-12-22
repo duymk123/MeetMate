@@ -63,15 +63,15 @@ Mã việc lấy theo file chia việc. Cột "Cần nền" là việc nền ph�
 | NAM-03 | UC-TRANS-01 | Phiên âm trực tiếp, hiển thị theo người nói | 2 | Đang làm | NEN-AI-01, NEN-AI-02; NEN-MEET-02 (meeting-service); NEN-DESK-04 (desktop-app) |
 | NAM-04 | UC-TRANS-02 | Xem lại bản phiên âm, nghe lại đoạn audio | 2 | Đang làm | NEN-AI-03 (phần lưu audio); NEN-MEET-02 |
 | NAM-07 | UC-TRANS-03 | Tìm kiếm trong bản phiên âm | 3 | Đang làm | NEN-MEET-02 (`/viewable`) |
-| NAM-08 | UC-SUM-01, UC-SUM-02 | Tự động tạo tóm tắt và đọc tiến độ xử lý sau họp | 3 | Đang làm | NEN-AI-03, NEN-MEET-02 |
+| NAM-08 | UC-SUM-01, UC-SUM-02 | Tự động tạo tóm tắt và đọc tiến độ xử lý sau họp | 3 | Chờ review | NEN-AI-03, NEN-MEET-02 |
 | NAM-09 | UC-TASK-01 | Tự động trích xuất công việc từ cuộc họp | 3 | Chờ review | NEN-AI-03, NEN-TASK-02 (trích xuất lại) |
 | NAM-10 | UC-SUM-04 | Tạo lại tóm tắt | 3 | Chờ review | NEN-AI-03 |
 | NAM-13 | UC-TRANS-04 | Sửa lỗi phiên âm, gán tên người nói | 5 | Đang làm | NEN-MEET-02 |
 | NAM-14 | UC-MEET-10 | Nhập file ghi âm có sẵn để xử lý | 5 | Chờ review | NEN-AI-03 (phần lưu audio) |
 | NAM-15 | UC-SUM-07 | Hỏi đáp về nội dung cuộc họp dựa trên phiên âm | 5 | Chờ review | NEN-AI-03, NEN-MEET-02 |
 | NAM-16 | UC-ADM-02 | Cấu hình AI | 5 | Đang làm | NEN-AI-03 |
-| NAM-17 | UC-ADM-04 | Cấu hình thời gian lưu dữ liệu | 5 | Đang làm | |
-| NAM-18 | UC-ADM-05 | Xem thống kê sử dụng hệ thống | 5 | Đang làm | |
+| NAM-17 | UC-ADM-04 | Cấu hình thời gian lưu dữ liệu | 5 | Chờ review | |
+| NAM-18 | UC-ADM-05 | Xem thống kê sử dụng hệ thống | 5 | Chờ review | |
 
 Chi tiết phần việc của từng dòng ở cột "Phần việc cần làm" của file chia việc.
 
@@ -104,3 +104,4 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | 2026-12-22 | Nam | NAM-17 | UC-ADM-04 tính lại hạn khi đổi số ngày, chặn nghe lại khi hết hạn và dọn PCM, WAV tạm, file nhập USED trên MinIO. Mức 0 đợi job COMPLETED. Có thử lại và lifecycle dự phòng theo tag. Chạy `python -m alembic upgrade head`, `python -m pytest -q` qua 72 test trên nhánh riêng và 101 test khi ghép thử với NAM-09, 10, 15. Dùng MySQL, MinIO, Kafka riêng, mô phỏng lỗi xóa từng object. `npm --prefix desktop-app test -- admin-retention.test.tsx` qua 13 test với Gateway giả. Chưa chạy qua Gateway thật hoặc đợi MinIO tự quét lifecycle dài ngày. |
 | 2026-12-22 | Nam | NAM-18 | Thêm GET /api/v1/admin/ai/stats cho ADMIN, kỳ 7/30/90 ngày. Gộp khoảng thời gian trùng nhau của các đoạn FINAL theo cuộc họp, đếm job theo thời điểm hoàn tất, chế độ LLM và lý do lỗi. Chạy `python -m alembic upgrade head` và `python -m pytest -q` qua 72 test với MySQL riêng (`NAM18_TEST_DB_URL`), MinIO, Kafka và Whisper small trên CPU. |
 | 2026-12-22 | Nam | NAM-03 đến NAM-18 | Ghép 12 việc có nội dung trên `integration/nam-03-18` từ main `7a578cb`, gồm cả code của PR #43 và #44 đã đóng. Giữ cấu hình LLM của NAM-16 và bổ sung API tiến độ của NAM-08. Chạy `python -m alembic upgrade head`, `python -m pytest -q` qua 112 test với MySQL, MinIO, Kafka riêng và Whisper trên CPU. Chạy `.\mvnw.cmd -o -pl meeting-service,task-service,team-service verify` qua 390 test. Chưa kiểm thử pyannote trên GPU. |
+| 2026-12-22 | Nam | NAM-08, NAM-09, NAM-10, NAM-15, NAM-17, NAM-18 | Thêm GET /internal/audio-retention chỉ cho SVC_MEETING, giữ hạn đã chốt trong meeting.ended và khi khởi động lại. Alembic 0005. Chạy `python -m alembic upgrade head`, `python -m pytest -q` qua 112 test trên MySQL, Kafka, MinIO riêng. Đối chiếu thêm sự kiện với EventDecoder Java. Chưa chạy pyannote GPU thật. |

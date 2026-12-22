@@ -90,6 +90,10 @@ public class Meeting extends BaseEntity {
     @Column(name = "terms_version", nullable = false)
     private int termsVersion = 1;
 
+    /** Được cập nhật khi SCHEDULED, chốt cùng điều khoản lúc bắt đầu. */
+    @Column(name = "audio_retention_days")
+    private Integer audioRetentionDays;
+
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "llm_mode", nullable = false, length = 16)

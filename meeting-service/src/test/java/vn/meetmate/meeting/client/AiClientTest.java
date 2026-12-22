@@ -41,6 +41,24 @@ class AiClientTest {
     }
 
     @Test
+    void readsOnlyValidAudioPolicyAndDoesNotGuessOnFailure() {
+        for (int days : new int[]{0, 7, 30, 31, -1}) {
+            server.reset();
+            server.expect(requestTo(BASE + "/internal/audio-retention")).andExpect(method(HttpMethod.GET))
+                    .andRespond(withStatus(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON).body("""
+                            {"audioRetentionDays":%d}
+                            """.formatted(days)));
+            if (days < 0 || days > 30) {
+                assertThatThrownBy(client::audioRetentionDays).isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.AI_SERVICE_UNAVAILABLE));
+            } else {
+                assertThat(client.audioRetentionDays()).isEqualTo(days);
+            }
+            server.verify();
+        }
+    }
+
+    @Test
     void sendsRequestAndReadsJob() {
         server.expect(requestTo(URL)).andExpect(method(HttpMethod.POST))
                 .andExpect(content().json("{\"requestedBy\":\"%s\",\"reextractTasks\":true}".formatted(LAN), true))
@@ -63,6 +81,19 @@ class AiClientTest {
         server.reset();
         server.expect(requestTo(URL)).andRespond(withStatus(HttpStatus.GONE));
         assertCode(ErrorCode.TRANSCRIPT_EXPIRED);
+    }
+
+    @Test
+    void distinguishesConflictCodesWhenCountersDiffer() {
+        for (ErrorCode code : new ErrorCode[]{ErrorCode.REPROCESS_LIMIT_REACHED, ErrorCode.PROCESSING_IN_PROGRESS}) {
+            server.reset();
+            server.expect(requestTo(URL)).andRespond(withStatus(HttpStatus.CONFLICT)
+                    .contentType(MediaType.APPLICATION_JSON).body("""
+                            {"code":"%s","message":"test"}
+                            """.formatted(code)));
+            assertCode(code);
+            server.verify();
+        }
     }
 
     @Test

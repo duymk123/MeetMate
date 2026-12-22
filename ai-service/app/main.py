@@ -22,7 +22,7 @@ from app.api.questions import router as questions_router
 from app.live.events import consume
 from app.summary.jobs import run_worker
 from app.live.meeting import MeetingClient
-from app.api.admin_ai import router as admin_ai_router
+from app.api.admin_ai import internal_router as audio_policy_router, router as admin_ai_router
 from app.api.modes import router as modes_router
 from app.live.playback import clean_playback
 from app.live.speech import SpeechEngine
@@ -71,6 +71,7 @@ errors.install(app)
 app.include_router(health.router)
 app.include_router(modes_router)
 app.include_router(admin_ai_router)
+app.include_router(audio_policy_router)
 app.include_router(audio.router)
 app.include_router(questions_router)
 app.include_router(transcripts.router)

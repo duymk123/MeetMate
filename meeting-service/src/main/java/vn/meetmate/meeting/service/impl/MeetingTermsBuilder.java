@@ -27,7 +27,7 @@ public class MeetingTermsBuilder {
 
     public List<TermsSection> build(Meeting meeting) {
         List<TermsSection> sections = new ArrayList<>();
-        sections.add(new TermsSection(Key.RECORDING, "Ghi âm", recording(meeting.getCaptureMode())));
+        sections.add(new TermsSection(Key.RECORDING, "Ghi âm", recording(meeting)));
         sections.add(new TermsSection(Key.TRANSCRIPTION, "Phiên âm và lưu trữ", transcription(meeting)));
         if (meeting.getLlmMode() == LlmMode.EXTERNAL_API) {
             sections.add(new TermsSection(Key.EXTERNAL_LLM, "Gửi nội dung tới nhà cung cấp LLM bên ngoài",
@@ -41,7 +41,8 @@ public class MeetingTermsBuilder {
     }
 
     /** C02 chế độ thu âm, C13 số ngày giữ audio, UC-MEET-05 A5 nút tắt mic MeetMate. */
-    private String recording(CaptureMode mode) {
+    private String recording(Meeting meeting) {
+        CaptureMode mode = meeting.getCaptureMode();
         String source = switch (mode) {
             case PER_DEVICE -> "Mỗi máy trong phòng họp MeetMate gửi âm thanh từ mic của chính máy đó.";
             case HOST_LOOPBACK -> "Máy của chủ trì gửi mic của chủ trì cùng âm thanh hệ thống, gồm cả giọng của"
@@ -50,7 +51,7 @@ public class MeetingTermsBuilder {
                     + " tên.";
             case IMPORT -> "Cuộc họp được tạo từ một file ghi âm có sẵn.";
         };
-        int days = properties.audioRetentionDays();
+        int days = meeting.getAudioRetentionDays() == null ? properties.audioRetentionDays() : meeting.getAudioRetentionDays();
         String retention = days == 0
                 ? " Audio bị xóa ngay khi xử lý xong."
                 : " Audio được giữ " + days + " ngày sau khi cuộc họp kết thúc rồi bị xóa.";

@@ -5,6 +5,8 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.SimpleTransactionStatus;
+import vn.meetmate.meeting.client.AiClient;
+import vn.meetmate.meeting.config.ParticipationProperties;
 import vn.meetmate.meeting.common.Actor;
 import vn.meetmate.meeting.common.BusinessRole;
 import vn.meetmate.meeting.common.CaptureMode;
@@ -73,10 +75,13 @@ class MeetingLifecycleServiceImplTest {
     private final MeetingConsentRepository consents = mock(MeetingConsentRepository.class);
     private final OutboxWriter outbox = mock(OutboxWriter.class);
     private Meeting meeting;
+    private final AiClient ai = mock(AiClient.class);
 
     @BeforeEach
     void setUp() {
         meeting = scheduledMeeting();
+        when(ai.audioRetentionDays()).thenReturn(7);
+        when(meetings.findByIdForUpdate(MEETING)).thenAnswer(call -> Optional.of(meeting));
         when(meetings.findById(MEETING)).thenAnswer(call -> Optional.of(meeting));
         when(consents.findByMeetingIdAndUserIdAndTermsVersion(MEETING, LAN, 1)).thenReturn(Optional.of(
                 new MeetingConsent(UUID.randomUUID(), MEETING, LAN, 1, List.of(), NOW.minusSeconds(60))));
@@ -162,6 +167,21 @@ class MeetingLifecycleServiceImplTest {
         assertThat(participantRows(payload)).containsExactly(
                 row(LAN, "Lan", "HOST", "JOINED"), row(HA, "Hà", "PARTICIPANT", "INVITED"),
                 row(MINH, "Minh", "PARTICIPANT", "JOINED"));
+    }
+
+    @Test
+    void policyChangeInWaitingRoomRequiresFreshConsentAtStart() {
+        host().setStatus(ParticipantStatus.JOINED);
+        meeting.setAudioRetentionDays(7);
+        when(ai.audioRetentionDays()).thenReturn(0);
+        var service = service(NOW);
+        assertCode(() -> service.start(HOST, MEETING), ErrorCode.CONSENT_REQUIRED);
+        assertThat(meeting.getTermsVersion()).isEqualTo(2);
+        assertThat(meeting.getAudioRetentionDays()).isZero();
+        assertThat(meeting.getStatus()).isEqualTo(MeetingStatus.SCHEDULED);
+        when(consents.findByMeetingIdAndUserIdAndTermsVersion(MEETING, LAN, 2)).thenReturn(Optional.of(
+                new MeetingConsent(UUID.randomUUID(), MEETING, LAN, 2, List.of(), NOW)));
+        assertThat(service.start(HOST, MEETING).status()).isEqualTo(MeetingStatus.LIVE);
     }
 
     @Test
@@ -261,6 +281,7 @@ class MeetingLifecycleServiceImplTest {
         // Hà bị bỏ khỏi nhóm giữa cuộc họp, Nam bị bỏ trước khi bắt đầu.
         participant(HA).setStatus(ParticipantStatus.REMOVED);
         participant(HA).setRemovedAt(START.plusSeconds(600));
+        meeting.setAudioRetentionDays(0);
         participant(NAM).setStatus(ParticipantStatus.REMOVED);
         participant(NAM).setRemovedAt(START.minusSeconds(600));
         service(START.plusSeconds(1320)).pause(HOST, MEETING);
@@ -281,6 +302,7 @@ class MeetingLifecycleServiceImplTest {
                 .containsEntry("endedAt", at)
                 .containsEntry("endReason", "HOST_ENDED")
                 .containsEntry("transcriptRetentionDays", 90)
+                .containsEntry("audioRetentionDays", 0)
                 .containsEntry("agenda", List.of("Demo", "Kế hoạch"))
                 .containsEntry("recordingId", null)
                 .containsKey("focusPolicy");
@@ -347,7 +369,8 @@ class MeetingLifecycleServiceImplTest {
         PlatformTransactionManager transactions = mock(PlatformTransactionManager.class);
         when(transactions.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
         return new MeetingLifecycleServiceImpl(meetings, participants, pauses, consents, outbox,
-                LifecycleProperties.defaults(), Clock.fixed(now, ZoneOffset.UTC), transactions);
+                LifecycleProperties.defaults(), Clock.fixed(now, ZoneOffset.UTC), transactions,
+                new MeetingAudioRetention(meetings, ai, ParticipationProperties.defaults(), transactions));
     }
 
     private int bump() {

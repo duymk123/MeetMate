@@ -21,7 +21,9 @@ async def retention_days(db):
     return 7 if days is None else days
 
 
-async def reschedule(db, days):
+async def reschedule(db, days, *, legacy_only=False):
+    # Không gia hạn quá điều khoản đã đồng ý. Lúc khởi động chỉ bù cho bản ghi cũ.
+    # Hạn 0 (xóa khi xử lý xong) không được đổi lại thành hạn dương.
     # Không mở lại audio đã hết hạn, kể cả khi lần xóa trước chưa thành công.
     await db.execute(text("""UPDATE meeting_contexts m
         LEFT JOIN processing_jobs j ON j.meeting_id=m.meeting_id
@@ -30,7 +32,11 @@ async def reschedule(db, days):
             WHEN j.status='COMPLETED' THEN UTC_TIMESTAMP(6)
             ELSE NULL END
         WHERE m.status='ENDED' AND m.audio_purged_at IS NULL
-        AND (m.audio_expires_at IS NULL OR m.audio_expires_at>UTC_TIMESTAMP(6))"""), {"days": days})
+        AND (m.audio_expires_at IS NULL OR m.audio_expires_at>UTC_TIMESTAMP(6))
+        AND (m.audio_retention_days IS NULL OR (:legacy=FALSE AND m.audio_retention_days>0
+            AND m.audio_expires_at IS NOT NULL
+            AND (:days=0 OR TIMESTAMPADD(DAY,:days,m.ended_at)<m.audio_expires_at)))"""),
+        {"days": days, "legacy": legacy_only})
 
 
 def sync_lifecycle(objects, days):
@@ -112,7 +118,7 @@ async def run_retention(sessions, objects, wakeup):
                 days = await retention_days(db)
                 if first:
                     # Bao gồm cuộc họp đã kết thúc trước khi triển khai NAM-17.
-                    await reschedule(db, days)
+                    await reschedule(db, days, legacy_only=True)
             first = False
             await purge_due(sessions, objects)
             if days != synced_days:

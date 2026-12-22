@@ -17,6 +17,8 @@ CREATE TABLE meetings (
   terms_version INT NOT NULL DEFAULT 1,       -- tăng khi chính sách đổi (BR-MEET-05)
   -- Giá trị chụp từ nhóm (C04, C05, C13)
   llm_mode VARCHAR(16) NOT NULL,
+  audio_retention_days INT NULL,
+  CONSTRAINT chk_meetings_audio_days CHECK (audio_retention_days BETWEEN 0 AND 30),
   transcript_retention_days INT NOT NULL,
   minutes_retention_days INT NULL,
   focus_enabled BOOLEAN NOT NULL,
