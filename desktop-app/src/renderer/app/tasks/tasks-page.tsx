@@ -18,6 +18,7 @@ import { taskKeys, tasksApi, type DueFilter, type Priority, type TaskDetail, typ
 import { teamsApi, type TeamSummary } from '@/lib/api/teams'
 import { formatDateTime } from '@/lib/format'
 import { BOARD_COLUMNS, TASK_STATUS_LABELS } from '@/lib/tasks/labels'
+import { managesTasks } from '@/lib/teams/roles'
 
 type Tab = 'mine' | 'team' | 'review'
 const TABS: { value: Tab; label: string }[] = [
@@ -139,7 +140,7 @@ function TeamTasks({ teamId, team, meetingId }: { teamId: string; team?: TeamSum
     {meetingId && <p className="text-sm">Đang lọc theo một cuộc họp. <Link className="text-primary underline" to={'/tasks?tab=team&team=' + encodeURIComponent(teamId)}>Bỏ lọc</Link></p>}
     {current.isPending ? <Skeleton className="h-64" aria-label="Đang tải công việc" /> : current.isError ? <LoadError error={current.error} onRetry={() => void current.refetch()} />
       : empty ? <EmptyState icon={ListChecks} title="Không có việc nào khớp"><p>Đổi bộ lọc, hoặc thêm việc mới cho nhóm.</p></EmptyState>
-      : view === 'board' && board.data ? <><TaskBoard tasks={board.data.tasks} userId={userId} manager={team?.myRole === 'OWNER'} />
+      : view === 'board' && board.data ? <><TaskBoard tasks={board.data.tasks} userId={userId} manager={managesTasks(team?.myRole)} />
         {board.data.more && <p className="text-sm text-muted-foreground">Bảng chỉ hiện 200 việc đầu. Lọc thêm hoặc chuyển sang danh sách để xem hết.</p>}</>
       : list.data && <><TaskList tasks={list.data.content} show="assignee" /><Pager page={page} totalPages={list.data.page.totalPages} onChange={setPage} /></>}
   </div>

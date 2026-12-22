@@ -1,11 +1,11 @@
-import { teamRequest, type TeamDetail } from './teams'
+import { teamRequest, type TeamDetail, type TeamRole } from './teams'
 
 export type TeamMember = {
   userId: string
   displayName: string
   fullName?: string
   avatarUrl?: string | null
-  role: 'OWNER' | 'MEMBER'
+  role: TeamRole
   joinedAt: string
 }
 
@@ -14,6 +14,11 @@ export function teamMembers(teamId: string) {
   return {
     list: () => teamRequest<TeamMember[]>(group + '/members'),
     remove: (userId: string) => teamRequest<void>(group + '/members/' + encodeURIComponent(userId), { method: 'DELETE' }),
+    /** UC-TEAM-04 A2: chỉ trưởng nhóm; không nhận OWNER. */
+    changeRole: (userId: string, role: Exclude<TeamRole, 'OWNER'>) =>
+      teamRequest<void>(group + '/members/' + encodeURIComponent(userId) + '/role', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role }),
+      }),
     transfer: (newOwnerId: string) => teamRequest<TeamDetail>(group + '/ownership-transfer', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ newOwnerId }),
     }),

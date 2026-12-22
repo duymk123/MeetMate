@@ -7,6 +7,7 @@ import { TeamAiSettingsForm } from '@/components/features/teams/team-ai-settings
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { teamsApi } from '@/lib/api/teams'
+import { managesTeam } from '@/lib/teams/roles'
 
 /** SCR-07 Cài đặt nhóm: tab "Giám sát" (UC-TEAM-06) và "AI và lưu trữ" (UC-TEAM-07). */
 export function TeamSettingsPage() {
@@ -15,7 +16,7 @@ export function TeamSettingsPage() {
   return (
     <section className="max-w-4xl space-y-6">
       <PageHeader title={team.data ? 'Cài đặt ' + team.data.name : 'Cài đặt nhóm'} back={{ to: '/teams/' + encodeURIComponent(teamId), label: 'Quay lại nhóm' }}
-        description={team.isSuccess && team.data.myRole !== 'OWNER' && <p>Chỉ trưởng nhóm được đổi cài đặt. Bạn đang xem ở chế độ chỉ đọc.</p>} />
+        description={team.isSuccess && !managesTeam(team.data.myRole) && <p>Chỉ trưởng nhóm và phó nhóm được đổi cài đặt. Bạn đang xem ở chế độ chỉ đọc.</p>} />
       {team.isPending && <Skeleton aria-label="Đang tải nhóm" className="h-24" />}
       {team.isError && <LoadError error={team.error} onRetry={() => void team.refetch()} />}
       {team.isSuccess && <>

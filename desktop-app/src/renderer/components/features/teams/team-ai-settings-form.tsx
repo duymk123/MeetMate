@@ -13,6 +13,7 @@ import {
 } from '@/lib/api/team-settings'
 import type { TeamDetail } from '@/lib/api/teams'
 import { confirmer } from '@/lib/confirmer'
+import { managesTeam } from '@/lib/teams/roles'
 
 const MODES: { value: LlmMode; label: string; hint: string }[] = [
   {
@@ -43,7 +44,7 @@ function SettingsEditor({ team, saved, modes }: { team: TeamDetail; saved: TeamS
   const id = useId()
   const client = useQueryClient()
   const { busy, run } = useAction()
-  const editable = team.myRole === 'OWNER'
+  const editable = managesTeam(team.myRole)
   const savedMinutes = saved.minutesRetentionDays ?? null
   const [llmMode, setLlmMode] = useState(saved.llmMode)
   const [transcriptDays, setTranscriptDays] = useState(saved.transcriptRetentionDays)
