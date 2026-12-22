@@ -5,16 +5,27 @@ from typing import Annotated
 from uuid import UUID
 
 import httpx
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Path, Query, Request
 from sqlalchemy import bindparam, text
 
 from app.errors import BusinessError
+from app.live.edits import AssignSpeaker, UpdateSegment, assign_speaker, update_segment
 from app.live.protocol import AudioError
 from app.live.playback import clip
 from app.live.store import now
 from app.security import Actor, current_actor
 
 router = APIRouter()
+
+SEGMENTS = """SELECT s.*,a.display_name,l.assigned_user_id,l.guest_name
+    FROM transcript_segments s LEFT JOIN audio_streams a
+    ON a.id=s.stream_id AND a.meeting_id=s.meeting_id AND a.user_id=s.speaker_user_id
+    LEFT JOIN speaker_labels l ON l.meeting_id=s.meeting_id AND l.label=s.speaker_label"""
+
+
+def needs_names(row):
+    return (row.speaker_kind == "USER" and not row.display_name or
+            row.speaker_kind == "LABEL" and row.assigned_user_id is not None)
 
 
 def to_segment(row, available, names=None):
@@ -24,7 +35,8 @@ def to_segment(row, available, names=None):
                        displayName=row.display_name or (names or {}).get(row.speaker_user_id) or "Người tham gia")
     elif kind == "LABEL":
         speaker = dict(kind=kind, speakerKey=f"label:{row.speaker_label}", label=row.speaker_label,
-                       displayName="Người nói " + row.speaker_label.removeprefix("SPEAKER_"))
+                       displayName=row.guest_name or (names or {}).get(row.assigned_user_id)
+                       or "Người nói " + row.speaker_label.removeprefix("SPEAKER_"))
     else:
         speaker = dict(kind=kind, speakerKey=f"guest:{row.speaker_guest_name}", displayName=row.speaker_guest_name)
     return dict(segmentId=row.id, startMs=row.start_ms, endMs=row.end_ms, speaker=speaker, text=row.text,
@@ -43,8 +55,14 @@ async def check_view(request, meetingId, actor):
         raise BusinessError(503, "SERVICE_UNAVAILABLE", "Chưa kiểm tra được quyền xem") from None
 
 
-async def meeting_context(db, args):
-    context = (await db.execute(text("SELECT * FROM meeting_contexts WHERE meeting_id=:m"), args)).mappings().first()
+async def meeting_context(db, args, *, editing=False):
+    sql = "SELECT * FROM meeting_contexts WHERE meeting_id=:m" + (" FOR UPDATE" if editing else "")
+    context = (await db.execute(text(sql), args)).mappings().first()
+    if editing:
+        if not context:
+            raise BusinessError(404, "NOT_FOUND", "Không tìm thấy phiên âm")
+        if context["status"] != "ENDED":
+            raise BusinessError(409, "INVALID_STATE", "Phiên âm chưa sẵn sàng để sửa")
     if context and (context["transcript_purged_at"] or
                     context["transcript_expires_at"] and context["transcript_expires_at"] <= now()):
         raise BusinessError(410, "TRANSCRIPT_EXPIRED", "Phiên âm đã hết hạn lưu")
@@ -66,9 +84,7 @@ async def list_segments(meetingId: UUID, request: Request, actor: Annotated[Acto
     async with request.app.state.sessions() as db:
         args = dict(m=str(meetingId), start=fromMs, n=limit+1)
         context = await meeting_context(db, args)
-        sql = """SELECT s.*, a.display_name FROM transcript_segments s LEFT JOIN audio_streams a
-            ON a.id=s.stream_id AND a.meeting_id=s.meeting_id AND a.user_id=s.speaker_user_id
-            WHERE s.meeting_id=:m AND s.status='FINAL' AND s.start_ms>=:start"""
+        sql = SEGMENTS + """ WHERE s.meeting_id=:m AND s.status='FINAL' AND s.start_ms>=:start"""
         if speakerKey:
             sql += """ AND CASE s.speaker_kind WHEN 'USER' THEN CONCAT('user:',s.speaker_user_id)
                WHEN 'LABEL' THEN CONCAT('label:',s.speaker_label) ELSE CONCAT('guest:',s.speaker_guest_name) END IN :keys"""
@@ -93,8 +109,7 @@ async def list_segments(meetingId: UUID, request: Request, actor: Annotated[Acto
                 cursor = after[0].start_ms if after else None
             rows = page
         available = bool(context and not deleted_at(context))
-        names = await participant_names(request, meetingId) if any(
-            r.speaker_kind == "USER" and not r.display_name for r in rows) else {}
+        names = await participant_names(request, meetingId) if any(needs_names(r) for r in rows) else {}
         result = dict(meetingId=meetingId, segments=[to_segment(r, available, names) for r in rows],
                       hasMore=cursor is not None, nextFromMs=cursor)
         for field, key in (("audio_expires_at", "audioExpiresAt"), ("transcript_expires_at", "transcriptExpiresAt")):
@@ -103,45 +118,95 @@ async def list_segments(meetingId: UUID, request: Request, actor: Annotated[Acto
         return result
 
 
-async def participant_names(request, meeting_id):
+async def meeting_detail(request, meeting_id):
     try:
-        detail = await request.app.state.meetings.detail(meeting_id)
+        return await request.app.state.meetings.detail(meeting_id)
     except AudioError:
         raise BusinessError(404, "NOT_FOUND", "Không tìm thấy cuộc họp") from None
     except (httpx.HTTPError, RuntimeError):
         raise BusinessError(503, "SERVICE_UNAVAILABLE", "Chưa tải được tên người nói") from None
+
+
+async def participant_names(request, meeting_id):
+    detail = await meeting_detail(request, meeting_id)
     return {p["userId"]: p["displayName"] for p in detail["participants"]}
 
 
-@router.get("/api/v1/transcripts/{meetingId}/speakers")
-async def list_speakers(meetingId: UUID, request: Request, actor: Annotated[Actor, Depends(current_actor)]):
-    await check_view(request, meetingId, actor)
-    args = {"m": str(meetingId)}
-    async with request.app.state.sessions() as db:
-        context = await meeting_context(db, args)
-        labels = (await db.execute(text("""SELECT label,assigned_user_id,guest_name,version
-            FROM speaker_labels WHERE meeting_id=:m ORDER BY LENGTH(label),label"""), args)).all()
-        if not labels:
-            return []
-        rows = (await db.execute(text("""SELECT * FROM (
-            SELECT s.*, a.display_name, COUNT(*) OVER (PARTITION BY s.speaker_label) AS total,
-                ROW_NUMBER() OVER (PARTITION BY s.speaker_label ORDER BY s.start_ms,s.id) AS sample_no
-            FROM transcript_segments s LEFT JOIN audio_streams a ON a.id=s.stream_id
-                AND a.meeting_id=s.meeting_id AND a.user_id=s.speaker_user_id
-            WHERE s.meeting_id=:m AND s.status='FINAL' AND s.speaker_label IS NOT NULL
-            ) samples WHERE sample_no<=3 ORDER BY sample_no"""), args)).all()
-    names = await participant_names(request, meetingId) if any(l.assigned_user_id for l in labels) else {}
+async def speaker_labels(db, args):
+    labels = (await db.execute(text("""SELECT label,assigned_user_id,guest_name,version
+        FROM speaker_labels WHERE meeting_id=:m AND (:label IS NULL OR label=:label)
+        ORDER BY LENGTH(label),label"""), args)).all()
+    if not labels:
+        return [], []
+    rows = (await db.execute(text("""SELECT * FROM (
+        SELECT s.*, l.assigned_user_id,l.guest_name,COUNT(*) OVER (PARTITION BY s.speaker_label) AS total,
+            ROW_NUMBER() OVER (PARTITION BY s.speaker_label ORDER BY s.start_ms,s.id) AS sample_no
+        FROM transcript_segments s JOIN speaker_labels l ON l.meeting_id=s.meeting_id AND l.label=s.speaker_label
+        WHERE s.meeting_id=:m AND s.status='FINAL' AND s.speaker_kind='LABEL'
+            AND (:label IS NULL OR s.speaker_label=:label)
+        ) samples WHERE sample_no<=3 ORDER BY sample_no"""), args)).all()
+    return labels, rows
+
+
+def format_labels(labels, rows, available, names):
     result = {}
     for item in labels:
         name = item.guest_name or names.get(item.assigned_user_id) or "Người nói " + item.label.removeprefix("SPEAKER_")
         result[item.label] = dict(label=item.label, assignedUserId=item.assigned_user_id, guestName=item.guest_name,
                                   displayName=name, segmentCount=0, samples=[], version=item.version)
     for row in rows:
-        if row.speaker_label in result:
-            label = result[row.speaker_label]
-            label["segmentCount"] = row.total
-            label["samples"].append(to_segment(row, not deleted_at(context), names))
+        label = result[row.speaker_label]
+        label["segmentCount"] = row.total
+        label["samples"].append(to_segment(row, available, names))
     return list(result.values())
+
+
+@router.get("/api/v1/transcripts/{meetingId}/speakers")
+async def list_speakers(meetingId: UUID, request: Request, actor: Annotated[Actor, Depends(current_actor)]):
+    await check_view(request, meetingId, actor)
+    args = {"m": str(meetingId), "label": None}
+    async with request.app.state.sessions() as db:
+        context = await meeting_context(db, args)
+        labels, rows = await speaker_labels(db, args)
+    names = await participant_names(request, meetingId) if any(l.assigned_user_id for l in labels) else {}
+    return format_labels(labels, rows, bool(context and not deleted_at(context)), names)
+
+
+async def edit_access(request, meeting_id, actor, target):
+    detail = await meeting_detail(request, meeting_id)
+    people = {p["userId"]: p for p in detail.get("participants", [])}
+    user = str(actor.user_id)
+    if detail["hostId"] != user or user not in people or people[user]["status"] == "REMOVED":
+        raise BusinessError(403, "FORBIDDEN", "Chỉ chủ trì được sửa phiên âm")
+    if detail["status"] != "ENDED":
+        raise BusinessError(409, "INVALID_STATE", "Cuộc họp chưa kết thúc")
+    if target and (str(target) not in people or people[str(target)]["status"] == "REMOVED"):
+        raise BusinessError(400, "NOT_A_PARTICIPANT", "Người được chọn không thuộc cuộc họp")
+    return {uid: p["displayName"] for uid, p in people.items()}
+
+
+@router.patch("/api/v1/transcripts/{meetingId}/segments/{segmentId}")
+async def edit_segment(meetingId: UUID, segmentId: UUID, body: UpdateSegment, request: Request,
+                       actor: Annotated[Actor, Depends(current_actor)]):
+    names = await edit_access(request, meetingId, actor, body.speakerUserId)
+    args = dict(m=str(meetingId), id=str(segmentId), actor=str(actor.user_id))
+    async with request.app.state.sessions.begin() as db:
+        context = await meeting_context(db, args, editing=True)
+        await update_segment(db, args, body)
+        row = (await db.execute(text(SEGMENTS + " WHERE s.meeting_id=:m AND s.id=:id"), args)).one()
+        return to_segment(row, not deleted_at(context), names)
+
+
+@router.put("/api/v1/transcripts/{meetingId}/speakers/{label}")
+async def set_speaker(meetingId: UUID, label: Annotated[str, Path(pattern=r"^SPEAKER_[0-9]+$", max_length=20)],
+                      body: AssignSpeaker, request: Request, actor: Annotated[Actor, Depends(current_actor)]):
+    names = await edit_access(request, meetingId, actor, body.userId)
+    args = dict(m=str(meetingId), label=label, actor=str(actor.user_id))
+    async with request.app.state.sessions.begin() as db:
+        context = await meeting_context(db, args, editing=True)
+        await assign_speaker(db, args, body)
+        labels, rows = await speaker_labels(db, args)
+        return format_labels(labels, rows, not deleted_at(context), names)[0]
 
 
 @router.get("/api/v1/transcripts/{meetingId}/segments/{segmentId}/audio")

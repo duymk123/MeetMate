@@ -10,6 +10,16 @@ export const transcriptSearchSchema = z.object({
     'Nhập từ 2 đến 100 ký tự.'),
 })
 
+export const transcriptEditSchema = z.object({
+  text: z.string().trim().refine(value => characters(value) >= 1 && characters(value) <= 5000,
+    'Nội dung cần từ 1 đến 5000 ký tự.').optional(),
+  speaker: z.string().min(1, 'Chọn người tham gia hoặc khách.'),
+  guestName: z.string().trim(),
+}).refine(({ speaker, guestName }) => speaker !== 'guest' ||
+  (characters(guestName) >= 2 && characters(guestName) <= 50),
+  { path: ['guestName'], message: 'Tên khách cần từ 2 đến 50 ký tự.' })
+export type TranscriptEditValues = z.infer<typeof transcriptEditSchema>
+
 /** UC-FOCUS-07 bước 1. */
 export const disputeSchema = z.object({
   reason: z.string().trim().refine(

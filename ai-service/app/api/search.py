@@ -9,7 +9,7 @@ import httpx
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import bindparam, text
 
-from app.api.transcripts import check_view, meeting_context, participant_names, to_segment
+from app.api.transcripts import check_view, meeting_context, needs_names, participant_names, to_segment
 from app.errors import BusinessError
 from app.live.protocol import AudioError
 from app.live.store import now
@@ -54,10 +54,11 @@ def highlights(value, needle):
 async def search_rows(db, ids, q, team=None):
     # ngram có thể bỏ từ dừng, dấu câu và từ ngắn. LIKE theo collation ai_ci
     # bổ sung các trường hợp này. Dấu tổ hợp được kiểm lại bằng fold.
-    sql = """SELECT s.*, c.title, c.started_at, a.display_name
+    sql = """SELECT s.*, c.title, c.started_at, a.display_name, l.assigned_user_id, l.guest_name
         FROM transcript_segments s JOIN meeting_contexts c ON c.meeting_id=s.meeting_id
         LEFT JOIN audio_streams a ON a.id=s.stream_id AND a.meeting_id=s.meeting_id
             AND a.user_id=s.speaker_user_id
+        LEFT JOIN speaker_labels l ON l.meeting_id=s.meeting_id AND l.label=s.speaker_label
         WHERE s.meeting_id IN :ids AND s.status='FINAL' AND c.status='ENDED'
             AND c.transcript_purged_at IS NULL
             AND (c.transcript_expires_at IS NULL OR c.transcript_expires_at>:at)
@@ -81,7 +82,7 @@ async def search_rows(db, ids, q, team=None):
 
 async def matches_for(request, meeting, hits):
     names = await participant_names(request, meeting) if any(
-        r.speaker_kind == "USER" and not r.display_name for r, _ in hits) else {}
+        needs_names(r) for r, _ in hits) else {}
     return [dict(segmentId=row.id, startMs=row.start_ms, speaker=to_segment(row, False, names)["speaker"],
                  text=row.text, highlights=ranges) for row, ranges in hits]
 
