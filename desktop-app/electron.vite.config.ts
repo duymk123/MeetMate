@@ -3,6 +3,7 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv } from 'electron-vite'
 import type { Plugin } from 'vite'
+import { version } from './package.json'
 import { buildCsp, DEFAULT_API_BASE_URL, DEFAULT_WS_BASE_URL, resolveBackendOrigins } from './tooling/csp'
 
 const DEV_SERVER_PORT = 5173
@@ -33,6 +34,8 @@ export default defineConfig(({ command, mode }) => {
   // nên CSP và api client không lệch nhau khi thiếu file .env.
   process.env.VITE_API_BASE_URL ??= env.VITE_API_BASE_URL || DEFAULT_API_BASE_URL
   process.env.VITE_WS_BASE_URL ??= env.VITE_WS_BASE_URL || DEFAULT_WS_BASE_URL
+
+  process.env.VITE_APP_VERSION = version
 
   const csp = buildCsp({
     ...origins,

@@ -15,15 +15,18 @@
     "typecheck": "tsc -p tsconfig.node.json --noEmit --composite false && tsc -p tsconfig.web.json --noEmit --composite false",
     "build": "npm run typecheck && electron-vite build",
     "build:unpack": "npm run build && electron-builder --dir",
+    "dist": "npm run build && electron-builder --win --publish never",
     "lint": "eslint --max-warnings 0 .",
     "test": "vitest run",
     "test:watch": "vitest"
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "koffi": "^3.5.1"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@fontsource/be-vietnam-pro": "^5.3.1",
     "@hookform/resolvers": "^7.0.16",
     "@mediapipe/tasks-vision": "0.10.35",
     "@stomp/stompjs": "^7.5.0",
