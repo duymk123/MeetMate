@@ -38,16 +38,16 @@ Mã việc lấy theo file chia việc. Cột "Cần nền" là việc nền ph�
 | Mã việc | Use case | Tên | Giai đoạn | Trạng thái | Cần nền |
 |---|---|---|---|---|---|
 | MINH-13 | UC-TEAM-02 | Mời thành viên qua email hoặc mã mời | 1 | Đã merge | NEN-NOTI-01 |
-| MINH-16 | UC-NOTI-01 | Nhận thông báo trong ứng dụng và thông báo hệ điều hành | 2 | Đang làm | NEN-MEET-02 (kiểm quyền SUBSCRIBE), NEN-DESK-03 (desktop-app) |
+| MINH-16 | UC-NOTI-01 | Nhận thông báo trong ứng dụng và thông báo hệ điều hành | 2 | Đã merge | NEN-MEET-02 (kiểm quyền SUBSCRIBE), NEN-DESK-03 (desktop-app) |
 | MINH-17 | UC-MEET-01 | Lên lịch cuộc họp | 2 | Đã merge | NEN-TEAM-01 (team-service) |
 | MINH-18 | UC-MEET-06 | Bắt đầu cuộc họp | 2 | Đã merge | |
 | MINH-19 | UC-TRANS-01 | Phiên âm trực tiếp, hiển thị theo người nói | 2 | Đã merge | NEN-MEET-02 |
 | MINH-22 | UC-SUM-01 | Tự động tạo tóm tắt sau họp | 3 | Đã merge | |
 | MINH-23 | UC-TASK-02 | Duyệt công việc gợi ý | 3 | Đã merge | |
 | MINH-26 | UC-FOCUS-04 | Gửi cảnh báo khi vi phạm kéo dài, chủ trì thấy số người mất tập trung | 4 | Đã merge | |
-| MINH-32 | UC-TASK-07 | Nhắc hạn và báo quá hạn | 5 | Chờ review | DUY-34 (task-service phát sự kiện) |
-| MINH-33 | UC-NOTI-02 | Nhận email lời mời họp, biên bản, nhắc hạn | 5 | Chờ review | |
-| MINH-34 | UC-NOTI-03 | Cấu hình kênh nhận thông báo | 5 | Chờ review | |
+| MINH-32 | UC-TASK-07 | Nhắc hạn và báo quá hạn | 5 | Đã merge | DUY-34 (task-service phát sự kiện) |
+| MINH-33 | UC-NOTI-02 | Nhận email lời mời họp, biên bản, nhắc hạn | 5 | Đã merge | |
+| MINH-34 | UC-NOTI-03 | Cấu hình kênh nhận thông báo | 5 | Đã merge | |
 
 Chi tiết phần việc của từng dòng ở cột "Phần việc cần làm" của file chia việc.
 
@@ -79,3 +79,4 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | 2026-12-21 | Duy | MINH-32, MINH-33, MINH-34 | Mở PR #37 vào `main` |
 | 2026-12-22 | Duy | NEN-GW-04 | Làm thay Minh, cần báo Minh. Thêm `file://` vào `allowed-origins` mặc định của `/ws/realtime`, vì bản desktop đóng gói gửi `Origin: file://` khi mở WebSocket. Thêm test vào `RealtimeHubTest`; `.\mvnw.cmd -pl notification-service verify` qua 81 test |
 | 2026-12-22 | Duy | NEN-INFRA-01 | Làm thay Minh. Seed `demo` thêm 4 thành viên nhóm. Kiểm: chạy migration và seed hai lần trên database trống, `verify` của service đạt |
+| 2026-12-22 | Duy | MINH-16, MINH-34 | Màn hình thông báo và cài đặt kênh nhận trên desktop (chi tiết ở `desktop-app/TIEN-DO.md`). Chạy thật: thông báo giao việc, phát hành biên bản hiện trong app và về Mailpit |
