@@ -5,8 +5,8 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { Providers } from '@/app/providers'
 import { routes } from '@/app/routes'
 import type { MeetingFocusReport, ParticipantFocusDetail, ParticipantReportDto, WarningDto } from '@/lib/api/focus'
-import { DEV_USERS } from '@/lib/auth/dev-users'
 import { session } from '@/lib/auth/session'
+import { signInAs, TEST_USERS } from '@/test/users'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -84,7 +84,7 @@ function open(path: string, { report = meetingReport(), warnings = [DISPUTED], d
     }
     throw new Error('Yêu cầu ngoài hợp đồng: ' + url.pathname)
   })
-  session.setAuthenticated(DEV_USERS.user)
+  signInAs(TEST_USERS.user)
   const router = createMemoryRouter(routes, { initialEntries: [path] })
   render(<Providers><RouterProvider router={router} /></Providers>)
   return { calls, bodies, router, user: userEvent.setup() }

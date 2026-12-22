@@ -3,8 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 import { Providers } from '@/app/providers'
 import { InvitationPanel } from './invitation-panel'
-import { DEV_USERS } from '@/lib/auth/dev-users'
 import { session } from '@/lib/auth/session'
+import { signInAs, TEST_USERS } from '@/test/users'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -15,7 +15,7 @@ afterEach(() => {
 
 it('kiểm tra email, hiện kết quả, gửi lại, thu hồi và quản lý mã mời', async () => {
   const user = userEvent.setup()
-  session.setAuthenticated(DEV_USERS.user)
+  signInAs(TEST_USERS.user)
   vi.stubEnv('VITE_API_BASE_URL', 'http://gateway.test')
   vi.spyOn(window, 'confirm').mockReturnValue(true)
   let state = ''

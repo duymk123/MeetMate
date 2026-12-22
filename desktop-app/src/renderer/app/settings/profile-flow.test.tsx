@@ -5,8 +5,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { Providers } from '@/app/providers'
 import { routes } from '@/app/routes'
 import type { UserProfileDto } from '@/lib/api/auth'
-import { DEV_USERS } from '@/lib/auth/dev-users'
 import { session } from '@/lib/auth/session'
+import { signInAs, TEST_USERS } from '@/test/users'
 
 // SCR-04 (UC-AUTH-05): sửa hồ sơ, đổi ảnh đại diện, đổi mật khẩu. Lưu xong thì đầu trang đổi theo.
 
@@ -34,8 +34,8 @@ function readBody(body: BodyInit | null | undefined): unknown {
 
 beforeEach(() => {
   profile = {
-    userId: DEV_USERS.user.userId,
-    email: DEV_USERS.user.email,
+    userId: TEST_USERS.user.userId,
+    email: TEST_USERS.user.email,
     fullName: 'Nguyễn Thị Hà',
     displayName: 'Hà',
     avatarUrl: null,
@@ -46,7 +46,7 @@ beforeEach(() => {
   avatarReplies = []
   passwordReplies = []
   requests = []
-  session.setAuthenticated(DEV_USERS.user)
+  signInAs(TEST_USERS.user)
   vi.stubEnv('VITE_API_BASE_URL', 'http://gateway.test')
   vi.stubGlobal('fetch', async (url: URL, init?: RequestInit) => {
     const method = init?.method ?? 'GET'
@@ -76,11 +76,11 @@ it('mở SCR-04 từ menu tài khoản, sửa tên hiển thị thì đầu tran
   const user = userEvent.setup()
   const router = renderAt('/teams')
 
-  await user.click(await screen.findByRole('button', { name: 'Tài khoản ' + DEV_USERS.user.displayName }))
+  await user.click(await screen.findByRole('button', { name: 'Tài khoản ' + TEST_USERS.user.displayName }))
   await user.click(screen.getByRole('menuitem', { name: 'Hồ sơ' }))
   expect(router.state.location.pathname).toBe('/settings/profile')
   expect(await screen.findByRole('heading', { name: 'Hồ sơ cá nhân' })).toBeInTheDocument()
-  expect(screen.getByLabelText('Email')).toHaveValue(DEV_USERS.user.email)
+  expect(screen.getByLabelText('Email')).toHaveValue(TEST_USERS.user.email)
   expect(screen.getByLabelText('Email')).toBeDisabled()
 
   const displayName = screen.getByLabelText('Tên hiển thị')

@@ -1,6 +1,5 @@
 import { getAccessToken, renewAccessToken } from '@/lib/auth/access-token'
 import { authBridge } from '@/lib/auth/bridge'
-import { isDevUser } from '@/lib/auth/dev-users'
 import { session } from '@/lib/auth/session'
 import { createRealtime } from './realtime'
 
@@ -26,10 +25,7 @@ export function bindRealtimeToSession(): void {
       void realtime.stop()
       return
     }
-    if (state.status !== 'authenticated') return
-    // Tài khoản giả ở bản dev không có token, gọi mock REST thôi.
-    if (import.meta.env.DEV && isDevUser(state.user)) return
-    realtime.start()
+    if (state.status === 'authenticated') realtime.start()
   }
   session.subscribe(apply)
   apply()

@@ -13,7 +13,6 @@ Chạy các lệnh từ gốc repo.
 | Kiểm trước khi mở PR | `npm --prefix desktop-app run lint`, `run test`, `run build` |
 | Instance thứ hai với tài khoản khác | `$env:MEETMATE_PROFILE="minh"; npm --prefix desktop-app run preview`. Mỗi profile có thư mục `%APPDATA%\MeetMate-<profile>` riêng |
 | Địa chỉ backend | `VITE_API_BASE_URL`, `VITE_WS_BASE_URL` trong `.env` ở gốc repo (mẫu ở `.env.sample`). Thiếu thì dùng Gateway `localhost:8080` |
-| Dựng màn hình khi auth-service chưa chạy | SCR-01 bản dev có nút "Vào như USER", "Vào như ADMIN" với tài khoản giả, gọi mock không cần token. Bản build không có nút này |
 | Thử đăng nhập thật khi auth-service chưa chạy | Mock `docs/api/auth-service-openapi.yaml` bằng Prism như dòng dưới. Prism không xoay vòng refresh token, nên kiểm tự làm mới bằng test trong `src/main/auth/auth-manager.test.ts` |
 | Gọi API khi service chưa xong | Mock sinh từ OpenAPI, ví dụ `npx @stoplight/prism-cli mock docs/api/team-service-openapi.yaml`, rồi đặt `VITE_API_BASE_URL` trỏ tới mock |
 | Thử deep link `meetmate://` | Bản dev không đăng ký `meetmate://` với Windows. Khi app đang chạy, trong thư mục `desktop-app` chạy `npx electron . meetmate://teams` (cùng `MEETMATE_PROFILE` với app đang chạy): instance thứ hai chuyển link cho app rồi thoát |
@@ -81,7 +80,7 @@ Import trong renderer dùng alias `@/` cho `src/renderer/` và `@shared/` cho `s
 3. Đường dẫn của các màn hình mở được từ thông báo phải khớp bảng "Liên kết meetmate://" trong desktop.md: `teams`, `teams/:teamId`, `meetings/:meetingId`, `meetings/:meetingId/minutes`, `meetings/:meetingId/task-suggestions`, `meetings/:meetingId/focus-report`, `tasks/:taskId`, `focus/me`, `notifications`. Đường dẫn khác tự đặt trong miền của mình.
 4. Màn hình chính của một miền thì thêm mục menu vào `src/renderer/app/nav.ts`. Mục chỉ cho ADMIN đặt `roles: ['ADMIN']`.
 5. Component nghiệp vụ đặt trong `components/features/<miền>/`. File trang chỉ ghép component và đọc tham số route.
-6. Trang chưa có màn hình thật dùng `ScreenPlaceholder` để giữ chỗ. Nút tài khoản dev trên SCR-01 giữ lại trong nhánh `import.meta.env.DEV` cho tới khi đăng nhập thật chạy được qua Gateway.
+6. Trang chưa có màn hình thật dùng `ScreenPlaceholder` để giữ chỗ.
 7. Test đặt cạnh file, tên `<tên>.test.tsx`, dùng Testing Library. Mẫu dựng router trong test ở `app/routes.test.tsx`.
 
 App dùng hash router vì bản build chạy từ `file://`. Viết link bằng `<Link to="/teams">` hoặc `navigate('/teams')`, router tự thêm `#`.
@@ -201,5 +200,4 @@ Theo [focus-engine.md](../docs/architecture/focus-engine.md). `focusMonitor` c�
 | Nguồn giao diện | `http://localhost:5173` | `out/renderer/index.html` | `index.html` trong `app.asar` |
 | CSP | Thêm `'unsafe-inline'` cho script (react-refresh cần) và kết nối tới dev server | Đúng chuỗi trong desktop.md | Đúng chuỗi trong desktop.md |
 | DevTools | Có | Có | Không |
-| Nút tài khoản dev | Có | Không | Không |
 | `MEETMATE_PROFILE` | Dùng được | Dùng được | Bỏ qua |

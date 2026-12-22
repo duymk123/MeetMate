@@ -6,8 +6,8 @@ import { Providers } from '@/app/providers'
 import { routes } from '@/app/routes'
 import { MyWarningsPanel } from '@/components/features/focus/my-warnings-panel'
 import type { MyFocusMeeting, ParticipantFocusDetail, WarningDto } from '@/lib/api/focus'
-import { DEV_USERS } from '@/lib/auth/dev-users'
 import { session } from '@/lib/auth/session'
+import { signInAs, TEST_USERS } from '@/test/users'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -77,7 +77,7 @@ function stubServer({ detail = focusDetail(), list, write }: Server) {
     }
     throw new Error('Yêu cầu ngoài hợp đồng: ' + url.pathname)
   })
-  session.setAuthenticated(DEV_USERS.user)
+  signInAs(TEST_USERS.user)
   return {
     calls, reasons,
     setDetail: (next: ParticipantFocusDetail) => { current = next },

@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { Providers } from '@/app/providers'
 import { routes } from '@/app/routes'
 import { session } from '@/lib/auth/session'
-import { DEV_USERS } from '@/lib/auth/dev-users'
+import { signInAs, TEST_USERS } from '@/test/users'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -18,12 +18,14 @@ it('giữ khóa tạo nhóm khi thử lại và mở chi tiết từ nhóm trả
   const id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
   const detail = {
     teamId: id, name: 'Nhóm thử', myRole: 'OWNER', memberCount: 1, memberLimit: 50,
-    timezone: 'Asia/Ho_Chi_Minh', ownerId: DEV_USERS.user.userId, version: 0, createdAt: '2026-12-14T08:00:00Z',
+    timezone: 'Asia/Ho_Chi_Minh', ownerId: TEST_USERS.user.userId, version: 0, createdAt: '2026-12-14T08:00:00Z',
   }
   const keys: string[] = []
   const requests: URL[] = []
   vi.stubEnv('VITE_API_BASE_URL', 'http://gateway.test')
   vi.stubGlobal('fetch', async (url: URL, options: RequestInit) => {
+    // Khung app tải số thông báo chưa đọc của mọi người dùng đã đăng nhập.
+    if (url.pathname === '/api/v1/notifications/unread-count') return Response.json({ unread: 0 })
     requests.push(url)
     if (url.pathname === '/api/v1/team-invitations/me') return Response.json([])
     if (url.pathname === '/api/v1/teams/' + id + '/members') return Response.json([])
@@ -33,7 +35,7 @@ it('giữ khóa tạo nhóm khi thử lại và mở chi tiết từ nhóm trả
     if (keys.length === 1) return new Response(null, { status: 503 })
     return Response.json(detail, { status: 200 })
   })
-  session.setAuthenticated(DEV_USERS.user)
+  signInAs(TEST_USERS.user)
   const router = createMemoryRouter(routes, { initialEntries: ['/teams'] })
   render(<Providers><RouterProvider router={router} /></Providers>)
   expect(await screen.findByText('Bạn chưa tham gia nhóm nào.')).toBeInTheDocument()

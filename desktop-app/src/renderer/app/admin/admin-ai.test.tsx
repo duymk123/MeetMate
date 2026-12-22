@@ -6,8 +6,8 @@ import { Providers } from '@/app/providers'
 import { routes } from '@/app/routes'
 import { AiSettingsPanel } from '@/components/features/admin/ai-settings-panel'
 import type { AiSettings, UpdateAiSettings } from '@/lib/api/admin-ai'
-import { DEV_USERS } from '@/lib/auth/dev-users'
 import { session } from '@/lib/auth/session'
+import { signInAs, TEST_USERS } from '@/test/users'
 
 const initial: AiSettings = {
   externalApi: { enabled: true, apiKeyConfigured: true, provider: 'groq', model: 'ext' },
@@ -60,7 +60,7 @@ async function setup(options: { routed?: boolean; conflict?: boolean; failed?: b
     if (url.pathname.startsWith('/api/v1/teams')) return Response.json({ content: [], page: { totalElements: 0 } })
     return Response.json({ code: 'SERVICE_UNAVAILABLE' }, { status: 503 })
   })
-  session.setAuthenticated(DEV_USERS.admin)
+  signInAs(TEST_USERS.admin)
   if (options.routed) {
     const router = createMemoryRouter(routes, { initialEntries: ['/admin'] })
     render(<Providers><RouterProvider router={router} /></Providers>)

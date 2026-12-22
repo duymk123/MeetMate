@@ -4,8 +4,8 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { Providers } from '@/app/providers'
 import { ResolveDisputeForm } from '@/components/features/focus/resolve-dispute-form'
 import type { WarningDto } from '@/lib/api/focus'
-import { DEV_USERS } from '@/lib/auth/dev-users'
 import { session } from '@/lib/auth/session'
+import { signInAs, TEST_USERS } from '@/test/users'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -28,7 +28,7 @@ function show(respond: () => Response = () => Response.json({ ...DISPUTED, statu
     bodies.push(JSON.parse(String(options.body)))
     return respond()
   })
-  session.setAuthenticated(DEV_USERS.user)
+  signInAs(TEST_USERS.user)
   render(<Providers><ResolveDisputeForm warning={DISPUTED} onSettled={onSettled} /></Providers>)
   return { user: userEvent.setup(), bodies, onSettled }
 }

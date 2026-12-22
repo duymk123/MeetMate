@@ -4,9 +4,9 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, expect, it, vi } from 'vitest'
 import { Providers } from '@/app/providers'
 import { routes } from '@/app/routes'
-import { DEV_USERS } from '@/lib/auth/dev-users'
 import { session } from '@/lib/auth/session'
 import type { StatsResource } from '@/lib/api/admin-stats'
+import { signInAs, TEST_USERS } from '@/test/users'
 
 const data = {
   users: { totalUsers: 98, newUsers: 17, disabledUsers: 4 },
@@ -43,7 +43,7 @@ async function openStats(reply: Reply = ok, admin = true) {
     if (url.pathname.endsWith('/app-catalog/items')) return Response.json({ catalogVersion: 1, items: [] })
     return Response.json({ code: 'SERVICE_UNAVAILABLE' }, { status: 503 })
   })
-  session.setAuthenticated(admin ? DEV_USERS.admin : DEV_USERS.user)
+  signInAs(admin ? TEST_USERS.admin : TEST_USERS.user)
   const router = createMemoryRouter(routes, { initialEntries: ['/admin'] })
   render(<Providers><RouterProvider router={router} /></Providers>)
   if (admin) {
