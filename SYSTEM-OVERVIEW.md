@@ -434,7 +434,7 @@ Các quy tắc UI ở mục 17.5 COMMON-ARCHITECTURE giữ nguyên: không hardc
 | task-service | Java | Công việc, nguồn gốc, lịch sử | team, meeting | `tasks.suggested`, `tasks.unassigned`, `task.assigned`, `task.status-changed`, `task.due-soon`, `task.overdue` | `actionitems.extracted`, `team.member-removed` |
 | focus-service | Java | Chính sách giám sát cuộc họp, phiên giám sát, cảnh báo, giải trình, báo cáo | meeting, team | `focus.live-status`, `focus.report-ready`, `focus.warning-disputed`, `focus.dispute-resolved` | `meeting.started`, `participant.left`, `meeting.ended` |
 | notification-service | Java | Thông báo, tùy chọn thông báo, template email | meeting (kiểm quyền subscribe) | | gần như mọi topic ở trên |
-| ai-service | Python | Luồng audio, file audio, đoạn phiên âm, job xử lý, kết quả AI thô | meeting | `transcript.segment-finalized`, `processing.progressed`, `summary.generated`, `actionitems.extracted`, `processing.failed` | `meeting.started`, `meeting.paused`, `meeting.resumed`, `participant.left`, `meeting.ended` |
+| ai-service | Python | Luồng audio, file audio, đoạn phiên âm, job xử lý, kết quả AI thô | meeting, task | `transcript.segment-finalized`, `processing.progressed`, `summary.generated`, `actionitems.extracted`, `processing.failed` | `meeting.started`, `meeting.paused`, `meeting.resumed`, `participant.left`, `meeting.ended` |
 
 ### 6.2. Ghi chú từng service
 
@@ -481,6 +481,7 @@ Bảng route đầy đủ và mục lục endpoint ở [docs/api/README.md](docs
 | task | team | Kiểm người phụ trách thuộc nhóm |
 | task | meeting | Kiểm chủ trì khi duyệt công việc gợi ý |
 | focus | meeting | Kiểm người tham gia, trạng thái cuộc họp, đã đồng ý điều khoản |
+| ai | task | Lấy tiêu đề và trạng thái của việc đã xử lý để loại gợi ý trùng khi trích xuất lại (UC-SUM-04 A1) |
 | ai | meeting | Kiểm người mở luồng audio là người tham gia của cuộc họp `LIVE`; lấy danh sách tên người tham gia cho prompt |
 | notification | meeting | Kiểm quyền nghe destination của một cuộc họp |
 | meeting | ai | Yêu cầu tạo lại tóm tắt (`POST /internal/meetings/{id}/reprocess`), kiểm file ghi âm nhập |

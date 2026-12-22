@@ -4,6 +4,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.meetmate.meeting.common.CaptureMode;
+import vn.meetmate.meeting.common.MeetingStatus;
 import vn.meetmate.meeting.common.StatsPeriod;
 import vn.meetmate.meeting.dto.response.MeetingStatsResponse;
 import vn.meetmate.meeting.repository.MeetingRepository;
@@ -40,8 +41,16 @@ public class MeetingStatsServiceImpl implements MeetingStatsService {
 
     @Override
     public MeetingStatsResponse stats(StatsPeriod period) {
-        Instant from = period.since(clock.instant());
+        Instant now = clock.instant();
+        Instant from = period.since(now);
         return readTx.execute(status -> {
+            Map<String, Long> byStatus = new LinkedHashMap<>();
+            for (MeetingStatus state : MeetingStatus.values()) {
+                byStatus.put(state.name(), 0L);
+            }
+            for (Object[] row : meetings.countCreatedByStatus(from, now)) {
+                byStatus.put(((MeetingStatus) row[0]).name(), ((Number) row[1]).longValue());
+            }
             Map<String, Long> byMode = new LinkedHashMap<>();
             for (CaptureMode mode : CaptureMode.values()) {
                 byMode.put(mode.name(), 0L);
@@ -58,7 +67,7 @@ public class MeetingStatsServiceImpl implements MeetingStatsService {
                 }
             }
             return new MeetingStatsResponse(period, held, seconds / 60, byMode.get(CaptureMode.IMPORT.name()),
-                    minutes.countByPublishedAtGreaterThanEqual(from), byMode);
+                    minutes.countByPublishedAtGreaterThanEqual(from), byMode, byStatus);
         });
     }
 }

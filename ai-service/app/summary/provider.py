@@ -28,13 +28,14 @@ class LlmProvider:
 
     async def generate(self, system, user, schema):
         validator = Draft7Validator(schema)
+        name = "extraction" if "items" in schema.get("properties", {}) else "summary"
         async with httpx.AsyncClient(timeout=60, trust_env=False) as client:
             for _ in range(2):
                 if not self.fits(system, user, schema):
                     raise Failure("LLM_UNAVAILABLE")
                 body = dict(model=self.model, temperature=0, max_tokens=self.reserve,
                             messages=[dict(role="system", content=system), dict(role="user", content=user)],
-                            response_format=dict(type="json_schema", json_schema=dict(name="summary", schema=schema)))
+                            response_format=dict(type="json_schema", json_schema=dict(name=name, schema=schema)))
                 try:
                     response = await client.post(self.url, headers=self.headers, json=body)
                     if response.status_code in (400, 422) and "response_format" in response.text:

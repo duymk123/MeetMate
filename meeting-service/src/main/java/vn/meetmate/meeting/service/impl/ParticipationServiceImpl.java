@@ -52,6 +52,7 @@ public class ParticipationServiceImpl implements ParticipationService {
     /** participant.left.reason (docs/kafka/events.md). */
     enum LeftReason { LEFT, CONNECTION_TIMEOUT, REMOVED }
 
+    private final MeetingAudioRetention retention;
     private final MeetingRepository meetings;
     private final MeetingParticipantRepository participants;
     private final MeetingConsentRepository consents;
@@ -65,7 +66,8 @@ public class ParticipationServiceImpl implements ParticipationService {
     public ParticipationServiceImpl(MeetingRepository meetings, MeetingParticipantRepository participants,
                                     MeetingConsentRepository consents, MeetingTermsBuilder termsBuilder,
                                     OutboxWriter outbox, ParticipationProperties properties, Clock clock,
-                                    PlatformTransactionManager transactionManager) {
+                                    PlatformTransactionManager transactionManager, MeetingAudioRetention retention) {
+        this.retention = retention;
         this.meetings = meetings;
         this.participants = participants;
         this.consents = consents;
@@ -80,6 +82,7 @@ public class ParticipationServiceImpl implements ParticipationService {
 
     @Override
     public MeetingTermsResponse getTerms(Actor actor, UUID meetingId) {
+        retention.refresh(actor, meetingId);
         return readTx.execute(status -> {
             Meeting meeting = findMeeting(meetingId);
             MeetingRules.requireInvited(meeting, actor);
@@ -92,6 +95,7 @@ public class ParticipationServiceImpl implements ParticipationService {
 
     @Override
     public ConsentResponse consent(Actor actor, UUID meetingId, int termsVersion) {
+        retention.refresh(actor, meetingId);
         Instant now = now();
         try {
             return tx.execute(status -> {
@@ -125,6 +129,7 @@ public class ParticipationServiceImpl implements ParticipationService {
 
     @Override
     public JoinResultResponse join(Actor actor, UUID meetingId) {
+        retention.refresh(actor, meetingId);
         Instant now = now();
         return tx.execute(status -> {
             // Khóa chia sẻ: kết thúc hoặc sửa chính sách chờ transaction này, không ai vào phòng cuộc họp vừa kết thúc.

@@ -39,6 +39,15 @@ docker @benchArgs --partial
 docker @benchArgs --mixed
 ```
 
+### NEN-AI-01 · Còn phải kiểm thử trên RTX 3050 4 GB
+
+Ngày 22/12/2026 chưa có `HF_TOKEN` và chưa có model pyannote trong bộ nhớ đệm. Máy kiểm tra dùng RTX 4050 Laptop 6 GB. Chưa có số liệu tách giọng thật trên máy mục tiêu C16.
+
+- [ ] Dùng tài khoản đã được cấp quyền hai model ở trên. Đặt `HF_TOKEN` trong `.env` cục bộ, không đưa token vào lệnh, ảnh chụp hoặc Git.
+- [ ] Chuẩn bị kịch bản tiếng Việt tự đọc với ít nhất hai người đồng ý tham gia, có đổi lượt và ngắt lời. Không dùng nội dung họp thật. Lưu ngoài repo các file `1.wav`, `2.wav`… (PCM mono 16 kHz, 16 bit), mỗi file tương ứng một dòng trong `reference.txt`. Ghi riêng mốc đổi người để đối chiếu.
+- [ ] Trên RTX 3050 4 GB, thay đường dẫn `docs/ai/audio/vi` trong lệnh trên bằng thư mục mẫu vừa thu. Chạy `docker @benchArgs --mixed` với `DIARIZATION_DEVICE=cuda`. Ghi thời gian nạp, độ trễ từng đoạn qua 5 lượt, VRAM nền và đỉnh, WER và lỗi thiếu bộ nhớ nếu có. Nếu phải chuyển pyannote sang CPU thì ghi riêng kết quả.
+- [ ] WER chỉ đo lỗi từ. Đưa cùng bản thu qua luồng nhập file, đối chiếu nhãn trong SCR-12 với mốc đổi người, kể cả hai bên mốc 60 giây. Đo riêng độ trễ từ lúc ngừng nói tới khi SCR-11 hiển thị trên luồng trực tiếp. Ghi kết quả tổng hợp, không chép nội dung bản thu vào báo cáo.
+
 ## Bộ dữ liệu
 
 Mỗi cuộc họp đánh giá là một thư mục trong `examples/`, cùng cấu trúc với [examples/sprint-3/](examples/sprint-3/):

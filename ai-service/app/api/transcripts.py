@@ -49,10 +49,27 @@ async def check_view(request, meetingId, actor):
         participant = await request.app.state.meetings.participant(meetingId, actor.user_id)
         if participant["status"] not in {"INVITED", "JOINED", "LEFT"}:
             raise AudioError("FORBIDDEN")
+        return participant
     except AudioError:
         raise BusinessError(404, "NOT_FOUND", "Không tìm thấy cuộc họp") from None
     except (httpx.HTTPError, RuntimeError):
         raise BusinessError(503, "SERVICE_UNAVAILABLE", "Chưa kiểm tra được quyền xem") from None
+
+
+@router.get("/api/v1/transcripts/{meetingId}/processing")
+async def processing(meetingId: UUID, request: Request, actor: Annotated[Actor, Depends(current_actor)]):
+    """UC-SUM-01/02. Chỉ người được mời mới được biết trạng thái xử lý."""
+    await check_view(request, meetingId, actor)
+    async with request.app.state.sessions() as db:
+        job = (await db.execute(text("""SELECT status, failure_reason, attempt, reprocess_count,
+            transcription_progress, updated_at FROM processing_jobs WHERE meeting_id=:id"""),
+            {"id": str(meetingId)})).first()
+    if job is None:
+        raise BusinessError(404, "NOT_FOUND", "Không tìm thấy tiến độ xử lý")
+    return dict(meetingId=meetingId, status=job.status, attempt=job.attempt, reprocessCount=job.reprocess_count,
+                failureReason=job.failure_reason if job.status == "FAILED" else None,
+                transcriptionProgress=job.transcription_progress if job.status == "TRANSCRIBING" else None,
+                updatedAt=job.updated_at.replace(tzinfo=timezone.utc))
 
 
 async def meeting_context(db, args, *, editing=False):
@@ -237,4 +254,13 @@ async def segment_audio(meetingId: UUID, segmentId: UUID, request: Request,
             raise BusinessError(404, "NOT_FOUND", "Không tìm thấy âm thanh của đoạn")
         deadline = min((d for d in (context["audio_expires_at"], context["transcript_expires_at"]) if d),
                        default=None)
-    return await asyncio.to_thread(clip, request.app.state.audio_store.objects, segment, chunks, recording, deadline)
+    objects = request.app.state.audio_store.objects
+    result = await asyncio.to_thread(clip, objects, segment, chunks, recording, deadline, meetingId)
+    # Admin có thể rút hạn hoặc job có thể hoàn tất trong lúc FFmpeg đang cắt WAV.
+    async with request.app.state.sessions() as db:
+        latest = await meeting_context(db, args)
+        deleted = deleted_at(latest) if latest else now()
+    if deleted:
+        raise BusinessError(410, "AUDIO_EXPIRED", "Audio đã hết hạn lưu",
+                            deletedAt=deleted.replace(tzinfo=timezone.utc).isoformat())
+    return result

@@ -10,5 +10,6 @@ public record MeetingStatsResponse(StatsPeriod period,
                                    long totalMinutes,
                                    long importedMeetings,
                                    long minutesPublished,
-                                   Map<String, Long> byCaptureMode) {
+                                   Map<String, Long> byCaptureMode,
+                                   Map<String, Long> byStatus) {
 }

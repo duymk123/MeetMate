@@ -16,27 +16,27 @@ Việc nền không có dòng riêng trên file chia việc. Người phụ trá
 
 | Mã | Giai đoạn | Việc | Ưu tiên | Trạng thái |
 |---|---|---|---|---|
-| NEN-TASK-01 | 3 | Xử lý thành viên bị xóa khỏi nhóm | M | Chưa bắt đầu |
+| NEN-TASK-01 | 3 | Xử lý thành viên bị xóa khỏi nhóm | M | Chờ review |
 | NEN-TASK-02 | 3 | API nội bộ tasks | M | Chờ review |
 
 ### NEN-TASK-01 Xử lý thành viên bị xóa khỏi nhóm
 
 Consumer `team.member-removed`: bỏ người phụ trách. Cần bảng `tasks`, `task_history` của UC-TASK-01 trước.
 
-- [ ] Consumer nghe topic `team.member-removed`, dedup bằng `processed_events`
-- [ ] Bỏ người phụ trách ở các việc `OPEN`, `IN_PROGRESS` của người đó trong nhóm, ghi `task_history`
-- [ ] Phát `task.assigned` cho từng việc và một `tasks.unassigned` qua outbox
-- [ ] Payload sai hợp đồng đi thẳng `task.dlq`; lỗi tạm thời retry 1, 2, 4 giây rồi vào DLQ (docs/kafka/events.md)
-- [ ] Test bằng [team.member-removed.json](../docs/kafka/samples/team.member-removed.json), gửi lặp cùng message không đổi dữ liệu lần hai
+- [x] Consumer nghe topic `team.member-removed`, dedup bằng `processed_events`
+- [x] Bỏ người phụ trách ở các việc `OPEN`, `IN_PROGRESS` của người đó trong nhóm, ghi `task_history`
+- [x] Phát `task.assigned` cho từng việc và một `tasks.unassigned` qua outbox
+- [x] Payload sai hợp đồng đi thẳng `task.dlq`; lỗi tạm thời retry 1, 2, 4 giây rồi vào DLQ (docs/kafka/events.md)
+- [x] Test bằng [team.member-removed.json](../docs/kafka/samples/team.member-removed.json), gửi lặp cùng message không đổi dữ liệu lần hai
 
 Xong khi test consumer qua và gửi message mẫu vào Kafka thấy việc mất người phụ trách, có sự kiện phát ra.
 
 ### NEN-TASK-02 API nội bộ tasks
 
-`GET /internal/tasks?meetingId=` trả việc của một cuộc họp. meeting-service gọi khi xuất biên bản (UC-SUM-06).
+`GET /internal/tasks?meetingId=` trả việc của một cuộc họp. meeting-service gọi khi xuất biên bản (UC-SUM-06). ai-service nhận riêng tiêu đề và trạng thái các việc đã xử lý khi trích xuất lại (UC-SUM-04 A1).
 
 - [x] Endpoint trả đúng schema trong task-service-openapi.yaml
-- [x] Chỉ nhận token `client_credentials` của meeting-service, service khác bị 403
+- [x] Chỉ nhận token `client_credentials` của meeting-service và ai-service. Phân biệt dữ liệu theo bên gọi, chặn token người dùng và service khác
 - [x] Test controller cho cuộc họp có việc, không có việc, bên gọi sai
 
 Xong khi `.\mvnw.cmd -pl task-service verify` qua.
@@ -83,3 +83,6 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | 2026-12-20 | Duy | DUY-35 | `GET /admin/tasks/stats?period=` (`AdminTaskController`, `TaskStatsServiceImpl`), hai câu đếm gom theo trạng thái và nguồn. Cách đếm ghi trong OpenAPI |
 | 2026-12-20 | Duy | NEN-TASK-02, DUY-34, DUY-35 | Kiểm: `DueReminderServiceImplTest` 5 và `TaskStatsServiceImplTest` 2 chạy trên H2 với outbox thật, `InternalAndAdminControllerTest` 5. `.\mvnw.cmd -pl task-service verify` qua 75 test. Chưa chạy với MySQL và Kafka thật vì Docker Desktop đang tắt |
 | 2026-12-20 | Duy | NEN-TASK-02, DUY-34, DUY-35 | Mở PR #30 vào `main` |
+| 2026-12-20 | Nam | NAM-09, NEN-TASK-02 | Cập nhật `GET /internal/tasks` theo phạm vi đã duyệt. SVC_AI nhận title, status của OPEN, IN_PROGRESS, DONE, REJECTED và CANCELLED. SVC_MEETING giữ nguyên bảng việc xuất biên bản. `.\mvnw.cmd -pl task-service verify` qua 77 test. Chạy JAR với MySQL, Kafka và ai-service để kiểm tạo và thay gợi ý. Dùng JWT thử và giả lập Keycloak, team-service, LLM. Cần Duy review thay đổi quyền nội bộ. |
+| 2026-12-22 | Nam | NAM-09, NAM-10 | PR #43 đồng bộ main 08130b3. Kiểm tra lại API nội bộ và quyền service gọi sau khi đồng bộ. Kiểm tra bản ghép cục bộ các PR #42–#45 bằng `.\mvnw.cmd -o -pl task-service,team-service verify` qua 77 test task và 57 test team. |
+| 2026-12-22 | Nam | NEN-TASK-01, MINH-09 | Xử lý xóa và rời nhóm trong một giao dịch, giữ việc đã hoàn tất. Chạy `mvnw.cmd -o -pl meeting-service,task-service verify` qua 79 test task. Chạy JAR với MySQL 8.4 và Kafka 3.8.1 riêng, gửi lặp team.member-removed và bản tin sai. Đã xác nhận một claim, 2 lịch sử, 2 task.assigned, 1 tasks.unassigned và 1 task.dlq. |

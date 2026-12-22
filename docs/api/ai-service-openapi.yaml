@@ -517,7 +517,9 @@ paths:
       operationId: adminUpdateAiSettings
       summary: Sửa cấu hình AI
       description: |
-        Quyền: ADMIN. Áp dụng cho job bắt đầu sau lúc lưu. Ghi nhật ký (BR-ADM-03).
+        Quyền: ADMIN. Cấu hình model và prompt áp dụng cho job bắt đầu sau lúc lưu. Ghi nhật ký (BR-ADM-03).
+        Hạn lưu audio tính lại cho cả cuộc họp đã kết thúc còn audio chưa hết hạn.
+        Mức 0 xóa khi job COMPLETED. Audio hết hạn không được khôi phục khi tăng hạn.
         ai-service gọi thử mỗi chế độ được bật. Gọi thử lỗi thì trả 409 `LLM_TEST_FAILED`; gửi lại với `confirmDespiteTestFailure = true` để vẫn lưu.
       x-use-cases: [UC-ADM-02, UC-ADM-04]
       requestBody:
@@ -574,7 +576,12 @@ paths:
       tags: [Admin]
       operationId: adminAiStats
       summary: Thống kê xử lý AI
-      description: 'Quyền: ADMIN. Chỉ số đếm.'
+      description: |
+        Quyền ADMIN. Chỉ trả số liệu tổng hợp. Kỳ tính lùi từ lúc gọi theo UTC, bao gồm cả hai mốc.
+        audioHoursTranscribed tính trên các đoạn FINAL có created_at trong kỳ còn trong hệ thống.
+        Gộp phần thời gian trùng nhau trong từng cuộc họp trước khi cộng và đổi ra giờ.
+        Đếm job COMPLETED và FAILED theo completed_at, mỗi cuộc họp chỉ giữ trạng thái job mới nhất.
+        jobsByLlmMode gồm cả thành công và thất bại. failuresByReason chỉ gồm lý do có lỗi.
       x-use-cases: [UC-ADM-05]
       parameters:
         - name: period
@@ -589,6 +596,11 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AiStats' }
+        '400':
+          description: 'Kỳ không hợp lệ (VALIDATION_ERROR)'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
@@ -655,11 +667,34 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: '`PROCESSING_IN_PROGRESS`'
+          description: '`PROCESSING_IN_PROGRESS` hoặc `REPROCESS_LIMIT_REACHED` nếu đã đủ 5 lần (V11)'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
         '410': { $ref: '#/components/responses/TranscriptExpired' }
+
+  /internal/audio-retention:
+    get:
+      tags: [Internal]
+      operationId: internalGetAudioRetention
+      summary: Hạn lưu audio để kiểm tra điều khoản trước khi bắt đầu họp
+      x-allowed-callers: [meeting-service]
+      x-use-cases: [UC-MEET-04, UC-MEET-06, UC-ADM-04]
+      security:
+        - serviceJwt: []
+      responses:
+        '200':
+          description: Chính sách hiện hành, 0 nghĩa là xóa sau khi xử lý xong
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [audioRetentionDays]
+                properties:
+                  audioRetentionDays: { type: integer, minimum: 0, maximum: 30, default: 7 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /internal/llm-modes:
     get:

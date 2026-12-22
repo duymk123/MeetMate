@@ -119,6 +119,8 @@ export function ReviewPage() {
       {meeting.teamId && <Link className="text-sm underline" to={'/teams/' + encodeURIComponent(meeting.teamId) + '/import'}>Nhập file ghi âm</Link>}
     </header>
     {meeting.status === 'ENDED' && <ProcessingStatus key={meetingId} id={meetingId} />}
+    {data && <Link className="inline-block text-sm font-medium underline"
+      to={'/meetings/' + encodeURIComponent(meetingId) + '/questions'}>Hỏi đáp về cuộc họp</Link>}
     {data ? <Timeline key={meetingId + '/' + params.get('segmentId')} id={meetingId} data={data} target={params.get('segmentId')} /> :
       <p>Phiên âm xem lại sẽ có khi cuộc họp kết thúc.{' '}
         {['LIVE', 'PAUSED'].includes(meeting.status) &&

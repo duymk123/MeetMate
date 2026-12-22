@@ -98,7 +98,7 @@ erDiagram
 | Bảng | Nội dung | Ghi chú |
 |---|---|---|
 | `ai_settings` | Cấu hình LLM, STT, prompt, thời gian lưu audio | Một dòng `global` |
-| `prompt_templates` | Prompt theo phiên bản | Seed `summary-v1`, `extraction-v1` trong migration |
+| `prompt_templates` | Prompt theo phiên bản | Seed `summary-v1`, `extraction-v1`, `qa-v1` trong migration |
 | `meeting_contexts` | Bản chụp cuộc họp và mốc xóa, gồm cả participants và bookmarks từ meeting.ended (migration 0003_summary) | Tạo từ `meeting.started`; cuộc họp nhập tạo từ `meeting.ended` |
 | `audio_streams` | Kết nối `/ws/audio` của từng máy | Mỗi người tối đa một luồng mở |
 | `audio_state_boundaries` | Mốc tạm dừng, tiếp tục và kết thúc để lọc khung gửi lại | Khóa theo cuộc họp và phiên bản. Có thể nhận sự kiện trước `meeting.started` |
@@ -134,9 +134,9 @@ Trạng thái `recordings.status` gộp `Upload.status` và `Recording.status` c
 | Tìm kiếm | Kiểm quyền trước khi truy vấn. Trong nhóm, giới hạn theo `team_id` và ID từ `/internal/meetings/viewable`. Chỉ tìm đoạn `FINAL` còn hạn của cuộc họp `ENDED`. Dùng `MATCH(text) AGAINST (? IN BOOLEAN MODE)` và bổ sung `LIKE` theo `utf8mb4_0900_ai_ci` cho từ ngắn, dấu câu và từ bị bỏ qua. Kiểm lại cụm từ và vị trí trên văn bản gốc, kể cả dấu tổ hợp. |
 | Worker nhận job | `SELECT ... WHERE status IN (...) AND next_attempt_at <= now AND (locked_until IS NULL OR locked_until < now) FOR UPDATE SKIP LOCKED`, đặt `locked_by`, `locked_until` |
 | Đổi bước job | Tăng `sequence`, ghi outbox `processing.progressed` cùng transaction |
-| Tạo lại (`/internal/meetings/{id}/reprocess`) | Tăng `generation`, `reprocess_count`; đặt `reextract_tasks`; về `SUMMARIZING` |
+| Tạo lại (`/internal/meetings/{id}/reprocess`) | Tăng `generation`, `reprocess_count`; đặt `reextract_tasks` và về `PENDING`. Worker chuyển thẳng sang `SUMMARIZING` để giữ các đoạn đã sửa. Chỉ chạy `EXTRACTING` khi được yêu cầu |
 | Hạn mức hỏi đáp | Một câu lệnh, xem bên dưới bảng. Số dòng bị ảnh hưởng bằng 0 thì trả `RATE_LIMITED`. Chi tiết ở [docs/ai/qa.md](../../ai/qa.md) |
-| Dọn audio | Khi `audio_expires_at` tới: xóa object MinIO, xóa `audio_chunks`, đặt `audio_purged_at`. `audio_retention_days = 0` thì làm ngay khi job `COMPLETED` |
+| Dọn audio | Hạn bằng `ended_at` cộng số ngày lưu. Ở mức 0, `audio_expires_at` để trống đến khi job `COMPLETED`. Khi đổi cấu hình, tính lại cho cuộc họp `ENDED` còn hạn. Sau khi xóa object MinIO thành công, xóa `audio_chunks` và đặt `audio_purged_at` trong cùng transaction. Giữ dòng `recordings` đã dùng và nội dung phiên âm. |
 | Dọn phiên âm | Khi `transcript_expires_at` tới: xóa `transcript_segments` (kéo theo lịch sử sửa), `speaker_labels`, `ai_results`, `qa_usage`; đặt `transcript_purged_at`. Giữ `meeting_contexts` và `processing_jobs` cho thống kê |
 
 Câu lệnh tăng hạn mức hỏi đáp. MySQL gán từ trái sang phải, nên `updated_at` phải đứng trước `question_count`; đặt ngược thì `updated_at` so với giá trị đã tăng. Khi đã đủ 20, không cột nào đổi và số dòng bị ảnh hưởng là 0 (đã chạy thử trên MySQL 8.0):
@@ -162,3 +162,7 @@ FULLTEXT `ngram` dùng `ngram_token_size` mặc định 2 của MySQL. Tìm ki�
 | `Upload`, `Recording` | `recordings`, `recording_upload_parts` |
 | `AiSettings`, `LlmModeAvailability` | `ai_settings` |
 | `AiStats` | `processing_jobs` theo `idx_processing_jobs_stats`, tổng thời lượng từ `meeting_contexts` |
+
+### Hạn audio theo điều khoản
+
+Alembic 0005 thêm `meeting_contexts.audio_retention_days` nhận từ `meeting.ended`. Giá trị 0 yêu cầu xóa khi job hoàn tất. NULL chỉ sự kiện cũ hoặc file nhập. Khởi động lại không được tính lại hạn đã chốt.

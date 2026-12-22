@@ -114,3 +114,7 @@ erDiagram
 | `Bookmark` | `meeting_bookmarks` |
 | `MinutesView`, `MinutesVersion` | `minutes`, `minutes_versions` |
 | `meeting.ended` (Kafka) | Đọc `meetings`, `agenda_items`, `meeting_participants`, `meeting_bookmarks`, `meeting_pauses` trong transaction kết thúc |
+
+### Hạn audio theo điều khoản
+
+Flyway V3 thêm `meetings.audio_retention_days` cho hạn audio lúc đọc điều khoản. Khi bắt đầu, khóa giá trị này và gửi lại qua `meeting.ended`. NULL dành cho bản ghi cũ hoặc cuộc họp chưa đồng bộ.

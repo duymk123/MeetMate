@@ -48,6 +48,7 @@ import java.util.function.Predicate;
 public class MeetingLifecycleServiceImpl implements MeetingLifecycleService {
     private static final Logger log = LoggerFactory.getLogger(MeetingLifecycleServiceImpl.class);
 
+    private final MeetingAudioRetention retention;
     private final MeetingRepository meetings;
     private final MeetingParticipantRepository participants;
     private final MeetingPauseRepository pauses;
@@ -61,7 +62,8 @@ public class MeetingLifecycleServiceImpl implements MeetingLifecycleService {
     public MeetingLifecycleServiceImpl(MeetingRepository meetings, MeetingParticipantRepository participants,
                                        MeetingPauseRepository pauses, MeetingConsentRepository consents,
                                        OutboxWriter outbox, LifecycleProperties properties, Clock clock,
-                                       PlatformTransactionManager transactionManager) {
+                                       PlatformTransactionManager transactionManager, MeetingAudioRetention retention) {
+        this.retention = retention;
         this.meetings = meetings;
         this.participants = participants;
         this.pauses = pauses;
@@ -76,9 +78,11 @@ public class MeetingLifecycleServiceImpl implements MeetingLifecycleService {
 
     @Override
     public MeetingDetailResponse start(Actor actor, UUID meetingId) {
+        retention.beforeStart(actor, meetingId);
         Instant now = now();
         return tx.execute(status -> {
-            Meeting meeting = findMeeting(meetingId);
+            Meeting meeting = meetings.findByIdForUpdate(meetingId)
+                    .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "Meeting not found"));
             MeetingParticipant host = MeetingRules.requireHost(meeting, actor);
             if (meeting.getStatus() != MeetingStatus.SCHEDULED) {
                 throw MeetingRules.invalidState(meeting.getStatus());
@@ -291,6 +295,9 @@ public class MeetingLifecycleServiceImpl implements MeetingLifecycleService {
         fields.put("endedAt", meeting.getEndedAt());
         fields.put("endReason", meeting.getEndReason().name());
         fields.put("transcriptRetentionDays", meeting.getTranscriptRetentionDays());
+        if (meeting.getAudioRetentionDays() != null) {
+            fields.put("audioRetentionDays", meeting.getAudioRetentionDays());
+        }
         fields.put("agenda", meeting.getAgenda().stream().map(AgendaItem::getTitle).toList());
         fields.put("participants", participants(meeting, p -> p.getStatus() != ParticipantStatus.REMOVED
                 || (p.getRemovedAt() != null && !p.getRemovedAt().isBefore(startedAt))));

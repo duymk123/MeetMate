@@ -150,4 +150,9 @@ public interface MeetingRepository extends JpaRepository<Meeting, UUID>, Meeting
     @Query("select m.captureMode, m.startedAt, m.endedAt from Meeting m"
             + " where m.status = vn.meetmate.meeting.common.MeetingStatus.ENDED and m.endedAt >= :from")
     List<Object[]> findEndedSince(@Param("from") Instant from);
+
+    /** UC-ADM-05. Đếm trạng thái hiện tại theo ngày tạo, kể cả cuộc họp chưa bắt đầu. */
+    @Query("select m.status, count(m) from Meeting m"
+            + " where m.createdAt between :since and :until group by m.status")
+    List<Object[]> countCreatedByStatus(@Param("since") Instant since, @Param("until") Instant until);
 }

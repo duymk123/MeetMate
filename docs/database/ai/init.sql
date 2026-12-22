@@ -54,6 +54,8 @@ CREATE TABLE meeting_contexts (
   agenda JSON NULL,                           -- từ meeting.ended, đưa vào prompt tóm tắt
   recording_id CHAR(36) NULL,                 -- chỉ với IMPORT
   transcript_retention_days INT NULL,         -- từ meeting.ended
+  audio_retention_days INT NULL,              -- đã chốt lúc bắt đầu, NULL nếu nhập file hoặc bản cũ
+  CONSTRAINT chk_context_audio_days CHECK (audio_retention_days BETWEEN 0 AND 30),
   audio_expires_at DATETIME(6) NULL,
   transcript_expires_at DATETIME(6) NULL,
   audio_purged_at DATETIME(6) NULL,

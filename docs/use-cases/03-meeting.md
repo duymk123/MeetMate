@@ -160,6 +160,8 @@ Màn hình: SCR-08, SCR-06.
 | Tiền điều kiện | Người dùng có trong danh sách mời; cuộc họp `SCHEDULED`, `LIVE` hoặc `PAUSED` |
 | Hậu điều kiện | Có `meeting_consents` với `termsVersion` hiện tại, thời điểm đồng ý |
 
+Khi còn `SCHEDULED`, meeting-service đọc `GET /internal/audio-retention` trước khi trả điều khoản, ghi đồng ý, cho vào phòng chờ và bắt đầu họp. Nếu số ngày thay đổi, tăng `termsVersion` và yêu cầu đồng ý lại, kể cả chủ trì. Không xác minh được thì trả `AI_SERVICE_UNAVAILABLE` (503). Khi vào `LIVE`, hạn đã chốt không đổi trong suốt cuộc họp, kể cả lúc tạm dừng. Sự kiện `meeting.ended` mang số ngày đã chốt.
+
 Nội dung điều khoản sinh theo chính sách cuộc họp, gồm:
 
 1. Cuộc họp được ghi âm theo chế độ nào và audio được giữ bao lâu (C13).

@@ -2,11 +2,11 @@ import { AiSettingsPanel } from '@/components/features/admin/ai-settings-panel'
 import { AppCatalogEditor } from '@/components/features/admin/app-catalog-editor'
 import { FocusThresholdsForm } from '@/components/features/admin/focus-thresholds-form'
 import { RetentionSettings } from '@/components/features/admin/retention-settings'
+import { UsageStats } from '@/components/features/admin/usage-stats'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
 /**
- * SCR-19 Quản trị, chỉ ADMIN. Tab "Giám sát" là UC-ADM-03, tab "Lưu trữ" là UC-ADM-04. Tab Người dùng, Thống kê
- * do người phụ trách use case thêm vào đây.
+ * SCR-19 Quản trị, chỉ ADMIN. Mỗi tab tải dữ liệu riêng khi mở.
  */
 export function AdminPage() {
   return (
@@ -17,6 +17,7 @@ export function AdminPage() {
           <TabsTrigger value="focus">Giám sát</TabsTrigger>
           <TabsTrigger value="ai">AI</TabsTrigger>
           <TabsTrigger value="retention">Lưu trữ</TabsTrigger>
+          <TabsTrigger value="stats">Thống kê</TabsTrigger>
         </TabsList>
         <TabsContent value="focus" className="space-y-10">
           <FocusThresholdsForm />
@@ -27,6 +28,9 @@ export function AdminPage() {
         </TabsContent>
         <TabsContent value="retention">
           <RetentionSettings />
+        </TabsContent>
+        <TabsContent value="stats">
+          <UsageStats />
         </TabsContent>
       </Tabs>
     </section>

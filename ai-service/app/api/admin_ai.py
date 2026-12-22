@@ -7,14 +7,31 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
 from sqlalchemy.exc import IntegrityError
 
 from app import ai_settings as store
+from app.ai_stats import usage
 from app.config import Settings, get_settings
 from app.errors import BusinessError
-from app.security import Actor, require_admin
+from app.retention import reschedule, retention_days
+from app.security import Actor, require_admin, require_service
 from app.summary.provider import ExternalApi
 
 Admin = Annotated[Actor, Depends(require_admin)]
 Config = Annotated[Settings, Depends(get_settings)]
 router = APIRouter(prefix="/api/v1/admin/ai")
+
+
+internal_router = APIRouter()
+
+
+@internal_router.get("/internal/audio-retention", dependencies=[Depends(require_service("SVC_MEETING"))])
+async def audio_retention(request: Request):
+    async with request.app.state.sessions() as db:
+        return {"audioRetentionDays": await retention_days(db)}
+
+
+@router.get("/stats", dependencies=[Depends(require_admin)])
+async def admin_ai_stats(request: Request, period: Literal["7d", "30d", "90d"] = "30d"):
+    async with request.app.state.sessions() as db:
+        return await usage(db, period)
 
 
 class Input(BaseModel):
@@ -109,9 +126,13 @@ async def update_ai_settings(body: Update, request: Request, admin: Admin, setti
                                      if proposed[store.PREFIX[mode] + "_enabled"]))
     if any(not item["ok"] for item in results) and not body.confirmDespiteTestFailure:
         raise BusinessError(409, "LLM_TEST_FAILED", "Gọi thử LLM thất bại", testResults=results)
+    changed_days = current["audio_retention_days"] != body.audioRetentionDays
     try:
         async with sessions.begin() as db:
             saved = await store.save(db, admin, previous, proposed, body.version, results)
+            if changed_days:
+                await reschedule(db, body.audioRetentionDays,
+                                 legacy_only=body.audioRetentionDays > current["audio_retention_days"])
             await store.audit(db, admin, "SETTINGS_UPDATED", dict(
                 before={field: current[field] for field in store.FIELDS}, after=proposed,
                 version=saved["version"], testResults=results, confirmed=body.confirmDespiteTestFailure))
@@ -119,4 +140,6 @@ async def update_ai_settings(body: Update, request: Request, admin: Admin, setti
         if exc.orig.args[0] == 1062:
             raise store.conflict() from None
         raise
+    if changed_days and hasattr(request.app.state, "retention_wakeup"):
+        request.app.state.retention_wakeup.set()
     return store.view(saved, settings, models, versions)

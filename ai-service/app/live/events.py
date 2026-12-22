@@ -10,6 +10,7 @@ from sqlalchemy import text
 
 from app.live.store import now, snapshot, utc
 from app.messaging import topics
+from app.retention import retention_days
 from app.summary.jobs import enqueue
 from app.messaging.outbox import claim
 
@@ -44,6 +45,10 @@ def envelope(topic, key, raw):
                 raise ValueError("INVALID_EVENT")
         if topic == topics.MEETING_ENDED:
             utc(event["endedAt"])
+            if "audioRetentionDays" in event:
+                days = event["audioRetentionDays"]
+                if type(days) is not int or not 0 <= days <= 30:
+                    raise ValueError("INVALID_EVENT")
             if (type(event["transcriptRetentionDays"]) is not int
                     or event["endReason"] not in {"HOST_ENDED", "MAX_DURATION", "IMPORTED", "HOST_REMOVED"}
                     or not all(isinstance(event[k], list) for k in ("agenda", "bookmarks", "pauses"))):
@@ -70,6 +75,11 @@ async def apply_event(sessions, event):
                 dict(at=at, m=meeting, user=event["userId"], code=4403 if event["reason"] == "REMOVED" else 4409))
             return
         version = event["meetingVersion"]
+        if topic == topics.MEETING_ENDED:
+            # Sự kiện cũ và file nhập chưa có chính sách tại lúc bắt đầu.
+            audio_days = event.get("audioRetentionDays")
+            if audio_days is None:
+                audio_days = await retention_days(db)
         if topic in (topics.MEETING_STARTED, topics.MEETING_ENDED):
             await snapshot(db, event, version)
         context = (await db.execute(text("SELECT * FROM meeting_contexts WHERE meeting_id=:m FOR UPDATE"),
@@ -80,12 +90,13 @@ async def apply_event(sessions, event):
                 ended = utc(event["endedAt"])
                 offset = round((ended - utc(event["startedAt"])).total_seconds() * 1000)
                 days = event["transcriptRetentionDays"]
-                audio_days = await db.scalar(text("""SELECT COALESCE(
-                    (SELECT audio_retention_days FROM ai_settings WHERE config_key='global'),7)"""))
                 await db.execute(text("""UPDATE meeting_contexts SET transcript_retention_days=:days,
-                    transcript_expires_at=:transcript,audio_expires_at=:audio WHERE meeting_id=:m
+                    transcript_expires_at=:transcript,
+                    audio_retention_days=IF(status='ENDED',audio_retention_days,:policy),
+                    audio_expires_at=IF(status='ENDED',audio_expires_at,:audio) WHERE meeting_id=:m
                     AND meeting_version<=:v"""),
-                    dict(m=meeting, v=version, days=days, transcript=ended + timedelta(days=days),
+                    dict(m=meeting, v=version, days=days, policy=event.get("audioRetentionDays"),
+                         transcript=ended + timedelta(days=days),
                          audio=ended + timedelta(days=audio_days) if audio_days else None))
             await db.execute(text("""INSERT INTO audio_state_boundaries (meeting_id,meeting_version,offset_ms,state)
                 VALUES (:m,:v,:offset,:state) ON DUPLICATE KEY UPDATE meeting_id=meeting_id"""),

@@ -1,5 +1,6 @@
 """Cấu hình ai-service đọc từ biến môi trường. Mặc định trỏ về cổng host khi chạy ngoài Docker
 (docs/local-development.md, mục "Cách 2"). Không log giá trị secret."""
+from datetime import time
 from functools import lru_cache
 
 from pydantic import Field
@@ -27,6 +28,8 @@ class Settings(BaseSettings):
 
     ai_service_client_id: str = "meetmate-ai-service"
     ai_service_client_secret: str = "meetmate-ai-service-dev-secret"
+    task_service_url: str = "http://localhost:8084"
+    extraction_default_due_time: time = time(17)
     meeting_service_url: str = "http://localhost:8083"
     team_service_url: str = "http://localhost:8082"
 
@@ -40,6 +43,7 @@ class Settings(BaseSettings):
     llm_provider: str = ""
     llm_context_tokens: int = Field(default=16384, ge=2048)
     llm_output_tokens: int = Field(default=2048, ge=256)
+    qa_max_excerpts: int = Field(default=12, ge=1)
     summary_chunk_overlap_segments: int = Field(default=2, ge=0)
     llm_model: str = ""
     llm_api_key: str = ""

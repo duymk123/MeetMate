@@ -14,7 +14,7 @@ Use case: UC-SUM-07. API: `POST /api/v1/transcripts/{meetingId}/questions` trong
 | Bước | Quy tắc |
 |---|---|
 | 1. Kiểm điều kiện | Quyền xem phiên âm (BR-TRANS-03), phiên âm chưa bị xóa, câu hỏi 5 đến 500 ký tự, chưa vượt V15 |
-| 2. Tìm đoạn | FULLTEXT `ngram` trên `transcript_segments.text` của cuộc họp, `status = 'FINAL'`, chế độ `NATURAL LANGUAGE MODE`. Lấy các đoạn điểm cao nhất, thêm một đoạn ngay trước và một đoạn ngay sau mỗi đoạn để có ngữ cảnh, giữ tối đa số đoạn theo cấu hình `QA_MAX_EXCERPTS` |
+| 2. Tìm đoạn | FULLTEXT `ngram` trên `transcript_segments.text` của cuộc họp, `status = 'FINAL'`, chế độ `NATURAL LANGUAGE MODE`. Lấy các đoạn điểm cao nhất, thêm một đoạn ngay trước và một đoạn ngay sau mỗi đoạn để có ngữ cảnh, giữ tối đa số đoạn theo cấu hình `QA_MAX_EXCERPTS` (mặc định 12) |
 | 3. Không có đoạn | Trả `found = false`, `answer` là "Không tìm thấy nội dung này trong cuộc họp", không gọi LLM |
 | 4. Gọi LLM | Theo chế độ đã chụp vào cuộc họp (BR-SUM-06). Mã đoạn `S001`... đánh theo thứ tự thời gian trong lần gọi |
 | 5. Kiểm đầu ra | Kiểm schema. Bỏ mã trong `sources` không có trong các đoạn đã đưa. `found = true` mà không còn nguồn nào thì coi như không tìm thấy |

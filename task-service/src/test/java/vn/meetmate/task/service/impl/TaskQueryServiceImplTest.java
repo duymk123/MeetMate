@@ -29,6 +29,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -149,6 +150,22 @@ class TaskQueryServiceImplTest {
             assertCode(() -> service.listTeam(actor(MINH), filter(null, null, false), List.of(sort), 0, 20),
                     ErrorCode.VALIDATION_ERROR);
         }
+    }
+
+    @Test
+    void reextractionIncludesRejectedAndCancelledButMinutesDoNot() {
+        UUID meeting = UUID.randomUUID();
+        var processed = Set.of(TaskStatus.OPEN, TaskStatus.IN_PROGRESS, TaskStatus.DONE, TaskStatus.REJECTED,
+                TaskStatus.CANCELLED);
+        when(tasks.findByMeetingIdAndStatusInOrderByCreatedAtAscIdAsc(meeting, processed)).thenReturn(List.of(task));
+        assertThat(service.extractionTasks(meeting)).singleElement().satisfies(item -> {
+            assertThat(item.title()).isEqualTo(task.getTitle());
+            assertThat(item.status()).isEqualTo(task.getStatus());
+        });
+        verifyNoInteractions(users, teamClient);
+        service.meetingTasks(meeting);
+        verify(tasks).findByMeetingIdAndStatusInOrderByCreatedAtAscIdAsc(meeting,
+                Set.of(TaskStatus.OPEN, TaskStatus.IN_PROGRESS, TaskStatus.DONE));
     }
 
     @Test

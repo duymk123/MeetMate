@@ -514,6 +514,7 @@ Trường dùng chung `participants[]` trong `meeting.started` và `meeting.ende
 | `startedAt` | date-time | Có | Với `IMPORT` là thời điểm cuộc họp thật diễn ra |
 | `endedAt` | date-time | Có | Với `IMPORT` là `startedAt` cộng thời lượng file, không quá lúc tạo cuộc họp |
 | `endReason` | enum | Có | `HOST_ENDED`, `MAX_DURATION`, `IMPORTED`, `HOST_REMOVED` (chủ trì rời nhóm khi cuộc họp đang diễn ra) |
+| `audioRetentionDays` | integer | Không | 0 đến 30 ngày, chốt lúc bắt đầu họp. Sự kiện cũ và IMPORT có thể thiếu, AI dùng chính sách hiện tại. 0 nghĩa là xóa sau khi job hoàn tất. |
 | `transcriptRetentionDays` | integer | Có | Đã chụp (C13) |
 | `agenda` | string[] | Có | Rỗng nếu không có |
 | `participants` | object[] | Có | Trạng thái sau khi chuyển `JOINED` sang `LEFT` |
@@ -538,6 +539,7 @@ Trường dùng chung `participants[]` trong `meeting.started` và `meeting.ende
   "startedAt": "2026-12-15T02:58:00Z",
   "endedAt": "2026-12-15T04:00:00Z",
   "endReason": "HOST_ENDED",
+  "audioRetentionDays": 7,
   "transcriptRetentionDays": 90,
   "agenda": ["Demo tính năng phiên âm", "Phân việc sprint 4"],
   "participants": [
