@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { FocusNudges } from '@/components/features/focus/focus-nudges'
 import { NudgeSoundSwitch } from '@/components/features/profile/nudge-sound-switch'
-import { activeNudges, showNudges } from '@/lib/focus/nudges'
+import { activeNudges, activeWarnings, showNudges } from '@/lib/focus/nudges'
 import { installFakeAuthBridge, removeFakeAuthBridge } from '@/test/fake-auth-bridge'
 
 let notify: ReturnType<typeof installFakeAuthBridge>['notify']
@@ -15,6 +15,7 @@ beforeEach(() => {
 afterEach(() => {
   removeFakeAuthBridge()
   activeNudges.set([])
+  activeWarnings.set([])
   localStorage.clear()
 })
 
@@ -58,6 +59,26 @@ it('tắt tiếng chuông ở SCR-04 thì lời nhắc vẫn hiện, thông báo
   await userEvent.click(screen.getByRole('switch'))
   act(() => showNudges([{ type: 'NUDGE', signal: 'S3_NOT_LOOKING' }]))
   expect(notify.show).toHaveBeenLastCalledWith(expect.objectContaining({ silent: false }))
+})
+
+it('cảnh báo cùng lúc với nhắc: thanh và thông báo Windows nói rõ là cảnh báo; hết tín hiệu thì mất', () => {
+  render(<FocusNudges onListening={vi.fn()} />)
+  act(() => showNudges([
+    { type: 'NUDGE', signal: 'S2_ABSENT' },
+    {
+      type: 'WARNING_RAISED', signal: 'S2_ABSENT', clientEventId: 'e1', startedAt: 0,
+      appCategory: null, catalogItemKey: null, confidence: 1,
+    },
+  ]))
+  const message = 'Camera không thấy bạn. Cảnh báo được ghi vào báo cáo của bạn'
+  expect(screen.getByText(message)).toBeInTheDocument()
+  expect(notify.show.mock.calls).toEqual([[{ title: 'Cảnh báo tập trung', body: message, silent: false }]])
+  act(() => showNudges([
+    { type: 'NUDGE_CLEARED', signal: 'S2_ABSENT' },
+    { type: 'WARNING_ENDED', signal: 'S2_ABSENT', clientEventId: 'e1', endedAt: 1 },
+  ]))
+  expect(screen.getByRole('status')).toBeEmptyDOMElement()
+  expect(activeWarnings.get()).toEqual([])
 })
 
 it('cảnh báo không tạo lời nhắc mới', () => {

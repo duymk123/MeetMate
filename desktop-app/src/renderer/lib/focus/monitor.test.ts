@@ -76,13 +76,14 @@ function fakeMain() {
 
 /** Camera giả: đang bật và không hỏng thì mỗi lần hỏi có mẫu mới. */
 function fakeCamera() {
-  const scene = { on: false, ticks: 0, face: { facePresent: true, yaw: 0, pitch: 0 }, broken: null as CameraProblem | null }
+  const scene = { on: false, ticks: 0, face: { facePresent: true, yaw: 0, pitch: 0 }, broken: null as CameraProblem | null, stream: {} as MediaStream }
   const watch: CameraWatch = {
     start: () => void (scene.on = true),
     stop: () => void (scene.on = false),
     tick: () => void (scene.ticks += 1),
     retry: async () => undefined,
     sample: () => (scene.on && !scene.broken ? { at: Date.now(), ...scene.face } : null),
+    stream: () => (scene.on && !scene.broken ? scene.stream : null),
     problem: () => scene.broken,
   }
   return Object.assign(scene, { start: vi.fn(watch.start), retry: vi.fn(watch.retry) }, { watch })
@@ -179,7 +180,7 @@ describe('mở phiên', () => {
     expect(api.appCatalog).not.toHaveBeenCalled()
     expect(hub.topic).toBe('/topic/meetings/m-1/state')
     expect(state()).toEqual({
-      status: 'active', meetingId: 'm-1', signals: [S1, S4], unavailable: [], camera: false, cameraProblem: null, error: null,
+      status: 'active', meetingId: 'm-1', signals: [S1, S4], unavailable: [], camera: false, cameraProblem: null, cameraStream: null, attention: 'unknown', error: null,
     })
     // SCR-11 tải lại cuộc họp không mở thêm phiên.
     monitor.enter(MEETING)
@@ -512,6 +513,22 @@ describe('camera: S2, S3', () => {
     await seconds(7)
     expect(end).toHaveBeenCalledWith(expect.any(String), iso(192))
     expect(activeNudges.get()).toEqual([])
+  })
+
+  it('ô camera của tôi: có hình, nhãn đổi ngay ở nhịp sau, chưa cần tới ngưỡng; tạm dừng thì mất hình', async () => {
+    const { monitor, meeting, camera, state } = setup({ camera: true })
+    monitor.enter(meeting)
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(state().cameraStream).toBe(camera.stream)
+    expect(state().attention).toBe('looking')
+    camera.face.facePresent = false
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(state().attention).toBe('S2_ABSENT')
+    camera.face = { facePresent: true, yaw: 60, pitch: 0 }
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(state().attention).toBe('S3_NOT_LOOKING')
+    await monitor.pause()
+    expect(state()).toMatchObject({ cameraStream: null, attention: 'unknown' })
   })
 
   it('đồng hồ máy lệch: mẫu camera tính theo giờ server như các nguồn khác', async () => {

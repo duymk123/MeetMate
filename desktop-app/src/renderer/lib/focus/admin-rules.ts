@@ -11,6 +11,9 @@ export const LEVEL_LABELS: Record<FocusLevel, string> = { LIGHT: 'Nhẹ', MEDIUM
 
 export const THRESHOLD_MIN = 10
 export const THRESHOLD_MAX = 1800
+/** Ngưỡng nhỏ nhất của một ô. S2, S3 được cảnh báo cùng lúc với nhắc nên "cảnh báo thêm" được để 0 (V14). */
+export const thresholdMin = (signal: SignalType, field: ThresholdField): number =>
+  field === 'warnAfterSeconds' && (signal === 'S2_ABSENT' || signal === 'S3_NOT_LOOKING') ? 0 : THRESHOLD_MIN
 const MAX_IDENTIFIERS = 20
 const MAX_TEXT = 100
 export const ITEM_KEY_PATTERN = /^[a-z0-9-]{2,50}$/
@@ -42,10 +45,10 @@ export function toThresholdDraft(levels: LevelThresholds): ThresholdDraft {
 }
 
 /** Số nguyên trong khoảng cho phép; chuỗi khác trả null. */
-export function parseSeconds(text: string): number | null {
+export function parseSeconds(text: string, min = THRESHOLD_MIN): number | null {
   if (!/^\d{1,4}$/.test(text.trim())) return null
   const value = Number(text.trim())
-  return value >= THRESHOLD_MIN && value <= THRESHOLD_MAX ? value : null
+  return value >= min && value <= THRESHOLD_MAX ? value : null
 }
 
 /** null khi còn ô sai. */
@@ -70,8 +73,9 @@ export function thresholdErrors(draft: ThresholdDraft): Record<string, string> {
   for (const level of FOCUS_LEVELS) {
     for (const signal of SIGNALS) {
       for (const field of ['nudgeAfterSeconds', 'warnAfterSeconds'] as const) {
-        if (parseSeconds(draft[level][signal][field]) === null) {
-          errors[thresholdPath(level, signal, field)] = `Nhập số giây từ ${THRESHOLD_MIN} đến ${THRESHOLD_MAX}.`
+        const min = thresholdMin(signal, field)
+        if (parseSeconds(draft[level][signal][field], min) === null) {
+          errors[thresholdPath(level, signal, field)] = `Nhập số giây từ ${min} đến ${THRESHOLD_MAX}.`
         }
       }
     }
@@ -79,8 +83,8 @@ export function thresholdErrors(draft: ThresholdDraft): Record<string, string> {
   for (const [shorter, longer] of ORDER) {
     for (const signal of SIGNALS) {
       for (const field of ['nudgeAfterSeconds', 'warnAfterSeconds'] as const) {
-        const a = parseSeconds(draft[shorter][signal][field])
-        const b = parseSeconds(draft[longer][signal][field])
+        const a = parseSeconds(draft[shorter][signal][field], thresholdMin(signal, field))
+        const b = parseSeconds(draft[longer][signal][field], thresholdMin(signal, field))
         if (a !== null && b !== null && a > b) {
           const what = field === 'nudgeAfterSeconds' ? 'Nhắc sau' : 'Cảnh báo thêm'
           errors[thresholdPath(shorter, signal, field)] =

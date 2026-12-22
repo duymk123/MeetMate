@@ -8,9 +8,9 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { meetingKeys, meetingsApi, type MeetingFilter } from '@/lib/api/meetings'
 import { MEETING_TABS, type MeetingTab } from '@/lib/meeting/tabs'
 
-/** Cuộc họp của nhóm ở SCR-06 (UC-MEET-03 A1): "Đã kết thúc" có cả biên bản đã phát hành của cuộc họp tôi không dự. */
+/** Cuộc họp của nhóm ở SCR-06 (UC-MEET-03 A2, A6): "Tất cả" và "Đã kết thúc" có cả biên bản đã phát hành của cuộc họp tôi không dự. */
 export function TeamMeetings({ teamId }: { teamId: string }) {
-  const [tab, setTab] = useState<MeetingTab>('upcoming')
+  const [tab, setTab] = useState<MeetingTab>('all')
   const [page, setPage] = useState(0)
   const { status, sort, empty } = MEETING_TABS[tab]
   const filter: MeetingFilter = { status, sort, page, size: 10 }

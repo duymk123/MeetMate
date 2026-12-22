@@ -54,6 +54,8 @@ export interface FocusEngine {
 }
 
 const CLEAR_AFTER_MS = 5_000
+/** S2, S3 chưa tới ngưỡng nhắc mà nhìn lại màn hình chừng này thì đếm lại: ngưỡng chỉ 10 giây nên không gộp các lần liếc. */
+const LOOKED_BACK_MS = 2_000
 /** Mẫu cũ hơn chừng này coi như không biết, không phát tín hiệu (FE-4). */
 const STALE_AFTER_MS = 10_000
 /** Hai nhịp cách nhau quá chừng này là máy vừa ngủ hoặc app bị treo: không tính khoảng đó. */
@@ -67,6 +69,12 @@ const S1 = 'S1_OFF_MEETING_APP'
 const S2 = 'S2_ABSENT'
 const S3 = 'S3_NOT_LOOKING'
 const S4 = 'S4_IDLE_SILENT'
+
+/** Khung hình đang cho thấy tín hiệu nào: không thấy mặt là S2, quay đi là S3, đang nhìn màn hình là `null`. */
+export function cameraSignal(pose: HeadPose): typeof S2 | typeof S3 | null {
+  if (!pose.facePresent) return S2
+  return Math.abs(pose.yaw) > MAX_YAW_DEGREES || Math.abs(pose.pitch) > MAX_PITCH_DEGREES ? S3 : null
+}
 
 /** Có bản ghi là Counting, có `nudgedAt` là Nudged, có `clientEventId` là Warned; không có bản ghi là Clear. */
 type Counter = {
@@ -140,13 +148,16 @@ export function createFocusEngine(policy: FocusEnginePolicy, newEventId: () => s
     now: number,
     confidence: number | ((counter: Counter) => number),
     app: ForegroundSample | null = null,
+    /** Điều kiện sai bao lâu thì bỏ lượt đếm chưa tới ngưỡng nhắc. */
+    resetAfterMs = CLEAR_AFTER_MS,
   ): FocusEngineEvent[] {
     let counter = counters.get(signal)
     if (!active) {
       if (!counter) return []
       counter.ticks += 1
       counter.falseSince ??= now
-      return now - counter.falseSince >= CLEAR_AFTER_MS ? finish(signal, counter.falseSince) : []
+      const clearAfter = counter.nudgedAt === null ? resetAfterMs : CLEAR_AFTER_MS
+      return now - counter.falseSince >= clearAfter ? finish(signal, counter.falseSince) : []
     }
     const threshold = policy.thresholds[signal]
     if (!threshold) return []
@@ -157,24 +168,26 @@ export function createFocusEngine(policy: FocusEnginePolicy, newEventId: () => s
     counter.falseSince = null
     counter.ticks += 1
     counter.hits += 1
+    const events: FocusEngineEvent[] = []
     if (counter.nudgedAt === null) {
       if (now - counter.startedAt < threshold.nudgeAfterSeconds * 1000) return []
       counter.nudgedAt = now
-      return [{ type: 'NUDGE', signal }]
+      events.push({ type: 'NUDGE', signal })
+      // Ngưỡng cảnh báo thêm là 0: cảnh báo cùng nhịp với lời nhắc (S2, S3 theo V14).
+      if (threshold.warnAfterSeconds > 0) return events
     }
     if (counter.clientEventId !== null || now - counter.nudgedAt < threshold.warnAfterSeconds * 1000) return []
     counter.clientEventId = newEventId()
-    return [
-      {
-        type: 'WARNING_RAISED',
-        signal,
-        clientEventId: counter.clientEventId,
-        startedAt: counter.startedAt,
-        appCategory: app?.category ?? null,
-        catalogItemKey: app?.itemKey ?? null,
-        confidence: typeof confidence === 'number' ? confidence : confidence(counter),
-      },
-    ]
+    events.push({
+      type: 'WARNING_RAISED',
+      signal,
+      clientEventId: counter.clientEventId,
+      startedAt: counter.startedAt,
+      appCategory: app?.category ?? null,
+      catalogItemKey: app?.itemKey ?? null,
+      confidence: typeof confidence === 'number' ? confidence : confidence(counter),
+    })
+    return events
   }
 
   return {
@@ -195,14 +208,11 @@ export function createFocusEngine(policy: FocusEnginePolicy, newEventId: () => s
       if (offApp) offAppUntil = now
 
       const vision = fresh(samples.vision, now)
-      const absent = enabled(S2) && vision !== null && !vision.facePresent
-      events.push(...advance(S2, absent, now, now, hitRatio))
-      const turnedAway =
-        enabled(S3) &&
-        vision !== null &&
-        vision.facePresent &&
-        (Math.abs(vision.yaw) > MAX_YAW_DEGREES || Math.abs(vision.pitch) > MAX_PITCH_DEGREES)
-      events.push(...advance(S3, turnedAway, now, now, hitRatio))
+      const seen = vision && cameraSignal(vision)
+      // Quay đầu nhiều thì khuôn mặt lúc thấy lúc không: S2, S3 đổi qua lại không phải là đã nhìn lại màn hình.
+      const reset = vision && seen === null ? LOOKED_BACK_MS : CLEAR_AFTER_MS
+      events.push(...advance(S2, enabled(S2) && seen === S2, now, now, hitRatio, null, reset))
+      events.push(...advance(S3, enabled(S3) && seen === S3, now, now, hitRatio, null, reset))
 
       const idle = fresh(samples.idle, now)
       const lastActivityAt = Math.min(

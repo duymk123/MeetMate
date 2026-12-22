@@ -17,8 +17,8 @@ import {
 import { unwrapIpc } from '@/lib/auth/bridge'
 import { session } from '@/lib/auth/session'
 import { focusBridge } from '@/lib/desktop'
-import { createCameraWatch, type CameraProblem, type CameraWatch } from '@/lib/focus/camera'
-import { createFocusEngine, type FocusEngine, type FocusEngineEvent } from '@/lib/focus/engine'
+import { createCameraWatch, type CameraProblem, type CameraSample, type CameraWatch } from '@/lib/focus/camera'
+import { cameraSignal, createFocusEngine, type FocusEngine, type FocusEngineEvent } from '@/lib/focus/engine'
 import { showNudges } from '@/lib/focus/nudges'
 import { createWarningOutbox, type WarningOutbox, type WarningSaved } from '@/lib/focus/outbox'
 import { realtime } from '@/lib/realtime/connection'
@@ -56,6 +56,8 @@ export type FocusMonitorStatus =
   /** Chưa mở được phiên, đang tự thử lại. */
   | 'error'
 
+export type CameraAttention = 'unknown' | 'looking' | 'S2_ABSENT' | 'S3_NOT_LOOKING'
+
 export type FocusMonitorState = {
   status: FocusMonitorStatus
   meetingId: string | null
@@ -67,6 +69,10 @@ export type FocusMonitorState = {
   camera: boolean
   /** Lý do S2, S3 không chạy; `null` khi camera chạy hoặc cuộc họp không dùng camera. */
   cameraProblem: CameraProblem | null
+  /** Hình camera để vẽ ô "Camera của bạn" trên máy này. */
+  cameraStream: MediaStream | null
+  /** Khung hình mới nhất cho thấy gì, chưa tính ngưỡng. `unknown`: chưa có khung hình. */
+  attention: CameraAttention
   error: string | null
 }
 
@@ -77,6 +83,8 @@ const OFF: FocusMonitorState = {
   unavailable: [],
   camera: false,
   cameraProblem: null,
+  cameraStream: null,
+  attention: 'unknown',
   error: null,
 }
 
@@ -151,6 +159,8 @@ type Run = {
 
   camera: CameraWatch
   cameraProblem: CameraProblem | null
+  cameraStream: MediaStream | null
+  attention: CameraAttention
   unavailable: SignalType[]
   /** Danh sách server đang giữ. */
   reported: string
@@ -208,6 +218,8 @@ export function createFocusMonitor(deps: FocusMonitorDeps): FocusMonitor {
       unavailable: run.unavailable,
       camera: status === 'active' && run.opened?.policy.cameraEnabled === true,
       cameraProblem: status === 'active' ? run.cameraProblem : null,
+      cameraStream: status === 'active' ? run.cameraStream : null,
+      attention: status === 'active' ? run.attention : 'unknown',
       error: status === 'error' ? run.error : null,
     })
   }
@@ -291,6 +303,8 @@ export function createFocusMonitor(deps: FocusMonitorDeps): FocusMonitor {
     run.stopInputs?.()
     run.stopInputs = null
     run.camera.stop()
+    run.cameraStream = null
+    run.attention = 'unknown'
     run.foreground = null
     run.idle = null
     run.lastSpeechAt = null
@@ -335,6 +349,17 @@ export function createFocusMonitor(deps: FocusMonitorDeps): FocusMonitor {
       handle(run, run.opened.engine.setUnavailable(next, now))
     }
     if (listChanged || problemChanged) publish(run)
+  }
+
+  /** Ô "Camera của bạn": đổi hình, đổi nhãn ngay ở nhịp này, không chờ tới ngưỡng cảnh báo. */
+  function refreshCamera(run: Run, seen: CameraSample | null): void {
+    const stream = run.camera.stream()
+    const fresh = seen && Date.now() - seen.at <= SLEEP_GAP_MS
+    const attention: CameraAttention = fresh ? (cameraSignal(seen) ?? 'looking') : 'unknown'
+    if (stream === run.cameraStream && attention === run.attention) return
+    run.cameraStream = stream
+    run.attention = attention
+    publish(run)
   }
 
   async function reportUnavailable(run: Run): Promise<void> {
@@ -522,6 +547,7 @@ export function createFocusMonitor(deps: FocusMonitorDeps): FocusMonitor {
     run.camera.tick()
     refreshUnavailable(run, now)
     const seen = run.camera.sample()
+    refreshCamera(run, seen)
     handle(
       run,
       run.opened.engine.tick(now, {
@@ -598,6 +624,8 @@ export function createFocusMonitor(deps: FocusMonitorDeps): FocusMonitor {
         lastTickAt: now,
         camera: deps.createCamera(),
         cameraProblem: null,
+        cameraStream: null,
+        attention: 'unknown',
         unavailable: [],
         reported: '',
         reporting: false,

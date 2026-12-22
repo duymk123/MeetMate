@@ -22,10 +22,10 @@ const VIEWS: { value: View; label: string }[] = [
   { value: 'list', label: 'Danh sách' }, { value: 'week', label: 'Tuần' }, { value: 'month', label: 'Tháng' },
 ]
 
-/** SCR-08 Cuộc họp của tôi: danh sách theo ba tab, hoặc lịch tuần, tháng (UC-MEET-03). */
+/** SCR-08 Cuộc họp của tôi: danh sách theo trạng thái, hoặc lịch tuần, tháng (UC-MEET-03). */
 export function MeetingsPage() {
   const [params, setParams] = useSearchParams()
-  const tab = (Object.keys(MEETING_TABS) as MeetingTab[]).find((key) => key === params.get('tab')) ?? 'upcoming'
+  const tab = (Object.keys(MEETING_TABS) as MeetingTab[]).find((key) => key === params.get('tab')) ?? 'all'
   const view = VIEWS.find(({ value }) => value === params.get('view'))?.value ?? 'list'
   const teamId = params.get('team') ?? ''
   const [text, setText] = useState('')
@@ -71,7 +71,7 @@ export function MeetingsPage() {
       </div>
       {view === 'list' ? (
         <>
-          <Tabs value={tab} onValueChange={(value) => change({ tab: value === 'upcoming' ? '' : value })}>
+          <Tabs value={tab} onValueChange={(value) => change({ tab: value === 'all' ? '' : value })}>
             <TabsList aria-label="Trạng thái cuộc họp">
               {(Object.keys(MEETING_TABS) as MeetingTab[]).map((key) =>
                 <TabsTrigger key={key} value={key} className="px-3">{MEETING_TABS[key].label}</TabsTrigger>)}
@@ -97,7 +97,7 @@ function MeetingsOfTab({ tab, teamId, q }: { tab: MeetingTab; teamId?: string; q
   if (meetings.isError) return <LoadError error={meetings.error} onRetry={() => void meetings.refetch()} />
   if (meetings.data.content.length === 0) {
     return <EmptyState icon={CalendarDays} title={q ? 'Không có cuộc họp khớp từ khóa' : empty}>
-      {!q && tab === 'upcoming' && <p>Bấm "Tạo cuộc họp" để lên lịch hoặc họp ngay với nhóm của bạn.</p>}
+      {!q && (tab === 'all' || tab === 'upcoming') && <p>Bấm "Tạo cuộc họp" để lên lịch hoặc họp ngay với nhóm của bạn.</p>}
     </EmptyState>
   }
   return <div className="space-y-4">

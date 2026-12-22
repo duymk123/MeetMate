@@ -6,6 +6,7 @@ import { activeAudioSession, startAudioSession, subscribeAudioSession, type Live
 import { MicLevelMeter } from '@/components/features/meeting/mic-level-meter'
 import { Button } from '@/components/ui/button'
 import { api } from '@/lib/api/client'
+import { setRoomMic } from '@/lib/meeting/room'
 import { realtime } from '@/lib/realtime/connection'
 import { useStore, type ReadableStore } from '@/lib/store'
 
@@ -147,6 +148,13 @@ export function LiveMicrophone({ meetingId, userId, autoStart = false }: { meeti
   useEffect(() => {
     if (autoStart) start.current()
   }, [autoStart, meetingId, userId])
+
+  // Người trong phòng thấy mic MeetMate của tôi bật hay tắt (UC-MEET-05 A6). Rời màn hình thì mic đã dừng.
+  const live = sending && !muted
+  useEffect(() => {
+    setRoomMic(meetingId, live)
+    return () => setRoomMic(meetingId, false)
+  }, [live, meetingId])
 
   function toggle() {
     const session = activeAudioSession()

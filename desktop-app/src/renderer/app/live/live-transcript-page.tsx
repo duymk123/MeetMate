@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { LiveFocusPanel } from '@/components/features/focus/live-focus-panel'
+import { MyCamera } from '@/components/features/focus/my-camera'
 import { BookmarksPanel } from '@/components/features/meeting/bookmarks-panel'
 import { MeetingStatusBadge } from '@/components/features/meeting/meeting-status-badge'
 import { PeopleList } from '@/components/features/meeting/people-list'
@@ -124,10 +125,12 @@ export function LiveTranscriptPage() {
     {meeting && <RoomNotice meeting={meeting} joined={joined} />}
     <div className="grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_17rem] xl:grid-cols-[minmax(0,1fr)_20rem]">
       <LiveTranscript key={meetingId + '/' + userId} meetingId={meetingId} autoStart={autoStart} sendsAudio={sendsAudio} />
-      <div className="space-y-5">
+      {/* self-stretch: ô camera dính ở đầu khi cuộn đọc phiên âm dài. */}
+      <div className="space-y-5 self-stretch">
+        <MyCamera meetingId={meetingId} />
         <div className="rounded-lg border bg-card p-5"><LiveFocusPanel key={meetingId} meetingId={meetingId} /></div>
         {meeting?.invitees && <Panel title={'Trong phòng (' + meeting.invitees.filter(person => person.status === 'JOINED').length + ')'}>
-          <PeopleList people={meeting.invitees} live />
+          <PeopleList people={meeting.invitees} live camera={meeting.focusPolicy.enabled && meeting.focusPolicy.cameraEnabled} />
         </Panel>}
         {meeting && joined && status !== 'SCHEDULED' && <BookmarksPanel meetingId={meetingId} userId={userId} active={status === 'LIVE'} />}
       </div>

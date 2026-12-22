@@ -18,7 +18,11 @@ export type MeetingParticipant = PersonRef & {
   joinedAt?: string | null
   /** Máy người này gửi audio theo chế độ thu âm. */
   sendsAudio?: boolean
+  /** Mic, camera của MeetMate đang bật trên máy người này. Không phải mic, camera của ứng dụng họp ngoài. */
+  micOn?: boolean
+  cameraOn?: boolean
 }
+export type RoomMedia = { micOn: boolean; cameraOn: boolean }
 export type FocusPolicy = { enabled: boolean; level: FocusLevel; cameraEnabled: boolean; appExceptions?: string[] }
 
 export type MeetingSummary = {
@@ -153,7 +157,7 @@ export const meetingsApi = {
   terms: (id: string, signal?: AbortSignal) => api<MeetingTerms>(path(id, '/terms'), { signal, errorMessages }),
   consent: (id: string, termsVersion: number) => post<Consent>(path(id, '/consent'), { termsVersion }),
   join: (id: string) => post<JoinResult>(path(id, '/join')),
-  heartbeat: (id: string) => post<void>(path(id, '/heartbeat')),
+  heartbeat: (id: string, media: RoomMedia) => post<void>(path(id, '/heartbeat'), media),
   leave: (id: string) => post<void>(path(id, '/leave')),
   change: (id: string, action: 'start' | 'pause' | 'resume' | 'end') => post<MeetingDetail>(path(id, '/' + action)),
   bookmarks: (id: string, signal?: AbortSignal) =>
