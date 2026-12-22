@@ -1,0 +1,85 @@
+{
+  "ifResourceExists": "SKIP",
+  "users": [
+    {
+      "id": "d0000000-0000-4000-8000-000000000001",
+      "username": "duy@meetmate.vn",
+      "email": "duy@meetmate.vn",
+      "firstName": "Duy",
+      "lastName": "Phan Minh",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Duy12345",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-meetmate",
+        "USER"
+      ]
+    },
+    {
+      "id": "d0000000-0000-4000-8000-000000000002",
+      "username": "minh@meetmate.vn",
+      "email": "minh@meetmate.vn",
+      "firstName": "Minh",
+      "lastName": "Xa Bảo",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Minh1234",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-meetmate",
+        "USER"
+      ]
+    },
+    {
+      "id": "d0000000-0000-4000-8000-000000000003",
+      "username": "truong@meetmate.vn",
+      "email": "truong@meetmate.vn",
+      "firstName": "Trường",
+      "lastName": "Đoàn Nguyễn",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Truong1234",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-meetmate",
+        "USER"
+      ]
+    },
+    {
+      "id": "d0000000-0000-4000-8000-000000000004",
+      "username": "nam@meetmate.vn",
+      "email": "nam@meetmate.vn",
+      "firstName": "Nam",
+      "lastName": "Đỗ Trọng",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Nam12345",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-meetmate",
+        "USER"
+      ]
+    }
+  ]
+}
