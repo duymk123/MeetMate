@@ -162,7 +162,7 @@ Mọi giá trị trong bảng là giá trị khởi đầu. Ngưỡng góc đã 
 
 Giữ 35 và 25 độ: không tư thế làm việc nào bị tính nhầm, và khi không chắc thì không phát tín hiệu (FE-4). Cần đo thêm với người khác và chỗ đặt webcam khác trước khi siết ngưỡng.
 
-Worker chỉ gửi về renderer `{ at, facePresent, yaw, pitch }`, không gửi khung hình. Khung hình không được ghi ra đĩa, không vẽ lên đâu ngoài ô xem trước camera của chính người dùng nếu họ mở.
+Worker chỉ gửi về renderer `{ at, facePresent, yaw, pitch }`, không gửi khung hình. Khung hình không được ghi ra đĩa, không vẽ lên đâu ngoài ô xem trước ở SCR-10 và ô "Camera của bạn" ở SCR-11, cả hai chỉ trên máy của chính người dùng. Ô "Camera của bạn" lấy hình từ chính luồng camera đang giám sát, nhãn đổi theo khung hình mới nhất ở mỗi nhịp 1 giây, không chờ ngưỡng: đang nhìn màn hình, không thấy bạn, không nhìn màn hình. Ẩn hình thì giám sát vẫn chạy.
 
 ### S4. Không tương tác
 
@@ -176,7 +176,7 @@ Worker chỉ gửi về renderer `{ at, facePresent, yaw, pitch }`, không gửi
 | Máy không gửi audio | Ở `HOST_LOOPBACK`, `ROOM`, máy người tham gia có thể không thu mic. S4 khi đó chỉ dựa vào thao tác, và `confidence` thấp hơn |
 | Máy chủ trì ở `HOST_LOOPBACK`, `ROOM` | Luồng thu có cả tiếng người khác, nên cả phòng đang nói thì máy này coi là đang nói và S4 ít khi đúng |
 
-Ngưỡng của S4 dài hơn S1, S2, S3 (V14) vì người đang nghe cũng ít thao tác. Lời nhắc S4 có nút "Tôi đang nghe" (UC-FOCUS-03 A1).
+Ngưỡng của S4 dài hơn các tín hiệu khác (V14) vì người đang nghe cũng ít thao tác. Lời nhắc S4 có nút "Tôi đang nghe" (UC-FOCUS-03 A1).
 
 ## Bộ đếm và ngưỡng
 
@@ -212,21 +212,25 @@ Engine không đoán khi thiếu dữ liệu (FE-4):
 
 ### Ngưỡng theo mức (V14)
 
-`nudgeAfterSeconds` là thời gian tín hiệu kéo dài trước khi nhắc. `warnAfterSeconds` là thời gian thêm sau lời nhắc trước khi cảnh báo. Cảnh báo xảy ra ở giây thứ `nudgeAfterSeconds + warnAfterSeconds` kể từ khi tín hiệu bắt đầu.
+`nudgeAfterSeconds` là thời gian tín hiệu kéo dài trước khi nhắc. `warnAfterSeconds` là thời gian thêm sau lời nhắc trước khi cảnh báo; bằng 0 thì cảnh báo cùng nhịp với lời nhắc.
 
-| Mức | S1, S2, S3: nhắc / cảnh báo thêm | Cảnh báo sau | S4: nhắc / cảnh báo thêm | Cảnh báo sau |
+Tín hiệu chưa tới ngưỡng nhắc mà sai liên tục 5 giây thì đếm lại từ đầu. Với S2, S3 chỉ cần nhìn lại màn hình 2 giây, để vài lần liếc đi không cộng dồn thành cảnh báo ở ngưỡng 10 giây. S2, S3 đổi qua lại cho nhau (quay đầu nhiều nên khuôn mặt lúc thấy lúc không) không tính là nhìn lại.
+
+Cảnh báo xảy ra ở giây thứ `nudgeAfterSeconds + warnAfterSeconds` kể từ khi tín hiệu bắt đầu.
+
+| Mức | S1: nhắc / cảnh báo thêm | Cảnh báo sau | S4: nhắc / cảnh báo thêm | Cảnh báo sau |
 |---|---|---|---|---|
 | `LIGHT` | 120 / 240 giây | 6 phút | 600 / 600 giây | 20 phút |
 | `MEDIUM` | 60 / 120 giây | 3 phút | 300 / 300 giây | 10 phút |
 | `STRICT` | 30 / 60 giây | 90 giây | 150 / 150 giây | 5 phút |
 
-`MEDIUM` lấy đúng V14; `LIGHT` nhân đôi, `STRICT` giảm một nửa theo V14. Bảng này là giá trị seed của `focus_settings.levels`. Admin sửa được ở UC-ADM-03 trong khoảng 10 đến 1800 giây. Với mỗi tín hiệu, `nudgeAfterSeconds` và `warnAfterSeconds` so riêng: mức `STRICT` không lớn hơn `MEDIUM`, `MEDIUM` không lớn hơn `LIGHT`. focus-service chép ngưỡng của mức vào `meeting_focus_policies` lúc nhận `meeting.started`; admin sửa sau đó không đổi cuộc họp đang diễn ra.
+S2, S3 ở cả ba mức: 10 / 0 giây, tức nhắc và cảnh báo cùng lúc khi kéo dài 10 giây. Với S1, S4: `MEDIUM` lấy đúng V14; `LIGHT` nhân đôi, `STRICT` giảm một nửa theo V14. Bảng này là giá trị seed của `focus_settings.levels`. Admin sửa được ở UC-ADM-03 trong khoảng 10 đến 1800 giây; riêng `warnAfterSeconds` của S2, S3 được để 0. Với mỗi tín hiệu, `nudgeAfterSeconds` và `warnAfterSeconds` so riêng: mức `STRICT` không lớn hơn `MEDIUM`, `MEDIUM` không lớn hơn `LIGHT`. focus-service chép ngưỡng của mức vào `meeting_focus_policies` lúc nhận `meeting.started`; admin sửa sau đó không đổi cuộc họp đang diễn ra.
 
 ```json
 {
-  "LIGHT":  { "S1_OFF_MEETING_APP": { "nudgeAfterSeconds": 120, "warnAfterSeconds": 240 }, "S2_ABSENT": { "nudgeAfterSeconds": 120, "warnAfterSeconds": 240 }, "S3_NOT_LOOKING": { "nudgeAfterSeconds": 120, "warnAfterSeconds": 240 }, "S4_IDLE_SILENT": { "nudgeAfterSeconds": 600, "warnAfterSeconds": 600 } },
-  "MEDIUM": { "S1_OFF_MEETING_APP": { "nudgeAfterSeconds": 60, "warnAfterSeconds": 120 }, "S2_ABSENT": { "nudgeAfterSeconds": 60, "warnAfterSeconds": 120 }, "S3_NOT_LOOKING": { "nudgeAfterSeconds": 60, "warnAfterSeconds": 120 }, "S4_IDLE_SILENT": { "nudgeAfterSeconds": 300, "warnAfterSeconds": 300 } },
-  "STRICT": { "S1_OFF_MEETING_APP": { "nudgeAfterSeconds": 30, "warnAfterSeconds": 60 }, "S2_ABSENT": { "nudgeAfterSeconds": 30, "warnAfterSeconds": 60 }, "S3_NOT_LOOKING": { "nudgeAfterSeconds": 30, "warnAfterSeconds": 60 }, "S4_IDLE_SILENT": { "nudgeAfterSeconds": 150, "warnAfterSeconds": 150 } }
+  "LIGHT":  { "S1_OFF_MEETING_APP": { "nudgeAfterSeconds": 120, "warnAfterSeconds": 240 }, "S2_ABSENT": { "nudgeAfterSeconds": 10, "warnAfterSeconds": 0 }, "S3_NOT_LOOKING": { "nudgeAfterSeconds": 10, "warnAfterSeconds": 0 }, "S4_IDLE_SILENT": { "nudgeAfterSeconds": 600, "warnAfterSeconds": 600 } },
+  "MEDIUM": { "S1_OFF_MEETING_APP": { "nudgeAfterSeconds": 60, "warnAfterSeconds": 120 }, "S2_ABSENT": { "nudgeAfterSeconds": 10, "warnAfterSeconds": 0 }, "S3_NOT_LOOKING": { "nudgeAfterSeconds": 10, "warnAfterSeconds": 0 }, "S4_IDLE_SILENT": { "nudgeAfterSeconds": 300, "warnAfterSeconds": 300 } },
+  "STRICT": { "S1_OFF_MEETING_APP": { "nudgeAfterSeconds": 30, "warnAfterSeconds": 60 }, "S2_ABSENT": { "nudgeAfterSeconds": 10, "warnAfterSeconds": 0 }, "S3_NOT_LOOKING": { "nudgeAfterSeconds": 10, "warnAfterSeconds": 0 }, "S4_IDLE_SILENT": { "nudgeAfterSeconds": 150, "warnAfterSeconds": 150 } }
 }
 ```
 
@@ -361,7 +365,7 @@ Các quy tắc khác:
 | Cửa sổ foreground không phải cửa sổ người dùng đang xem | Xem video ở màn hình phụ trong khi cửa sổ họp đang foreground không bị bắt | Chấp nhận. Engine không liệt kê mọi cửa sổ đang mở vì sẽ đọc nhiều dữ liệu riêng hơn |
 | Tiêu đề tab bị trang web đổi | Trang không có tên trong tiêu đề thì không bị nhận | Chấp nhận theo FE-4 |
 | Người nghe chăm chú nhưng không nói, không thao tác | S4 nhắc nhầm | Ngưỡng dài, nút "Tôi đang nghe", giải trình |
-| Cúi nhìn giấy để ghi chép | Góc cúi như xem điện thoại nên bị tính S3 | Chỉ nhắc khi kéo dài tới ngưỡng; giải trình |
+| Cúi nhìn giấy để ghi chép | Góc cúi như xem điện thoại nên bị tính S3, và chỉ 10 giây là thành cảnh báo | Admin tăng ngưỡng S3 ở SCR-19; giải trình |
 | Ánh sáng yếu, đeo khẩu trang | S2 báo nhầm vì không thấy khuôn mặt | `confidence` thấp, giải trình |
 | Chỉ có Windows (C09) | Module đọc cửa sổ dùng Win32 API | Làm macOS sau, cần quyền trợ năng và ghi màn hình |
 

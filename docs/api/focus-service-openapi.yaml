@@ -754,7 +754,7 @@ components:
       required: [nudgeAfterSeconds, warnAfterSeconds]
       properties:
         nudgeAfterSeconds: { type: integer, minimum: 10, maximum: 1800, description: Tín hiệu kéo dài bấy nhiêu giây thì nhắc riêng }
-        warnAfterSeconds: { type: integer, minimum: 10, maximum: 1800, description: Sau lời nhắc thêm bấy nhiêu giây thì gửi cảnh báo }
+        warnAfterSeconds: { type: integer, minimum: 0, maximum: 1800, description: "Sau lời nhắc thêm bấy nhiêu giây thì gửi cảnh báo. S2_ABSENT, S3_NOT_LOOKING được để 0: cảnh báo cùng lúc với nhắc. S1_OFF_MEETING_APP, S4_IDLE_SILENT tối thiểu 10" }
     LockedPolicy:
       type: object
       required: [meetingId, level, cameraEnabled, enabledSignals, thresholds, appExceptions]
@@ -1000,8 +1000,8 @@ components:
               additionalProperties: { $ref: '#/components/schemas/Threshold' }
               example:
                 S1_OFF_MEETING_APP: { nudgeAfterSeconds: 60, warnAfterSeconds: 120 }
-                S2_ABSENT: { nudgeAfterSeconds: 60, warnAfterSeconds: 120 }
-                S3_NOT_LOOKING: { nudgeAfterSeconds: 60, warnAfterSeconds: 120 }
+                S2_ABSENT: { nudgeAfterSeconds: 10, warnAfterSeconds: 0 }
+                S3_NOT_LOOKING: { nudgeAfterSeconds: 10, warnAfterSeconds: 0 }
                 S4_IDLE_SILENT: { nudgeAfterSeconds: 300, warnAfterSeconds: 300 }
             STRICT:
               type: object

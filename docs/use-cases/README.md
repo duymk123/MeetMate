@@ -110,7 +110,7 @@ Chủ dự án chốt V01 đến V16 theo bảng dưới ngày 2026-12-13, ghi �
 | V11 | Tạo lại tóm tắt | Tối đa 5 lần cho một cuộc họp | UC-SUM-04 |
 | V12 | Nội dung tối thiểu để gọi LLM | Phiên âm từ 50 từ trở lên | UC-SUM-01 |
 | V13 | Nhắc hạn công việc | Một lần khi còn 24 giờ; một lần khi vừa quá hạn | UC-TASK-07 |
-| V14 | Ngưỡng tập trung mặc định (mức Vừa) | S1, S2, S3: nhắc sau 60 giây, cảnh báo sau thêm 120 giây. S4: nhắc sau 5 phút, cảnh báo sau thêm 5 phút | UC-FOCUS-01 đến UC-FOCUS-04 |
+| V14 | Ngưỡng tập trung mặc định (mức Vừa) | S1: nhắc sau 60 giây, cảnh báo sau thêm 120 giây. S2, S3 (camera): kéo dài 10 giây thì nhắc và cảnh báo cùng lúc, ở cả ba mức. S4: nhắc sau 5 phút, cảnh báo sau thêm 5 phút | UC-FOCUS-01 đến UC-FOCUS-04 |
 | V15 | Hỏi đáp | Tối đa 20 câu mỗi người mỗi cuộc họp mỗi ngày; câu hỏi và câu trả lời không lưu | UC-SUM-07 |
 | V16 | Lưu thông báo | 90 ngày | UC-NOTI-01 |
 

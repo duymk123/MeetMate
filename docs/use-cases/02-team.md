@@ -216,7 +216,7 @@ Dữ liệu vào:
 |---|---|
 | Bật giám sát mặc định | Có hoặc không, mặc định có |
 | Cho phép chủ trì bật camera | Có hoặc không, mặc định có. Tắt thì chủ trì không bật được camera ở cuộc họp của nhóm |
-| Mức ngưỡng mặc định | Nhẹ, Vừa, Chặt. Mức Vừa theo V14; Nhẹ nhân đôi thời gian, Chặt giảm một nửa |
+| Mức ngưỡng mặc định | Nhẹ, Vừa, Chặt. Mức Vừa theo V14; với S1, S4 mức Nhẹ nhân đôi thời gian, Chặt giảm một nửa |
 | Ngoại lệ ứng dụng | Danh sách ứng dụng hoặc danh mục được coi là hợp lệ trong cuộc họp của nhóm, chọn từ danh mục admin quản lý (UC-ADM-03); tối đa 50 mục |
 
 Luồng chính:

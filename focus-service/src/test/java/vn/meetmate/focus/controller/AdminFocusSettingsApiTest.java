@@ -226,6 +226,22 @@ class AdminFocusSettingsApiTest {
             threshold(body, "STRICT", "S2_ABSENT").put("nudgeAfterSeconds", mediumNudge);
         }).andExpect(status().isOk());
 
+        // S2, S3 được cảnh báo cùng lúc với nhắc (0 giây); S1, S4 thì không.
+        save(body -> {
+            for (String level : List.of("LIGHT", "MEDIUM", "STRICT")) {
+                threshold(body, level, "S2_ABSENT").put("nudgeAfterSeconds", 10).put("warnAfterSeconds", 0);
+                threshold(body, level, "S3_NOT_LOOKING").put("nudgeAfterSeconds", 10).put("warnAfterSeconds", 0);
+            }
+        }).andExpect(status().isOk()).andExpect(jsonPath("$.levels.MEDIUM.S2_ABSENT.warnAfterSeconds").value(0));
+        save(body -> {
+            threshold(body, "STRICT", "S1_OFF_MEETING_APP").put("warnAfterSeconds", 0);
+            threshold(body, "STRICT", "S2_ABSENT").put("nudgeAfterSeconds", 0);
+        })
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors[*].field", containsInAnyOrder(
+                        "levels.STRICT.S1_OFF_MEETING_APP.warnAfterSeconds",
+                        "levels.STRICT.S2_ABSENT.nudgeAfterSeconds")));
+
         save(body -> body.put("disputeWindowDays", 2))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fieldErrors[0].field").value("disputeWindowDays"));
@@ -238,7 +254,7 @@ class AdminFocusSettingsApiTest {
         save(body -> ((ObjectNode) body.path("levels")).set("EXTREME", body.path("levels").path("LIGHT")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
-        assertThat(current().path("version").asLong()).isEqualTo(version + 1);
+        assertThat(current().path("version").asLong()).isEqualTo(version + 2);
     }
 
     @Test

@@ -83,6 +83,7 @@ Luồng thay thế:
 - A1. Tự tạm dừng giám sát: người tham gia bấm "Tạm dừng giám sát" (ví dụ cần nghe điện thoại). Desktop báo focus-service mốc tạm dừng, focus engine ngừng đếm. Người đó không còn được tính trong số người đang được giám sát. Bấm "Tiếp tục" thì chạy lại từ bước 3.
 - A2. Cuộc họp `PAUSED`: focus engine ngừng đếm tới khi cuộc họp `LIVE` lại (BR-FOCUS-08).
 - A3. Rời phòng hoặc cuộc họp kết thúc: desktop đóng các cảnh báo đang mở (UC-FOCUS-04, A1), đóng phiên giám sát, tắt camera.
+- A5. Ô "Camera của bạn": cuộc họp bật camera thì SCR-11 tự mở ô hình camera của chính người đó. Khoảng 1 giây sau khi không thấy mặt hoặc quay đi, viền ô chuyển đỏ và ghi lý do. Hình chỉ vẽ trên máy, không lưu, không gửi, người khác không thấy (BR-FOCUS-01). Bấm "Ẩn hình" thì ô bỏ hình, giám sát vẫn chạy.
 
 Ngoại lệ:
 
@@ -111,7 +112,8 @@ Màn hình: SCR-11.
 Luồng chính:
 
 1. Focus engine phát hiện tín hiệu vượt ngưỡng nhắc.
-2. Desktop hiện thông báo của Windows và thông báo trong SCR-11, nội dung theo tín hiệu, ví dụ "Bạn đang mở ứng dụng ngoài cuộc họp. Quay lại cuộc họp nhé".
+2. Desktop hiện thông báo của Windows và thanh nhắc ở đầu app, thấy ở mọi màn hình, nội dung theo tín hiệu, ví dụ "Bạn đang mở ứng dụng ngoài cuộc họp. Quay lại cuộc họp nhé".
+   Với S2, S3 lời nhắc và cảnh báo (UC-FOCUS-04) tới cùng lúc (V14): thanh có màu đỏ và nói rõ cảnh báo được ghi vào báo cáo.
 3. Người tham gia quay lại (đổi sang ứng dụng họp, nhìn màn hình, thao tác). Tín hiệu kết thúc, bộ đếm về 0.
 
 Luồng thay thế:

@@ -24,6 +24,7 @@ final class FocusTestSchema {
                     .replace(") STORED", ")")
                     .replaceAll("ENGINE=InnoDB.*", ""));
         }
+        // V6__camera_thresholds.sql dùng JSON_SET, H2 không có: kiểm trên MySQL.
         for (String migration : new String[]{"V2__seed_catalog.sql", "V3__meeting_pauses.sql",
                 "V4__self_pause_kind.sql", "V5__warning_auto_ended.sql"}) {
             for (String sql : statements(migration)) {
