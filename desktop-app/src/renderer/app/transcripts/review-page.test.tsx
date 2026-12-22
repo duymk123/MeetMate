@@ -155,3 +155,91 @@ it('cuộc họp đang diễn ra chỉ mở liên kết trực tiếp', async ()
   expect(await screen.findByRole('link')).toHaveAttribute('href', '/meetings/m/live')
   expect(get).toHaveBeenCalledTimes(1)
 })
+
+function hostReview(conflict = false, draft = true) {
+  let edited = false
+  let displayName = 'Người nói 1'
+  const writes = vi.fn()
+  vi.stubGlobal('fetch', async (url: URL, init: RequestInit) => {
+    const path = url.pathname
+    if (path.endsWith('/meetings/m')) return Response.json({
+      title: 'Họp tuần', status: 'ENDED', myRole: 'HOST', myStatus: 'LEFT',
+      invitees: [{ userId: 'a', displayName: 'Nam', status: 'LEFT' },
+        { userId: 'b', displayName: 'Đã rời nhóm', status: 'REMOVED' }],
+    })
+    if (path.endsWith('/minutes')) return Response.json({ status: draft ? 'DRAFT' : 'PUBLISHED', processing })
+    const line = { ...second, version: edited ? 4 : 3, edited, text: edited ? 'Câu đã cập nhật' : second.text,
+      speaker: edited ? first.speaker : second.speaker }
+    const label = { label: 'SPEAKER_1', displayName, version: 5, segmentCount: edited ? 0 : 1,
+      samples: edited ? [] : [line] }
+    if (init.method === 'PATCH' || init.method === 'PUT') {
+      const body = JSON.parse(String(init.body))
+      writes(init.method, path, body)
+      if (conflict) return Response.json({ code: 'CONCURRENT_UPDATE' }, { status: 409 })
+      if (init.method === 'PATCH') {
+        edited = true
+        return Response.json({ ...line, text: body.text, version: 4, edited: true })
+      }
+      displayName = body.guestName
+      return Response.json({ ...label, displayName, version: 6 })
+    }
+    if (path.endsWith('/speakers')) return Response.json([label])
+    if (path.endsWith('/segments')) return Response.json({ segments: [line], hasMore: false })
+    return get(url)
+  })
+  open()
+  return writes
+}
+
+it('người xem không có thao tác sửa hay gán tên', async () => {
+  open()
+  await screen.findByText('Câu đầu')
+  expect(screen.queryByLabelText(/Sửa đoạn lúc/)).toBeNull()
+  expect(screen.queryByText('Gán người nói')).toBeNull()
+})
+
+it('chủ trì sửa riêng nội dung và người nói, gợi ý tạo lại bản nháp', async () => {
+  const writes = hostReview()
+  fireEvent.click(await screen.findByLabelText('Sửa đoạn lúc 00:00:03'))
+  fireEvent.change(screen.getByLabelText('Nội dung phiên âm'), { target: { value: 'Câu đã cập nhật' } })
+  expect(screen.queryByRole('option', { name: 'Đã rời nhóm' })).toBeNull()
+  fireEvent.change(screen.getByRole('combobox'), { target: { value: 'a' } })
+  fireEvent.click(screen.getByText('Lưu'))
+  await screen.findByText('Đã sửa')
+  expect(within(screen.getByRole('list', { name: 'Dòng thời gian phiên âm' })).getByText('Câu đã cập nhật')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Nam' })).toBeInTheDocument()
+  expect(writes).toHaveBeenCalledExactlyOnceWith('PATCH', '/api/v1/transcripts/m/segments/s2',
+    { text: 'Câu đã cập nhật', speakerUserId: 'a', version: 3 })
+  await screen.findByText(/Bạn có thể tạo lại tóm tắt/)
+})
+
+it('nghe mẫu, kiểm tên khách và cập nhật bộ lọc của cả nhãn', async () => {
+  const writes = hostReview(false, false)
+  fireEvent.click(await screen.findByText('Gán người nói'))
+  fireEvent.click(screen.getByLabelText('Nghe mẫu SPEAKER_1 lúc 00:00:03'))
+  await screen.findByLabelText('Audio mẫu SPEAKER_1')
+  fireEvent.click(screen.getByLabelText('Gán tên cho SPEAKER_1'))
+  fireEvent.change(screen.getByRole('combobox'), { target: { value: 'guest' } })
+  fireEvent.change(screen.getByLabelText('Tên khách'), { target: { value: ' A ' } })
+  fireEvent.click(screen.getByText('Lưu'))
+  await screen.findByText(/Tên khách cần/)
+  expect(writes).not.toHaveBeenCalled()
+  fireEvent.change(screen.getByLabelText('Tên khách'), { target: { value: ' Khách An ' } })
+  fireEvent.click(screen.getByText('Lưu'))
+  await screen.findByRole('button', { name: 'Khách An' })
+  expect(writes).toHaveBeenCalledExactlyOnceWith('PUT', '/api/v1/transcripts/m/speakers/SPEAKER_1',
+    { version: 5, guestName: 'Khách An' })
+  expect(screen.queryByText(/Bạn có thể tạo lại tóm tắt/)).toBeNull()
+})
+
+it('giữ nội dung đang nhập khi xung đột và cho phép tải lại', async () => {
+  const writes = hostReview(true)
+  fireEvent.click(await screen.findByLabelText('Sửa đoạn lúc 00:00:03'))
+  fireEvent.change(screen.getByLabelText('Nội dung phiên âm'), { target: { value: 'Bản đang sửa' } })
+  fireEvent.click(screen.getByText('Lưu'))
+  await screen.findByText(/Phiên âm vừa được sửa/)
+  expect(screen.getByLabelText('Nội dung phiên âm')).toHaveValue('Bản đang sửa')
+  fireEvent.click(screen.getByText('Tải lại phiên âm'))
+  await waitFor(() => expect(screen.queryByLabelText('Nội dung phiên âm')).toBeNull())
+  expect(writes).toHaveBeenCalledTimes(1)
+})

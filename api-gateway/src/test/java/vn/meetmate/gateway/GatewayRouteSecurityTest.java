@@ -5,6 +5,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.cloud.gateway.route.Route;
@@ -19,12 +20,22 @@ import org.springframework.security.test.web.reactive.server.SecurityMockServerC
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.WebTestClient;
+import org.springframework.http.server.PathContainer;
+import org.springframework.web.util.pattern.PathPattern;
+import org.springframework.web.util.pattern.PathPatternParser;
+import org.yaml.snakeyaml.Yaml;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.netty.DisposableServer;
 import reactor.netty.http.server.HttpServer;
 
+import java.io.IOException;
+import java.io.Reader;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
@@ -64,7 +75,6 @@ class GatewayRouteSecurityTest {
         // WebSocket route: test chỉ gửi GET thường để kiểm quyền handshake, nên trỏ về server HTTP giả.
         registry.add("AI_WS_URI", () -> "http://localhost:" + STUBS.get("ai").port());
         registry.add("NOTIFICATION_WS_URI", () -> "http://localhost:" + STUBS.get("notification").port());
-        registry.add("GATEWAY_CORS_ALLOWED_ORIGINS", () -> "http://localhost:5173");
     }
 
     @AfterAll
@@ -214,7 +224,7 @@ class GatewayRouteSecurityTest {
         client.options().uri(GATEWAY + "/api/v1/focus/app-catalog")
                 .header(HttpHeaders.ORIGIN, "http://localhost:5173")
                 .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "GET")
-                .header(HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS, "authorization,if-none-match,idempotency-key")
+                .header(HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS, "authorization,if-none-match,idempotency-key,x-client-version")
                 .exchange()
                 .expectStatus().isOk()
                 .expectHeader().valueEquals(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "http://localhost:5173");
@@ -227,7 +237,7 @@ class GatewayRouteSecurityTest {
                 .exchange()
                 .expectStatus().isOk()
                 .expectHeader().value(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS,
-                        exposed -> assertThat(exposed).contains("ETag").contains("X-Request-Id"));
+                        exposed -> assertThat(exposed).contains("ETag", "X-Request-Id", "Date"));
     }
 
     @Test
@@ -239,13 +249,104 @@ class GatewayRouteSecurityTest {
                 .expectStatus().isForbidden();
     }
 
-    /** Upload file ghi âm, hỏi đáp và thử cấu hình LLM đi route timeout dài (docs/api/README.md). */
+    /** Một operation công khai trong docs/api; path là mẫu có {id}. */
+    record Operation(String service, HttpMethod method, String template) {
+        String path() {
+            return template.replaceAll("\\{[^}]+}", "x1");
+        }
+
+        boolean matches(HttpMethod other, String path) {
+            PathPattern pattern = PathPatternParser.defaultInstance.parse(template);
+            return method.equals(other) && pattern.matches(PathContainer.parsePath(path));
+        }
+
+        boolean isPublic() {
+            return template.startsWith("/api/v1/auth/") || template.startsWith("/ws/");
+        }
+
+        boolean isAdmin() {
+            return template.startsWith("/api/v1/admin/");
+        }
+    }
+
+    /** Đọc thẳng 7 file OpenAPI, nên thêm endpoint vào hợp đồng mà quên SecurityConfig thì test đỏ. */
+    static List<Operation> contract() throws IOException {
+        List<Operation> operations = new ArrayList<>();
+        for (String service : SERVICES) {
+            try (Reader reader = Files.newBufferedReader(Path.of("..", "docs", "api", service + "-service-openapi.yaml"))) {
+                Map<String, Object> document = new Yaml().load(reader);
+                @SuppressWarnings("unchecked")
+                Map<String, Map<String, Object>> paths = (Map<String, Map<String, Object>>) document.get("paths");
+                paths.forEach((template, item) -> item.keySet().stream()
+                        .filter(key -> List.of("get", "post", "put", "patch", "delete").contains(key))
+                        .filter(key -> !template.startsWith("/internal/"))
+                        .forEach(key -> operations.add(
+                                new Operation(service, HttpMethod.valueOf(key.toUpperCase()), template))));
+            }
+        }
+        return operations;
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("contract")
+    void everyOpenApiOperationIsRoutedWithItsRole(Operation operation) {
+        if (operation.isPublic()) {
+            client.method(operation.method()).uri(operation.path()).exchange()
+                    .expectStatus().isOk().expectHeader().valueEquals("X-Stub", operation.service());
+            return;
+        }
+        client.mutateWith(as(operation.isAdmin() ? "ADMIN" : "USER")).method(operation.method()).uri(operation.path())
+                .exchange().expectStatus().isOk().expectHeader().valueEquals("X-Stub", operation.service());
+        client.method(operation.method()).uri(operation.path()).exchange().expectStatus().isUnauthorized();
+        if (operation.isAdmin()) {
+            client.mutateWith(as("USER")).method(operation.method()).uri(operation.path()).exchange()
+                    .expectStatus().isForbidden();
+        }
+    }
+
+    @Test
+    void methodsOutsideOpenApiAreDenied() throws IOException {
+        List<Operation> operations = contract();
+        int checked = 0;
+        for (String path : operations.stream().map(Operation::path).distinct().toList()) {
+            for (HttpMethod method : List.of(HttpMethod.GET, HttpMethod.POST, HttpMethod.PUT, HttpMethod.PATCH,
+                    HttpMethod.DELETE)) {
+                if (operations.stream().noneMatch(operation -> operation.matches(method, path))) {
+                    client.mutateWith(as("ADMIN")).method(method).uri(path).exchange().expectStatus().isForbidden();
+                    checked++;
+                }
+            }
+        }
+        assertThat(checked).isPositive();
+    }
+
+    @ParameterizedTest(name = "{0} {1} không có trong hợp đồng")
+    @CsvSource({"GET, /api/v1/meetings/m1/khong-co", "GET, /api/v1/admin/khong-co", "POST, /api/v1/teams/t1/x/y",
+            "GET, /api/v1/recordings/r1"})
+    void unknownPathsUnderKnownPrefixesAreDenied(String method, String path) {
+        client.mutateWith(as("ADMIN")).method(HttpMethod.valueOf(method)).uri(path).exchange()
+                .expectStatus().isForbidden()
+                .expectBody().jsonPath("$.code").isEqualTo("FORBIDDEN");
+    }
+
+    /** Bản desktop đóng gói mở WebSocket từ file:// gửi "Origin: file://". */
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({"/ws/audio, ai", "/ws/realtime, notification"})
+    void packagedDesktopOriginCanOpenWebSocket(String path, String service) {
+        client.get().uri(GATEWAY + path).header(HttpHeaders.ORIGIN, "file://").exchange()
+                .expectStatus().isOk().expectHeader().valueEquals("X-Stub", service);
+        client.get().uri(GATEWAY + path).header(HttpHeaders.ORIGIN, "null").exchange()
+                .expectStatus().isForbidden();
+    }
+
+    /** Upload file ghi âm, nghe lại đoạn audio, hỏi đáp và thử cấu hình LLM đi route timeout dài (docs/api/README.md). */
     @ParameterizedTest(name = "{0} {1} -> {2}")
     @CsvSource({
             "POST, /api/v1/recordings/uploads, ai-service-long",
             "PUT, /api/v1/recordings/uploads/u1/parts/3, ai-service-long",
             "POST, /api/v1/transcripts/m1/questions, ai-service-long",
             "POST, /api/v1/admin/ai/settings/test, ai-service-long",
+            "GET, /api/v1/transcripts/m1/segments/s1/audio, ai-service-long",
             "GET, /api/v1/transcripts/m1/segments, ai-service",
             "GET, /api/v1/admin/ai/settings, ai-service",
     })
