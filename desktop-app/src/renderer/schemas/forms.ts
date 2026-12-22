@@ -23,3 +23,23 @@ export const disputeResolutionSchema = z.object({
   response: z.string().trim().refine((value) => characters(value) <= 500, 'Phản hồi dài tối đa 500 ký tự.'),
 })
 export type DisputeResolutionValues = z.infer<typeof disputeResolutionSchema>
+
+/** Khoảng số ngày của UC-ADM-04 (C13). */
+export const AUDIO_RETENTION_DAYS = { min: 0, max: 30 } as const
+export const DISPUTE_WINDOW_DAYS = { min: 3, max: 14 } as const
+
+/** Ô số ngày giữ dạng chữ: ô trống hay số lẻ báo lỗi chứ không thành 0. Đổi sang số lúc gửi. */
+const wholeDays = ({ min, max }: { min: number; max: number }) => z.string().trim().refine(
+  (value) => /^\d{1,2}$/.test(value) && Number(value) >= min && Number(value) <= max,
+  `Nhập số ngày từ ${min} đến ${max}.`)
+
+/** UC-ADM-04, phần audio của ai-service. */
+export const audioRetentionSchema = z.object({ audioRetentionDays: wholeDays(AUDIO_RETENTION_DAYS) })
+export type AudioRetentionValues = z.infer<typeof audioRetentionSchema>
+
+/** UC-ADM-04, hai hạn giải trình của focus-service. */
+export const disputeWindowsSchema = z.object({
+  disputeWindowDays: wholeDays(DISPUTE_WINDOW_DAYS),
+  reviewWindowDays: wholeDays(DISPUTE_WINDOW_DAYS),
+})
+export type DisputeWindowsValues = z.infer<typeof disputeWindowsSchema>

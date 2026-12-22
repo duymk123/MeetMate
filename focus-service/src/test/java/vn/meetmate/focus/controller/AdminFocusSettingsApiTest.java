@@ -26,6 +26,8 @@ import vn.meetmate.focus.messaging.OutboxPublisher;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -99,6 +101,27 @@ class AdminFocusSettingsApiTest {
         event.put("meetingId", meetingId.toString());
         listener.onMessage(new ConsumerRecord<>(KafkaTopics.MEETING_STARTED, 0, 0, meetingId.toString(),
                 event.toString()));
+    }
+
+    private void meetingEnded(UUID meetingId) throws Exception {
+        ObjectNode event = (ObjectNode) json.readTree(
+                Files.readString(Path.of("..", "docs", "kafka", "samples", "meeting.ended.json")));
+        event.put("messageId", UUID.randomUUID().toString());
+        event.put("meetingId", meetingId.toString());
+        listener.onMessage(new ConsumerRecord<>(KafkaTopics.MEETING_ENDED, 0, 0, meetingId.toString(),
+                event.toString()));
+    }
+
+    /** Từ lúc tạo báo cáo tới hạn giải trình, và từ hạn giải trình tới hạn chủ trì xử lý. */
+    private List<Duration> windows(UUID meetingId) {
+        return db.queryForObject(
+                "SELECT generated_at, dispute_deadline, review_deadline FROM focus_reports WHERE meeting_id = ?",
+                (row, index) -> {
+                    Instant generated = row.getTimestamp(1).toInstant();
+                    Instant dispute = row.getTimestamp(2).toInstant();
+                    Instant review = row.getTimestamp(3).toInstant();
+                    return List.of(Duration.between(generated, dispute), Duration.between(dispute, review));
+                }, meetingId.toString());
     }
 
     private JsonNode lockedThresholds(UUID meetingId) throws Exception {
@@ -246,6 +269,29 @@ class AdminFocusSettingsApiTest {
                 .isEqualTo(locked);
         assertThat(lockedThresholds(after).path("S1_OFF_MEETING_APP").path("warnAfterSeconds").asInt())
                 .isEqualTo(changed);
+    }
+
+    /** UC-ADM-04 bước 3: hạn tính lúc tạo báo cáo, nên báo cáo đã có giữ hạn cũ. */
+    @Test
+    void reportsCreatedAfterSavingUseTheNewWindows() throws Exception {
+        ObjectNode saved = current();
+        Duration oldDispute = Duration.ofDays(saved.path("disputeWindowDays").asInt());
+        Duration oldReview = Duration.ofDays(saved.path("reviewWindowDays").asInt());
+        UUID before = UUID.randomUUID();
+        meetingEnded(before);
+        assertThat(windows(before)).containsExactly(oldDispute, oldReview);
+
+        int dispute = oldDispute.toDays() == 10 ? 11 : 10;
+        int review = oldReview.toDays() == 3 ? 4 : 3;
+        save(body -> {
+            body.put("disputeWindowDays", dispute);
+            body.put("reviewWindowDays", review);
+        }).andExpect(status().isOk());
+
+        UUID after = UUID.randomUUID();
+        meetingEnded(after);
+        assertThat(windows(before)).containsExactly(oldDispute, oldReview);
+        assertThat(windows(after)).containsExactly(Duration.ofDays(dispute), Duration.ofDays(review));
     }
 
     @Test
