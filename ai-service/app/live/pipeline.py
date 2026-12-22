@@ -16,7 +16,6 @@ class Transcriber:
         self.queue = asyncio.Queue(maxsize=3)
         self.partial = None
         self.lagging = False
-        self.backfill = False
         self.closed = False
         self.worker = asyncio.create_task(self._work())
 
@@ -32,7 +31,8 @@ class Transcriber:
             await self.flush()
         elif (self.partial is None or self.partial.done()) and not self.engine.slot.locked() and self.queue.empty():
             self.partial = asyncio.create_task(self._preview(list(self.turn.chunks)))
-        else:
+        elif not self.queue.empty():
+            # Chỉ có câu đã nói xong phải chờ mới là chậm (A7). Bỏ bớt một bản chữ mờ thì không.
             await self._status(True)
 
     async def _preview(self, chunks):
@@ -52,7 +52,6 @@ class Transcriber:
         job = self.turn.take()
         if self.queue.full():
             # Audio đã bền vững; giữ transcribed=FALSE cho bước phiên âm bù.
-            self.backfill = True
             await self._status(True)
         else:
             self.queue.put_nowait(job)
@@ -68,11 +67,11 @@ class Transcriber:
                             voices = self.room.voices if self.room else None
                             words = await asyncio.to_thread(self.engine.recognize, chunks, voices, False, self.stream.stt_model)
                     await save_segments(self.sessions, self.stream, chunks, words, self.room.labels if self.room else {})
-                if self.queue.empty() and not self.backfill:
+                # Đuổi kịp thì tắt báo chậm, kể cả khi còn khúc cũ chờ phiên âm bù sau họp.
+                if self.queue.empty():
                     await self._status(False)
             except Exception as error:
                 log.warning("Khúc audio chờ phiên âm bù (%s)", type(error).__name__)
-                self.backfill = True
                 await self._status(True)
 
     async def finish(self):

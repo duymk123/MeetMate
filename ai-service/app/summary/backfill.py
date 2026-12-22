@@ -25,16 +25,16 @@ async def transcribe(state, job):
                 AND (:mixed OR NOT c.transcribed) ORDER BY c.stream_id,c.start_ms"""),
                 dict(meeting_id=mid, mixed=mixed))).all()
     result = []
-    voices = Voices(allow_silence=mode == "IMPORT") if mixed else None
+    voices = Voices(allow_silence=mode == "IMPORT", live=False) if mixed else None
 
     async def recognize(stream, chunks, pcm):
         if not pcm:
             raise ValueError("Audio rỗng")
         combined = Chunk("", chunks[0].start, chunks[-1].end, pcm)
-        async with state.speech.slot:
-            config = job.get("ai_config")
-            options = {"model": config["stt_model"]} if config else {}
-            words = await asyncio.to_thread(state.speech.recognize, [combined], voices, False, **options)
+        # Không giữ speech.slot: việc này kéo dài nhiều phút, cuộc họp khác phải ra chữ được trong lúc đó.
+        config = job.get("ai_config")
+        options = {"model": config["stt_model"]} if config else {}
+        words = await asyncio.to_thread(state.speech.recognize, [combined], voices, False, **options)
         result.append((stream, chunks, words))
 
     if mode == "IMPORT":
