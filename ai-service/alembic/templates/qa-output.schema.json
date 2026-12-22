@@ -1,0 +1,17 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://meetmate.local/ai/qa-output.schema.json",
+  "title": "Đầu ra LLM của prompt hỏi đáp (qa-v1)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["found", "answer", "sources"],
+  "properties": {
+    "found": { "type": "boolean" },
+    "answer": { "type": "string", "maxLength": 1000 },
+    "sources": {
+      "type": "array",
+      "maxItems": 20,
+      "items": { "type": "string", "pattern": "^S[0-9]{3,}$" }
+    }
+  }
+}

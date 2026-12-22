@@ -49,6 +49,7 @@ async def check_view(request, meetingId, actor):
         participant = await request.app.state.meetings.participant(meetingId, actor.user_id)
         if participant["status"] not in {"INVITED", "JOINED", "LEFT"}:
             raise AudioError("FORBIDDEN")
+        return participant
     except AudioError:
         raise BusinessError(404, "NOT_FOUND", "Không tìm thấy cuộc họp") from None
     except (httpx.HTTPError, RuntimeError):

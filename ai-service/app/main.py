@@ -17,6 +17,7 @@ from app.api import recordings
 from app.recordings import RecordingStore
 from app.db import SessionLocal, engine
 from app.messaging.outbox import OutboxPublisher
+from app.api.questions import router as questions_router
 from app.live.events import consume
 from app.summary.jobs import run_worker
 from app.live.meeting import MeetingClient
@@ -66,6 +67,7 @@ app.include_router(health.router)
 app.include_router(modes_router)
 app.include_router(admin_ai_router)
 app.include_router(audio.router)
+app.include_router(questions_router)
 app.include_router(transcripts.router)
 app.include_router(recordings.router)
 app.include_router(search.router)

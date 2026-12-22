@@ -1,0 +1,14 @@
+Cuộc họp: {{meetingTitle}}
+Ngày họp: {{meetingDate}}
+
+<cau_hoi>
+{{question}}
+</cau_hoi>
+
+Các đoạn phiên âm liên quan:
+<phien_am>
+{{excerpts}}
+</phien_am>
+
+Trả lời theo schema:
+{ "found": true, "answer": "string", "sources": ["S001"] }
