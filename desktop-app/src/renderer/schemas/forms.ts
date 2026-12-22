@@ -43,3 +43,16 @@ export const disputeWindowsSchema = z.object({
   reviewWindowDays: wholeDays(DISPUTE_WINDOW_DAYS),
 })
 export type DisputeWindowsValues = z.infer<typeof disputeWindowsSchema>
+
+// UC-MEET-10. Chỉ tải âm thanh sau khi chủ trì xác nhận sự đồng ý.
+export const importSchema = z.object({
+  title: z.string().trim().min(3, 'Tiêu đề cần ít nhất 3 ký tự.').max(200, 'Tiêu đề tối đa 200 ký tự.'),
+  occurredAt: z.string().refine(value => Date.parse(value) <= Date.now(), 'Chọn thời điểm đã diễn ra cuộc họp.'),
+  agenda: z.string().refine(value => {
+    const items = value.split('\n').map(line => line.trim()).filter(Boolean)
+    return items.length <= 20 && items.every(line => line.length <= 200)
+  }, 'Tối đa 20 mục, mỗi mục tối đa 200 ký tự.'),
+  participantIds: z.array(z.string()).max(49, 'Chọn tối đa 49 người ngoài chủ trì.'),
+  consentConfirmed: z.boolean().refine(Boolean, 'Cần xác nhận sự đồng ý trước khi tải lên.'),
+})
+export type ImportValues = z.infer<typeof importSchema>

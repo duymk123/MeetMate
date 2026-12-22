@@ -8,6 +8,7 @@ import {
   app,
   BrowserWindow,
   desktopCapturer,
+  dialog,
   ipcMain,
   Menu,
   nativeImage,
@@ -29,6 +30,7 @@ import { createAuthManager, type AuthManager } from './auth/auth-manager'
 import { createTokenStore } from './auth/token-store'
 import { createLoopbackGate } from './capture/loopback-gate'
 import { deepLinkFromArgv } from './deep-link'
+import { registerRecordingIpc } from './ipc/recording'
 import { registerAuthIpc } from './ipc/auth'
 import { registerCaptureIpc } from './ipc/capture'
 import { registerFocusIpc } from './ipc/focus'
@@ -74,6 +76,7 @@ const APP_ID = 'vn.meetmate.desktop'
 const PROTOCOL = 'meetmate'
 
 let mainWindow: BrowserWindow | null = null
+let clearRecording: (() => void) | undefined
 /** Đặt khi thoát hẳn (menu khay "Thoát", tắt máy, cập nhật). Chưa đặt thì đóng cửa sổ chỉ ẩn xuống khay. */
 let quitting = false
 /** `link:open` tới trang của cửa sổ chính; link đến trước khi trang tải xong thì chờ. */
@@ -122,6 +125,7 @@ function createMainWindow(): BrowserWindow {
     focusMonitor?.stop()
   }
   win.on('closed', () => {
+    clearRecording?.()
     mainWindow = null
     pageGone()
   })
@@ -334,11 +338,20 @@ function startAuth(): AuthManager {
     store: createTokenStore(join(app.getPath('userData'), 'session.bin'), safeStorage),
     onTokenRefreshed: (token) => broadcast(IPC.authTokenRefreshed, token),
     onSessionEnded: (reason) => {
+      clearRecording?.()
       setUnread(0)
       focusMonitor?.stop()
       broadcast(IPC.authSessionEnded, { reason })
     },
     onWarning: (message) => console.warn(`[auth] ${message}`),
+  })
+  clearRecording = registerRecordingIpc(ipcMain, isTrustedSender, async () => {
+    if (!mainWindow) return
+    const result = await dialog.showOpenDialog(mainWindow, {
+      title: 'Chọn file ghi âm', properties: ['openFile'],
+      filters: [{ name: 'Ghi âm', extensions: ['wav', 'mp3', 'm4a', 'webm'] }],
+    })
+    return result.canceled ? undefined : result.filePaths[0]
   })
   registerAuthIpc(ipcMain, manager, isTrustedSender)
   // Có session.bin thì làm mới ngay, song song lúc cửa sổ đang tải (mục "Phiên đăng nhập" của desktop.md).

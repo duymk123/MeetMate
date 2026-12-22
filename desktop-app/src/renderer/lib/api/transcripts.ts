@@ -20,6 +20,7 @@ type Page = {
 }
 
 type Meeting = {
+  teamId?: string
   title: string
   status: string
   startedAt?: string

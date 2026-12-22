@@ -4,7 +4,8 @@ from itertools import groupby
 
 from sqlalchemy import text
 
-from app.live.playback import imported_pcm, live_pcm
+from app.live.playback import live_pcm
+from app.recordings import pcm_batches
 from app.live.segments import write_segments
 from app.live.speech import Voices
 from app.live.store import Chunk, Stream
@@ -16,7 +17,7 @@ async def transcribe(state, job):
     mixed = mode != "PER_DEVICE"
     async with state.sessions() as db:
         if mode == "IMPORT":
-            recording = (await db.execute(text("""SELECT object_key,duration_seconds FROM recordings
+            recording = (await db.execute(text("""SELECT object_key FROM recordings
                 WHERE id=:recording_id AND meeting_id=:meeting_id AND status='USED'"""), job)).one()
         else:
             rows = (await db.execute(text("""SELECT c.*,s.user_id,s.display_name FROM audio_chunks c
@@ -24,7 +25,7 @@ async def transcribe(state, job):
                 AND (:mixed OR NOT c.transcribed) ORDER BY c.stream_id,c.start_ms"""),
                 dict(meeting_id=mid, mixed=mixed))).all()
     result = []
-    voices = Voices() if mixed else None
+    voices = Voices(allow_silence=mode == "IMPORT") if mixed else None
 
     async def recognize(stream, chunks, pcm):
         if not pcm:
@@ -35,9 +36,18 @@ async def transcribe(state, job):
         result.append((stream, chunks, words))
 
     if mode == "IMPORT":
-        end = recording.duration_seconds * 1000
-        pcm = await asyncio.to_thread(imported_pcm, objects, recording.object_key, 0, end)
-        await recognize(Stream(None, mid, None, "", mode, None, -1), [Chunk("", 0, end, b"")], pcm)
+        stream = Stream(None, mid, None, "", mode, None, -1)
+        batches = pcm_batches(objects, recording.object_key)
+        start = 0
+        try:
+            while (pcm := await asyncio.to_thread(next, batches, None)) is not None:
+                end = start + (len(pcm) + 31) // 32
+                await recognize(stream, [Chunk("", start, end, b"")], pcm)
+                start = end
+        finally:
+            batches.close()
+        if not start:
+            raise ValueError("Audio rỗng")
     else:
         for sid, group in groupby(rows, key=lambda r: r.stream_id):
             batch = []

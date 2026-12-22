@@ -112,6 +112,7 @@ export function ReviewPage() {
     <header>
       <p className="text-sm text-muted-foreground">Chi tiết cuộc họp{meeting.startedAt && ' · ' + formatDateTime(meeting.startedAt)}</p>
       <h1 className="text-2xl font-semibold">{meeting.title}</h1>
+      {meeting.teamId && <Link className="text-sm underline" to={'/teams/' + encodeURIComponent(meeting.teamId) + '/import'}>Nhập file ghi âm</Link>}
     </header>
     {meeting.status === 'ENDED' && <ProcessingStatus key={meetingId} id={meetingId} />}
     {data ? <Timeline key={meetingId + '/' + params.get('segmentId')} id={meetingId} data={data} target={params.get('segmentId')} /> :

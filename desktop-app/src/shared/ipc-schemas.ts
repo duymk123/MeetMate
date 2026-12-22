@@ -73,3 +73,10 @@ export const appCatalogSchema = z.object({
     .max(5_000),
 })
 export type AppCatalogParams = z.infer<typeof appCatalogSchema>
+
+export const readPartSchema = z.strictObject({
+  fileId: z.uuid(),
+  offset: z.int().min(0).max(524288000),
+  length: z.int().min(1).max(8 * 1024 * 1024),
+})
+export type ReadPartParams = z.infer<typeof readPartSchema>
