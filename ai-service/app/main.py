@@ -10,8 +10,9 @@ import httpx
 from fastapi import FastAPI
 
 from app import errors
-from app.api import audio, health, recordings, search, transcripts
+from app.api import audio, health, search, transcripts
 from app.config import get_settings
+from app.api import recordings
 from app.recordings import RecordingStore
 from app.db import SessionLocal, engine
 from app.messaging.outbox import OutboxPublisher
@@ -59,5 +60,5 @@ errors.install(app)
 app.include_router(health.router)
 app.include_router(audio.router)
 app.include_router(transcripts.router)
-app.include_router(search.router)
 app.include_router(recordings.router)
+app.include_router(search.router)
