@@ -45,6 +45,7 @@ Xong khi ai-service chạy trên GPU bằng docker-compose.gpu.yml.
 
 Làm trước UC-SUM-01 và UC-TASK-01.
 
+- [x] UC-TEAM-07 cung cấp chế độ LLM qua `/api/v1/ai/llm-modes` cho SCR-07 và `/internal/llm-modes` cho team-service
 - [x] Lớp `LlmProvider` cho hai chế độ `EXTERNAL_API` và `INTERNAL` (C04), có timeout, retry
 - [x] Prompt có phiên bản, đọc từ bảng `prompt_templates` theo docs/database/ai và docs/ai/prompts
 - [x] Lưu và đọc audio trên MinIO bucket `meetmate-audio`, URL ký tạm khi trả về
@@ -62,7 +63,7 @@ Mã việc lấy theo file chia việc. Cột "Cần nền" là việc nền ph�
 | NAM-03 | UC-TRANS-01 | Phiên âm trực tiếp, hiển thị theo người nói | 2 | Đang làm | NEN-AI-01, NEN-AI-02; NEN-MEET-02 (meeting-service); NEN-DESK-04 (desktop-app) |
 | NAM-04 | UC-TRANS-02 | Xem lại bản phiên âm, nghe lại đoạn audio | 2 | Đang làm | NEN-AI-03 (phần lưu audio); NEN-MEET-02 |
 | NAM-07 | UC-TRANS-03 | Tìm kiếm trong bản phiên âm | 3 | Đang làm | NEN-MEET-02 (`/viewable`) |
-| NAM-08 | UC-SUM-01 | Tự động tạo tóm tắt sau họp | 3 | Đang làm | NEN-AI-03 |
+| NAM-08 | UC-SUM-01, UC-SUM-02 | Tự động tạo tóm tắt và đọc tiến độ xử lý sau họp | 3 | Đang làm | NEN-AI-03, NEN-MEET-02 |
 | NAM-09 | UC-TASK-01 | Tự động trích xuất công việc từ cuộc họp | 3 | Chưa bắt đầu | NEN-AI-03 |
 | NAM-10 | UC-SUM-04 | Tạo lại tóm tắt | 3 | Chưa bắt đầu | NEN-AI-03 |
 | NAM-13 | UC-TRANS-04 | Sửa lỗi phiên âm, gán tên người nói | 5 | Chưa bắt đầu | |
@@ -89,3 +90,4 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | 2026-12-19 | Nam | NAM-04, NEN-AI-03 | Kiểm quyền meeting internal cho segments, speakers và audio. Cắt WAV đúng đoạn, ký URL tối đa 5 phút và dọn object tạm. Đã chạy `alembic upgrade head`, `python -m pytest -q` (22 test qua với MySQL, Kafka, Whisper, S3rver và HTTP meeting giả lập), kiểm thêm hai luồng nói cùng lúc bằng `pytest tests/test_playback.py` và cắt WAV nhập bằng FFmpeg trong Docker. Chưa thử với MinIO và meeting-service thật. Phần LLM và prompt của NEN-AI-03 chưa làm. |
 | 2026-12-20 | Nam | NAM-07 | Tìm trong một cuộc họp và các cuộc họp được xem của nhóm qua `/internal/meetings/viewable`. Kiểm quyền, dấu tiếng Việt, ký tự tổ hợp, giới hạn 500 đoạn và phân trang theo cuộc họp. Chạy `alembic upgrade head` và `python -m pytest -q` với `NAM07_TEST_DB_URL` trỏ tới MySQL riêng. 24 test qua, gồm 4 test NAM-07. Bỏ qua 2 test audio cần Kafka và S3. Kiểm HTTP meeting-service bằng MockTransport. |
 | 2026-12-20 | Nam | NAM-08, NEN-AI-03 | Tạo job từ meeting.ended, phiên âm bù, xử lý luồng trộn và file nhập, prompt v1, LLM theo chế độ đã chụp, chia phần, kiểm bằng chứng, outbox. Sau tóm tắt chuyển EXTRACTING chờ NAM-09. Chạy `alembic upgrade head` và `python -m pytest -q --ignore=tests/test_summary_kafka.py` trên MySQL riêng (35 qua, bỏ qua 2 test audio). `python -m pytest -q tests/test_summary_kafka.py` qua trên Kafka và MySQL riêng. HTTP LLM, STT và đọc audio trong test mới dùng giả lập. Chưa thử với meeting-service và notification-service thật. |
+| 2026-12-22 | Nam | NEN-AI-03, NAM-08 | UC-TEAM-07 đọc chế độ LLM và kết quả thử gần nhất, chỉ SVC_TEAM gọi API nội bộ. UC-SUM-01/02 đọc `/api/v1/transcripts/{meetingId}/processing` sau khi kiểm quyền qua meeting-service. Kiểm bằng `alembic upgrade head` và `python -m pytest -q` với `AI_API_TEST_DB_URL` cùng bộ MySQL, Kafka, MinIO riêng. 47 test qua trên nhánh API, 70 test qua khi ghép thử code với NAM-09/10 của PR #43. Phản hồi kiểm quyền từ meeting-service được mô phỏng. NEN-AI-01 vẫn cần HF_TOKEN, mẫu giọng thật và RTX 3050 4 GB theo [kế hoạch đo](../docs/ai/evaluation.md). |
