@@ -11,8 +11,11 @@ export type RestLine = {
   audioAvailable?: boolean
 }
 
+export type ReviewSegment = RestLine & { version: number; edited: boolean }
+export type Participant = { userId: string; displayName: string; status: string }
+
 type Page = {
-  segments: RestLine[]
+  segments: ReviewSegment[]
   hasMore: boolean
   nextFromMs?: number | null
   audioExpiresAt?: string | null
@@ -21,6 +24,9 @@ type Page = {
 
 type Meeting = {
   teamId?: string
+  myRole: 'HOST' | 'PARTICIPANT'
+  myStatus?: string
+  invitees?: Participant[]
   title: string
   status: string
   startedAt?: string
@@ -28,7 +34,26 @@ type Meeting = {
 }
 type Bookmark = { bookmarkId: string; offsetMs: number; note?: string | null }
 type AudioLink = { url: string; contentType: string; expiresAt: string }
-type SpeakerLabel = { label: string; displayName?: string; segmentCount: number; samples: RestLine[]; version: number }
+export type SpeakerLabel = {
+  label: string
+  displayName?: string
+  assignedUserId?: string | null
+  guestName?: string | null
+  segmentCount: number
+  samples: ReviewSegment[]
+  version: number
+}
+
+type SegmentEdit = { version: number; text?: string; speakerUserId?: string; speakerGuestName?: string }
+type Assignment = { version: number } & ({ userId: string } | { guestName: string })
+
+const editErrors = {
+  CONCURRENT_UPDATE: 'Phiên âm vừa được sửa ở nơi khác. Hãy tải lại trước khi sửa tiếp.',
+  NOT_A_PARTICIPANT: 'Người này không còn thuộc cuộc họp.',
+  INVALID_STATE: 'Chỉ có thể sửa khi cuộc họp đã kết thúc.',
+  TRANSCRIPT_EXPIRED: 'Phiên âm đã hết hạn lưu.',
+  FORBIDDEN: 'Chỉ chủ trì được sửa phiên âm.',
+}
 
 const transcriptPath = (id: string) => '/transcripts/' + encodeURIComponent(id)
 
@@ -54,9 +79,16 @@ export type Processing = {
 }
 
 export const reviewApi = {
-  processing: async (id: string, signal: AbortSignal) => {
-    const result = await api<{ processing: Processing }>('/meetings/' + encodeURIComponent(id) + '/minutes', { signal })
-    return result.processing
+  updateSegment: (id: string, segment: string, body: SegmentEdit) =>
+    api<ReviewSegment>(transcriptPath(id) + '/segments/' + encodeURIComponent(segment),
+      { method: 'PATCH', body, errorMessages: editErrors }),
+  assignSpeaker: (id: string, label: string, body: Assignment) =>
+    api<SpeakerLabel>(transcriptPath(id) + '/speakers/' + encodeURIComponent(label),
+      { method: 'PUT', body, errorMessages: editErrors }),
+  minutesState: async (id: string, signal: AbortSignal) => {
+    const { processing, status } = await api<{ processing: Processing; status?: string | null }>(
+      '/meetings/' + encodeURIComponent(id) + '/minutes', { signal })
+    return { processing, status }
   },
   meeting: (id: string, signal: AbortSignal) => api<Meeting>('/meetings/' + encodeURIComponent(id), { signal }),
   bookmarks: (id: string, signal: AbortSignal) =>
