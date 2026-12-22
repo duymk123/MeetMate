@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
 from sqlalchemy.exc import IntegrityError
 
 from app import ai_settings as store
+from app.ai_stats import usage
 from app.config import Settings, get_settings
 from app.errors import BusinessError
 from app.security import Actor, require_admin
@@ -15,6 +16,12 @@ from app.summary.provider import ExternalApi
 Admin = Annotated[Actor, Depends(require_admin)]
 Config = Annotated[Settings, Depends(get_settings)]
 router = APIRouter(prefix="/api/v1/admin/ai")
+
+
+@router.get("/stats", dependencies=[Depends(require_admin)])
+async def admin_ai_stats(request: Request, period: Literal["7d", "30d", "90d"] = "30d"):
+    async with request.app.state.sessions() as db:
+        return await usage(db, period)
 
 
 class Input(BaseModel):

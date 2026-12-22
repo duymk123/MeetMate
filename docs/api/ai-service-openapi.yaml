@@ -574,7 +574,12 @@ paths:
       tags: [Admin]
       operationId: adminAiStats
       summary: Thống kê xử lý AI
-      description: 'Quyền: ADMIN. Chỉ số đếm.'
+      description: |
+        Quyền ADMIN. Chỉ trả số liệu tổng hợp. Kỳ tính lùi từ lúc gọi theo UTC, bao gồm cả hai mốc.
+        audioHoursTranscribed tính trên các đoạn FINAL có created_at trong kỳ còn trong hệ thống.
+        Gộp phần thời gian trùng nhau trong từng cuộc họp trước khi cộng và đổi ra giờ.
+        Đếm job COMPLETED và FAILED theo completed_at, mỗi cuộc họp chỉ giữ trạng thái job mới nhất.
+        jobsByLlmMode gồm cả thành công và thất bại. failuresByReason chỉ gồm lý do có lỗi.
       x-use-cases: [UC-ADM-05]
       parameters:
         - name: period
@@ -589,6 +594,11 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AiStats' }
+        '400':
+          description: 'Kỳ không hợp lệ (VALIDATION_ERROR)'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 

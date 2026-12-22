@@ -765,6 +765,8 @@ paths:
         Quyền: ADMIN. Chỉ số đếm, tính từ lúc gọi lùi về `period`. `meetingsHeld`: cuộc họp `ENDED` có `endedAt` trong kỳ,
         mọi chế độ thu âm. `totalMinutes`: tổng `endedAt` trừ `startedAt`. `importedMeetings`: phần `IMPORT`.
         `minutesPublished`: biên bản có lần phát hành gần nhất trong kỳ. `byCaptureMode` đủ bốn chế độ.
+        `byStatus` đếm theo trạng thái hiện tại của cuộc họp có createdAt trong kỳ, bao gồm cả hai mốc.
+        Tổng này có thể khác meetingsHeld vì meetingsHeld tính theo endedAt.
       x-use-cases: [UC-ADM-05]
       parameters:
         - name: period
@@ -1393,7 +1395,7 @@ components:
 
     MeetingStats:
       type: object
-      required: [period, meetingsHeld, totalMinutes, importedMeetings, minutesPublished]
+      required: [period, meetingsHeld, totalMinutes, importedMeetings, minutesPublished, byStatus]
       properties:
         period: { type: string, enum: [7d, 30d, 90d] }
         meetingsHeld: { type: integer }
@@ -1403,6 +1405,15 @@ components:
         byCaptureMode:
           type: object
           additionalProperties: { type: integer }
+        byStatus:
+          type: object
+          required: [SCHEDULED, LIVE, PAUSED, ENDED, CANCELLED]
+          properties:
+            SCHEDULED: { type: integer, format: int64, minimum: 0 }
+            LIVE: { type: integer, format: int64, minimum: 0 }
+            PAUSED: { type: integer, format: int64, minimum: 0 }
+            ENDED: { type: integer, format: int64, minimum: 0 }
+            CANCELLED: { type: integer, format: int64, minimum: 0 }
 
     InternalMeeting:
       type: object

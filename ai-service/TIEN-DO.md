@@ -70,7 +70,7 @@ Mã việc lấy theo file chia việc. Cột "Cần nền" là việc nền ph�
 | NAM-15 | UC-SUM-07 | Hỏi đáp về nội dung cuộc họp dựa trên phiên âm | 5 | Chưa bắt đầu | NEN-AI-03 |
 | NAM-16 | UC-ADM-02 | Cấu hình AI | 5 | Đang làm | NEN-AI-03 |
 | NAM-17 | UC-ADM-04 | Cấu hình thời gian lưu dữ liệu | 5 | Chưa bắt đầu | |
-| NAM-18 | UC-ADM-05 | Xem thống kê sử dụng hệ thống | 5 | Chưa bắt đầu | |
+| NAM-18 | UC-ADM-05 | Xem thống kê sử dụng hệ thống | 5 | Đang làm | |
 
 Chi tiết phần việc của từng dòng ở cột "Phần việc cần làm" của file chia việc.
 
@@ -93,3 +93,4 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | 2026-12-22 | Nam | NAM-14 | PR #42 đồng bộ main 08130b3. Tách vị trí đăng ký API nhập ghi âm để giữ cả router tạo lại tóm tắt. Kiểm tra bản ghép cục bộ các PR #42–#45 bằng `python -m pytest -q` qua 99 test với MySQL, Kafka và MinIO riêng. |
 | 2026-12-22 | Nam | NAM-13 | UC-TRANS-04. PATCH sửa nội dung hoặc người nói từng đoạn, lưu lịch sử. PUT gán người tham gia hoặc khách theo nhãn. Kiểm chủ trì, hạn lưu, version và tên khi tìm kiếm. Chạy `python -m alembic upgrade head`, `python -m pytest -q -rs` trên MySQL riêng với `NAM13_TEST_DB_URL` (47 qua, gồm 12 test NAM-13, bỏ qua 3 test cần WAV, S3 hoặc Kafka). Thử thêm FastAPI qua ASGI với meeting-service Java qua HTTP, MySQL 8.4 và Keycloak giả lập. Thành viên sửa bị 403, chủ trì gán tên và sửa được, thành viên đọc lại đúng. |
 | 2026-12-22 | Nam | NAM-16 | Thêm API quản trị cấu hình và gọi thử LLM, kiểm ADMIN, model STT đã cài, loại prompt, version và xác nhận khi LLM lỗi. Ghi nhật ký thay đổi, giữ cấu hình cho job đã bắt đầu, cấp danh sách chế độ cho desktop và team-service. Chạy `alembic upgrade head` và `python -m pytest -q -x` qua 49 test với MySQL, MinIO, Kafka và Whisper small trên CPU. Hai test âm thanh từng lỗi khi chạy lại, đã qua ở lượt cuối. Kiểm tra LLM bằng HTTP cục bộ và giả lập, chưa thử nhà cung cấp thật hoặc qua Gateway thật. |
+| 2026-12-22 | Nam | NAM-18 | Thêm GET /api/v1/admin/ai/stats cho ADMIN, kỳ 7/30/90 ngày. Gộp khoảng thời gian trùng nhau của các đoạn FINAL theo cuộc họp, đếm job theo thời điểm hoàn tất, chế độ LLM và lý do lỗi. Chạy `python -m alembic upgrade head` và `python -m pytest -q` qua 72 test với MySQL riêng (`NAM18_TEST_DB_URL`), MinIO, Kafka và Whisper small trên CPU. |

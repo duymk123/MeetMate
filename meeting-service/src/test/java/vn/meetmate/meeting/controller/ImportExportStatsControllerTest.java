@@ -166,7 +166,7 @@ class ImportExportStatsControllerTest {
         byMode.put("PER_DEVICE", 3L);
         byMode.put("IMPORT", 1L);
         when(stats.stats(StatsPeriod.DAYS_7)).thenReturn(new MeetingStatsResponse(StatsPeriod.DAYS_7, 4, 230, 1, 2,
-                byMode));
+                byMode, Map.of("SCHEDULED", 2L, "LIVE", 1L, "PAUSED", 0L, "ENDED", 3L, "CANCELLED", 1L)));
 
         mvc.perform(get("/api/v1/admin/meetings/stats").param("period", "7d").with(user(ADMIN)))
                 .andExpect(status().isOk())
@@ -175,7 +175,10 @@ class ImportExportStatsControllerTest {
                 .andExpect(jsonPath("$.totalMinutes").value(230))
                 .andExpect(jsonPath("$.importedMeetings").value(1))
                 .andExpect(jsonPath("$.minutesPublished").value(2))
-                .andExpect(jsonPath("$.byCaptureMode.PER_DEVICE").value(3));
+                .andExpect(jsonPath("$.byCaptureMode.PER_DEVICE").value(3))
+                .andExpect(jsonPath("$.byStatus.SCHEDULED").value(2))
+                .andExpect(jsonPath("$.byStatus.ENDED").value(3))
+                .andExpect(jsonPath("$.byStatus.PAUSED").value(0));
     }
 
     @Test

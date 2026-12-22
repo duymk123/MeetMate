@@ -94,6 +94,7 @@ Mã việc lấy theo file chia việc.
 | NAM-08 | UC-SUM-01 | Tiến độ xử lý sau họp và lý do lỗi tại SCR-08 | 3 | Đang làm | NAM-08 (ai-service), DUY-14, DUY-15 |
 | TRUONG-07 | UC-FOCUS-03 | Nhắc riêng người đang làm việc riêng | 4 | Đã merge | NEN-DESK-01 |
 | NAM-16 | UC-ADM-02 | Cấu hình AI ở SCR-19 | 5 | Đang làm | NEN-DESK-01, NEN-DESK-02, NAM-16 (ai-service và team-service) |
+| NAM-18 | UC-ADM-05 | Thống kê sử dụng ở SCR-19 | 5 | Đang làm | NEN-DESK-01, NEN-DESK-02, API thống kê của auth, team, meeting, task và AI |
 
 Màn hình của use case khác do người phụ trách use case đó làm, đều cần NEN-DESK-01 và NEN-DESK-02.
 
@@ -136,3 +137,4 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | 2026-12-22 | Nam | NAM-14 | PR #42 đồng bộ main 08130b3. Giữ chức năng sửa phiên âm SCR-12 khi tích hợp nhập ghi âm SCR-20. Kiểm tra bản ghép cục bộ các PR #42–#45 bằng `npm run lint`, `npm run build` và `npm test -- --maxWorkers=2` qua 544 test. |
 | 2026-12-22 | Nam | NAM-13 | SCR-12 cho chủ trì sửa riêng từng đoạn, nghe mẫu và gán tên theo nhãn. Hiện Đã sửa, xử lý xung đột, làm mới tìm kiếm và gợi ý tạo lại khi biên bản còn nháp. Chạy `npm --prefix desktop-app test -- --maxWorkers=4` (520 qua), `npm --prefix desktop-app run lint` và `npm --prefix desktop-app run build` thành công. Test giao diện dùng REST giả lập, chưa chạy xuyên suốt Electron qua Gateway. |
 | 2026-12-22 | Nam | NAM-16 | Thêm tab AI cho ADMIN ở SCR-19. Gọi thử cấu hình đã lưu, chọn LLM, STT và prompt, giữ thời hạn audio, cảnh báo theo số nhóm đang dùng, xác nhận nếu LLM lỗi và tải lại khi xung đột phiên bản. Chạy `npm run lint`, `npm run build` (gồm typecheck) và `npm test -- --maxWorkers=2` qua 524 test, gồm 8 test tab AI với Gateway giả theo OpenAPI. |
+| 2026-12-22 | Nam | NAM-18 | Tab Thống kê cho ADMIN tải song song 5 dịch vụ, chọn kỳ 7/30/90 ngày, thử lại từng ô lỗi và phân biệt cuộc họp tạo trong kỳ với cuộc họp kết thúc trong kỳ. Chạy `npm run lint`, `npm run build` và `npm test -- --maxWorkers=2` trong desktop-app qua 537 test, gồm 5 test tab Thống kê với Gateway giả lập. Chưa chạy xuyên suốt qua Gateway thật. |

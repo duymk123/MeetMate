@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.SimpleTransactionStatus;
 import vn.meetmate.meeting.common.CaptureMode;
+import vn.meetmate.meeting.common.MeetingStatus;
 import vn.meetmate.meeting.common.StatsPeriod;
 import vn.meetmate.meeting.dto.response.MeetingStatsResponse;
 import vn.meetmate.meeting.repository.MeetingRepository;
@@ -13,6 +14,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -50,6 +52,19 @@ class MeetingStatsServiceImplTest {
     }
 
     @Test
+    void countsCurrentStatusesOfMeetingsCreatedInPeriodIndependentlyOfEndDate() {
+        Instant from = NOW.minusSeconds(30L * 24 * 3600);
+        when(meetings.countCreatedByStatus(from, NOW)).thenReturn(List.of(
+                new Object[]{MeetingStatus.CANCELLED, 2L},
+                new Object[]{MeetingStatus.LIVE, 1L},
+                new Object[]{MeetingStatus.SCHEDULED, 3L}));
+        MeetingStatsResponse stats = service().stats(StatsPeriod.DAYS_30);
+        assertThat(stats.meetingsHeld()).isZero();
+        assertThat(stats.byStatus()).containsExactlyInAnyOrderEntriesOf(Map.of(
+                "SCHEDULED", 3L, "LIVE", 1L, "PAUSED", 0L, "ENDED", 0L, "CANCELLED", 2L));
+    }
+
+    @Test
     void emptyPeriodIsAllZero() {
         when(meetings.findEndedSince(any())).thenReturn(List.of());
 
@@ -58,6 +73,7 @@ class MeetingStatsServiceImplTest {
         assertThat(stats.meetingsHeld()).isZero();
         assertThat(stats.totalMinutes()).isZero();
         assertThat(stats.importedMeetings()).isZero();
+        assertThat(stats.byStatus().values()).hasSize(5).containsOnly(0L);
     }
 
     private MeetingStatsServiceImpl service() {

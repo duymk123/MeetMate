@@ -71,6 +71,7 @@ Mã việc lấy theo file chia việc. Cột "Cần nền" là việc nền ph�
 | DUY-31 | UC-MEET-10 | Nhập file ghi âm có sẵn để xử lý | 5 | Chờ review | NAM-14 (ai-service: upload, `/internal/recordings`) |
 | DUY-32 | UC-SUM-06 | Xuất biên bản ra Markdown, DOCX, PDF | 5 | Chờ review | NEN-TASK-02 (task-service) |
 | DUY-33 | UC-ADM-05 | Xem thống kê sử dụng hệ thống | 5 | Chờ review | |
+| NAM-18 | UC-ADM-05 | Số cuộc họp tạo trong kỳ theo trạng thái | 5 | Đang làm | DUY-33 |
 
 Chi tiết phần việc của từng dòng ở cột "Phần việc cần làm" của file chia việc.
 
@@ -118,3 +119,4 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | 2026-12-20 | Duy | DUY-33 | `GET /admin/meetings/stats?period=` (`AdminMeetingController`, `MeetingStatsServiceImpl`). Làm theo `MeetingStats` của OpenAPI (`byCaptureMode`), không theo câu "số cuộc họp theo trạng thái" của UC-ADM-05. Cách đếm ghi trong OpenAPI. Tổng phút tính ở Java từ `startedAt`, `endedAt` để không dùng hàm ngày giờ riêng của MySQL |
 | 2026-12-20 | Duy | DUY-31, DUY-32, DUY-33 | Kiểm: `MeetingImportServiceImplTest` 7, `MinutesExportServiceImplTest` 8 (đọc lại chữ tiếng Việt từ DOCX và PDF), `MeetingStatsServiceImplTest` 2, `RecordingAndTaskClientTest` 3, `ImportExportStatsControllerTest` 7. `.\mvnw.cmd -pl meeting-service verify` qua 254 test. Chưa chạy với MySQL, Kafka, ai-service và task-service thật vì Docker Desktop đang tắt |
 | 2026-12-20 | Duy | DUY-31, DUY-32, DUY-33 | Mở PR #30 vào `main` |
+| 2026-12-22 | Nam | NAM-18 | Bổ sung byStatus cho GET /api/v1/admin/meetings/stats và OpenAPI. Đếm đủ 5 trạng thái theo createdAt, giữ meetingsHeld theo endedAt. Chạy `.\mvnw.cmd -o -pl meeting-service verify` qua 256 test, gồm kiểm thử hai biên thời gian trên MySQL 8.4 riêng (schema nam18_stats, đặt `NAM18_MYSQL_PORT` và `NAM18_MYSQL_PASSWORD`). |
