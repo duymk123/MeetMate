@@ -262,6 +262,18 @@ class RealtimeHubTest {
         assertThatThrownBy(() -> session.get(5, TimeUnit.SECONDS)).isInstanceOf(ExecutionException.class);
     }
 
+    /** Bản desktop đóng gói mở WebSocket từ file:// gửi "Origin: file://". */
+    @Test
+    void packagedDesktopOriginIsAccepted() throws Exception {
+        WebSocketHttpHeaders headers = new WebSocketHttpHeaders();
+        headers.setOrigin("file://");
+        StompHeaders connect = new StompHeaders();
+        connect.add("Authorization", "Bearer good");
+        StompSession session = client.connectAsync("ws://localhost:" + port + "/ws/realtime", headers, connect,
+                new StompSessionHandlerAdapter() {}).get(5, TimeUnit.SECONDS);
+        assertThat(session.isConnected()).isTrue();
+    }
+
     private CompletableFuture<StompSession> connect(String token) {
         return connect(token, errors);
     }

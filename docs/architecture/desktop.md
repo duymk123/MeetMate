@@ -65,7 +65,7 @@ Renderer gọi REST và mở WebSocket trực tiếp tới Gateway. Main không 
 | Mục | Giá trị |
 |---|---|
 | `webPreferences` | `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, `webSecurity: true`, `webviewTag: false` |
-| Nguồn giao diện | Bản build: `file://` từ thư mục app trong gói. Dev: dev server Vite `http://localhost:5173` |
+| Nguồn giao diện | Bản build: `file://` từ thư mục app trong gói. Dev: dev server Vite `http://localhost:5173`. Trang `file://` gửi `Origin: file://` khi mở WebSocket, không gửi `Origin` khi gọi REST (đo với Electron 45.7.0); tắt fuse `GrantFileProtocolExtraPrivileges` thì phải đo lại |
 | Điều hướng | `will-navigate` chặn mọi địa chỉ khác nguồn giao diện. `setWindowOpenHandler` trả `deny`; link `https:` mở bằng `shell.openExternal` sau khi kiểm scheme |
 | Quyền thiết bị | `session.setPermissionRequestHandler` chỉ cho `media` (mic, camera), `clipboard-sanitized-write` (ghi clipboard, ví dụ chép mã mời nhóm) và `display-capture` trong lượt cho phép thu âm hệ thống (dòng dưới), từ nguồn giao diện; từ chối mọi quyền khác, kể cả đọc clipboard |
 | `desktopCapturer` | Chỉ main gọi, trong `setDisplayMediaRequestHandler` (chỉ đăng ký trên Windows, `src/main/platform/win32/loopback.ts`). `capture:loopback-allow` mở một lượt 10 giây cho đúng một lần `getDisplayMedia`. Ngoài lượt, khác nguồn giao diện hoặc không xin audio thì main trả `null` (từ chối). Renderer chỉ gọi kênh này khi cuộc họp là `HOST_LOOPBACK` và máy này gửi audio |
@@ -177,7 +177,7 @@ api client (`src/renderer/lib/api/client.ts`) theo mục 17.2 COMMON-ARCHITECTUR
 | Base URL | `NEXT_PUBLIC_API_BASE_URL` | `import.meta.env.VITE_API_BASE_URL` |
 | Làm mới token | `POST /auth/refresh` có cookie | `window.meetmate.auth.accessToken()` qua IPC |
 | `credentials` | `include` | `omit`, không dùng cookie |
-| `X-Client-Version` | Không có | Main gửi trên `/auth/desktop/*`. Renderer chưa gửi: CORS của Gateway chưa cho header này, preflight sẽ bị chặn. Gửi khi Gateway thêm vào danh sách header (NEN-GW-04) |
+| `X-Client-Version` | Không có | Main gửi trên `/auth/desktop/*`. CORS của Gateway đã cho header này (NEN-GW-04), renderer chưa gửi |
 
 Route dùng React Router (C10), tổ chức theo `src/renderer/app/`. Các quy tắc còn lại của mục 17 giữ nguyên: `endpoints.ts` khớp OpenAPI, `adapters.ts`, hook TanStack Query, bảng lỗi theo `code`, `Idempotency-Key` sinh một lần cho mỗi thao tác.
 
@@ -225,7 +225,7 @@ flowchart LR
 | Tần số mẫu | `AudioContext` tạo ở 16 kHz, Chromium tự đổi tần số mẫu của mic và loopback. Worklet chỉ trộn về một kênh, đổi sang PCM 16 bit và cắt khung. Máy không dựng được context 16 kHz với các nguồn thì dùng tần số mặc định, worklet tự hạ mẫu |
 | Định dạng | Frame `ready` khác 16000 Hz, khác 1 kênh hoặc `maxFrameMs` dưới 200 thì desktop đóng kết nối, dừng với `PROTOCOL_MISMATCH`, không gửi khung nào |
 | `seq` | Đếm theo cuộc họp trong một lần mở app (cùng `clientSessionId`), bắt đầu từ 0. Vào lại cùng cuộc họp thì đếm tiếp |
-| `capturedAtMs` | Tính từ `startedAt` của cuộc họp theo đồng hồ máy cộng độ lệch với server. Độ lệch ước từ header `Date` của `POST /join` (`audio/clock.ts`, lệch dưới 1 giây coi là 0). CORS của Gateway chưa cho renderer đọc `Date`, nên tới lúc đó độ lệch là 0 (tin đồng hồ Windows). Khung thu trước `startedAt` bị bỏ |
+| `capturedAtMs` | Tính từ `startedAt` của cuộc họp theo đồng hồ máy cộng độ lệch với server. Độ lệch ước từ header `Date` của `POST /join` (`audio/clock.ts`, lệch dưới 1 giây coi là 0). CORS của Gateway cho renderer đọc `Date` từ NEN-GW-04; không đọc được thì độ lệch là 0 (tin đồng hồ Windows). Khung thu trước `startedAt` bị bỏ |
 | Ack | `ack` là cộng dồn: mọi khung có `seq` không lớn hơn `seq` của ack đã được lưu, desktop xóa khỏi bộ đệm |
 | Bộ đệm | Giữ khung chưa được ack, tối đa 60 giây (V09). Đầy thì bỏ khung cũ nhất và hiện "Mất một phần âm thanh" (UC-TRANS-01 A1) |
 | Nối lại | Mở lại `/ws/audio` với `resumeFromSeq` là `lastAckSeq + 1`, gửi lại khung trong bộ đệm có `seq` lớn hơn `lastAckSeq` của frame `ready`. Vào lại cùng cuộc họp thì `resumeFromSeq` là `seq` kế tiếp: khung chưa ack của lần trước đã bỏ khi rời phòng. Chờ giữa các lần như STOMP; mở được socket mà 10 giây không có `ready` thì mở lại |
@@ -346,7 +346,7 @@ src/
 | Model MediaPipe | File ở `desktop-app/resources/`, Vite chép vào `out/renderer/assets` cùng file WASM, không tải lúc chạy. Bản cài nặng thêm khoảng 15 MB |
 | Module native đọc cửa sổ | `koffi`, có sẵn bản dựng Node-API cho Windows x64 nên không build lại theo phiên bản Electron, máy dev không cần Visual Studio. `electron-builder` tự để `koffi.node` ở `app.asar.unpacked` |
 | Cập nhật | `electron-updater` với provider GitHub Releases của repo. Kiểm lúc khởi động và mỗi 6 giờ. Tải nền, hỏi người dùng cài khi không ở trong cuộc họp |
-| Phiên bản | SemVer, lấy từ `package.json`. Ghi vào header `X-Client-Version` để server log được. Hiện main đã gửi; renderer gửi khi CORS của Gateway cho phép (mục "Gọi REST") |
+| Phiên bản | SemVer, lấy từ `package.json`. Ghi vào header `X-Client-Version` để server log được. Hiện main đã gửi; renderer chưa gửi, CORS của Gateway đã cho phép (mục "Gọi REST") |
 
 Bản cập nhật chưa ký vẫn tải được nhưng `electron-updater` không kiểm được chữ ký. Khi nhóm có chứng chỉ, bật kiểm `publisherName`.
 
