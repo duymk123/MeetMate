@@ -1,8 +1,11 @@
 import type {
   AccessToken,
+  ForegroundSample,
+  IdleSample,
   LinkOpen,
   MeetmateAuthApi,
   MeetmateCaptureApi,
+  MeetmateFocusApi,
   MeetmateNotifyApi,
   MeetmateTrayApi,
   SessionEnded,
@@ -11,7 +14,7 @@ import { vi } from 'vitest'
 
 /**
  * `window.meetmate` giả cho test renderer: nhóm `auth` (mặc định chưa có phiên, đăng nhập được), `notify`, `tray`,
- * `capture` ghi lại lời gọi, `link` phát bằng `emitLinkOpen`.
+ * `capture` ghi lại lời gọi, `link` phát bằng `emitLinkOpen`, `focus` phát mẫu bằng `emitForeground`, `emitIdle`.
  */
 export function installFakeAuthBridge() {
   const refreshedListeners = new Set<(token: AccessToken) => void>()
@@ -52,8 +55,27 @@ export function installFakeAuthBridge() {
       }
     },
   }
+  const foregroundListeners = new Set<(sample: ForegroundSample) => void>()
+  const idleListeners = new Set<(sample: IdleSample) => void>()
+  const focus = {
+    start: vi.fn<MeetmateFocusApi['start']>(async () => ({ ok: true, value: { started: true } })),
+    stop: vi.fn<MeetmateFocusApi['stop']>(async () => undefined),
+    updateCatalog: vi.fn<MeetmateFocusApi['updateCatalog']>(async () => undefined),
+    onForeground: (listener: (sample: ForegroundSample) => void) => {
+      foregroundListeners.add(listener)
+      return () => {
+        foregroundListeners.delete(listener)
+      }
+    },
+    onIdle: (listener: (sample: IdleSample) => void) => {
+      idleListeners.add(listener)
+      return () => {
+        idleListeners.delete(listener)
+      }
+    },
+  } satisfies MeetmateFocusApi
   Object.defineProperty(window, 'meetmate', {
-    value: { auth: bridge, notify, tray, link, capture },
+    value: { auth: bridge, notify, tray, link, capture, focus },
     configurable: true,
   })
   return {
@@ -61,6 +83,9 @@ export function installFakeAuthBridge() {
     notify,
     tray,
     capture,
+    focus,
+    emitForeground: (sample: ForegroundSample) => foregroundListeners.forEach((listener) => listener(sample)),
+    emitIdle: (sample: IdleSample) => idleListeners.forEach((listener) => listener(sample)),
     emitTokenRefreshed: (token: AccessToken) => refreshedListeners.forEach((listener) => listener(token)),
     emitSessionEnded: (event: SessionEnded) => endedListeners.forEach((listener) => listener(event)),
     emitLinkOpen: (event: LinkOpen) => linkListeners.forEach((listener) => listener(event)),

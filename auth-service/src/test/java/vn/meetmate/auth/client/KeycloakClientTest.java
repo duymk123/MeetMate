@@ -185,6 +185,35 @@ class KeycloakClientTest {
     }
 
     @Test
+    void setEnabledSendsOnlyTheEnabledFlag() {
+        UUID user = UUID.fromString("22222222-2222-4222-8222-222222222222");
+        admin.expect(requestTo(ADMIN + "/users/" + user)).andExpect(method(HttpMethod.PUT))
+                .andExpect(content().json("{\"enabled\":false}", true)).andRespond(withNoContent());
+        admin.expect(requestTo(ADMIN + "/users/" + user)).andExpect(method(HttpMethod.PUT))
+                .andRespond(withServerError());
+        admin.expect(requestTo(ADMIN + "/users/" + user)).andExpect(method(HttpMethod.PUT))
+                .andRespond(withServerError());
+
+        keycloak.setEnabled(user, false);
+        assertThatThrownBy(() -> keycloak.setEnabled(user, true)).isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.IDENTITY_PROVIDER_UNAVAILABLE);
+        assertThatCode(() -> keycloak.setEnabledQuietly(user, true)).doesNotThrowAnyException();
+        admin.verify();
+    }
+
+    @Test
+    void realmRolesKeepOnlyUserAndAdmin() {
+        UUID user = UUID.fromString("22222222-2222-4222-8222-222222222222");
+        admin.expect(requestTo(ADMIN + "/users/" + user + "/role-mappings/realm")).andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess("""
+                        [{"id":"r1","name":"default-roles-meetmate"},{"id":"r2","name":"ADMIN"},
+                         {"id":"r3","name":"USER"}]""", MediaType.APPLICATION_JSON));
+
+        assertThat(keycloak.realmRoles(user)).containsExactly("USER", "ADMIN");
+        admin.verify();
+    }
+
+    @Test
     void deleteUserQuietlyNeverThrows() {
         UUID user = UUID.fromString("22222222-2222-4222-8222-222222222222");
         admin.expect(requestTo(ADMIN + "/users/" + user)).andExpect(method(HttpMethod.DELETE)).andRespond(withNoContent());

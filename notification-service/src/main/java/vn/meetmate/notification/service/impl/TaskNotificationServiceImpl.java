@@ -5,6 +5,7 @@ import org.springframework.transaction.annotation.Transactional;
 import vn.meetmate.notification.common.NotificationType;
 import vn.meetmate.notification.messaging.ProcessedEventClaimer;
 import vn.meetmate.notification.messaging.event.TaskAssigned;
+import vn.meetmate.notification.messaging.event.TaskDue;
 import vn.meetmate.notification.messaging.event.TaskStatusChanged;
 import vn.meetmate.notification.messaging.event.TasksSuggested;
 import vn.meetmate.notification.messaging.event.TasksUnassigned;
@@ -24,6 +25,7 @@ import java.util.stream.Collectors;
 import static vn.meetmate.notification.service.RecipientEmails.limit;
 import static vn.meetmate.notification.service.impl.MeetingNotificationServiceImpl.format;
 import static vn.meetmate.notification.service.impl.MeetingNotificationServiceImpl.meetingLink;
+import static vn.meetmate.notification.service.impl.MeetingNotificationServiceImpl.zone;
 import static vn.meetmate.notification.service.impl.MinutesNotificationServiceImpl.NOTICE_TEMPLATE;
 import static vn.meetmate.notification.service.impl.MinutesNotificationServiceImpl.noticeData;
 
@@ -31,6 +33,7 @@ import static vn.meetmate.notification.service.impl.MinutesNotificationServiceIm
  * Consumer tasks.suggested, tasks.unassigned, task.assigned, task.status-changed (MINH-23). Payload task-service không có
  * múi giờ nhóm nên hạn việc định dạng theo giờ Việt Nam và ghi rõ (README DB notification, mục "Giờ trong email").
  * Người thao tác không tự nhận thông báo về việc mình làm. Báo hủy việc dùng loại TASK_ASSIGNED, chỉ trong app.
+ * task.due-soon, task.overdue (MINH-32) có timezone của nhóm nên hạn định dạng theo múi giờ đó.
  */
 @Service
 public class TaskNotificationServiceImpl implements TaskNotificationService {
@@ -153,6 +156,47 @@ public class TaskNotificationServiceImpl implements TaskNotificationService {
                 // Các chuyển khác không tạo thông báo (docs/kafka/events.md).
             }
         }
+    }
+
+    @Override
+    @Transactional
+    public void dueSoon(TaskDue event) {
+        String due = format(event.dueAt(), zone(event.timezone()));
+        if (!claimer.claim(event)) return;
+        notifyDue(event, event.assigneeId(), NotificationType.TASK_DUE_SOON, "task-due-soon",
+                "Sắp đến hạn: " + event.title(),
+                "Việc \"" + event.title() + "\" bạn phụ trách đến hạn lúc " + due + ".", due, true);
+    }
+
+    @Override
+    @Transactional
+    public void overdue(TaskDue event) {
+        String due = format(event.dueAt(), zone(event.timezone()));
+        if (!claimer.claim(event)) return;
+        UUID assignee = event.assigneeId();
+        notifyDue(event, assignee, NotificationType.TASK_OVERDUE, "task-overdue", "Đã quá hạn: " + event.title(),
+                "Việc \"" + event.title() + "\" bạn phụ trách đã quá hạn (hạn " + due + ").", due, true);
+        // UC-TASK-07 bước 4: báo thêm chủ trì cuộc họp nguồn, không có thì người tạo việc; trùng người phụ trách thì bỏ.
+        UUID owner = event.meetingHostId() != null ? event.meetingHostId() : event.createdBy();
+        if (owner != null && !owner.equals(assignee)) {
+            notifyDue(event, owner, NotificationType.TASK_OVERDUE, "task-overdue", "Việc quá hạn: " + event.title(),
+                    "Việc \"" + event.title() + "\" đã quá hạn (hạn " + due + ") mà chưa hoàn thành.", due, false);
+        }
+    }
+
+    /** Thông báo trong app và email theo tùy chọn; assignee cho template biết người nhận là người phụ trách. */
+    private void notifyDue(TaskDue event, UUID userId, NotificationType type, String template, String title,
+                           String body, String due, boolean assignee) {
+        Instant now = clock.instant();
+        UUID id = writer.create(task(userId, type, title, body, event.taskId(), event.teamId(), event.meetingId(),
+                event.messageId()), now);
+        var data = new LinkedHashMap<String, Object>();
+        data.put("subject", limit(title, 200));
+        data.put("title", event.title());
+        data.put("dueAt", due);
+        data.put("assignee", assignee);
+        data.put("link", taskLink(event.taskId()));
+        recipients.enqueueIfEnabled(userId, type, id, template, data, event.messageId(), now);
     }
 
     private static NewNotification task(UUID userId, NotificationType type, String title, String body, UUID taskId,

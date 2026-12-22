@@ -245,6 +245,43 @@ public class KeycloakClient {
     }
 
     /**
+     * Bật hoặc tắt tài khoản (UC-ADM-01 bước 4, A1). PUT /users/{id} chỉ với trường enabled, các trường khác giữ nguyên.
+     * Tắt tài khoản không tự kết thúc phiên: gọi thêm {@link #logoutAllSessions}.
+     */
+    public void setEnabled(UUID userId, boolean enabled) {
+        admin("update-user", () -> admin.put().uri("/users/{userId}", userId).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("enabled", enabled)).retrieve().toBodilessEntity());
+    }
+
+    /** Như {@link #setEnabled}, bỏ qua lỗi: dùng để bù trừ khi ghi DB sau đó thất bại. */
+    public void setEnabledQuietly(UUID userId, boolean enabled) {
+        try {
+            setEnabled(userId, enabled);
+        } catch (BusinessException ignored) {
+            log.error("Keycloak user {} could not be set enabled={} after a failed database update", userId, enabled);
+        }
+    }
+
+    /** Realm role USER, ADMIN gán trực tiếp cho user; role khác (default-roles-...) bị bỏ. */
+    public List<String> realmRoles(UUID userId) {
+        RealmRole[] roles = admin("user-role-mappings", () -> admin.get()
+                .uri("/users/{userId}/role-mappings/realm", userId).retrieve().body(RealmRole[].class));
+        if (roles == null) {
+            return List.of();
+        }
+        List<String> names = new java.util.ArrayList<>();
+        for (String known : List.of("USER", "ADMIN")) {
+            for (RealmRole role : roles) {
+                if (known.equals(role.name())) {
+                    names.add(known);
+                    break;
+                }
+            }
+        }
+        return names;
+    }
+
+    /**
      * Họ tên tiếng Việt viết họ trước: từ cuối là firstName, phần còn lại là lastName. Bỏ ký tự Keycloak không nhận;
      * họ tên chỉ một từ thì dùng cho cả hai trường.
      */

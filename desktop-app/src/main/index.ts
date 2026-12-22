@@ -13,6 +13,7 @@ import {
   nativeImage,
   net,
   Notification,
+  powerMonitor,
   safeStorage,
   session,
   shell,
@@ -30,14 +31,19 @@ import { createLoopbackGate } from './capture/loopback-gate'
 import { deepLinkFromArgv } from './deep-link'
 import { registerAuthIpc } from './ipc/auth'
 import { registerCaptureIpc } from './ipc/capture'
+import { registerFocusIpc } from './ipc/focus'
 import { registerNotifyIpc } from './ipc/notify'
 import { createLinkRelay } from './link-relay'
+import { createCatalogStore } from './monitor/catalog-store'
+import { createFocusMonitor, type FocusMonitor } from './monitor/focus-monitor'
 import { createNotifier } from './notifications'
+import { loadForegroundReader } from './platform/win32/foreground-window'
 import { createLoopbackHandler } from './platform/win32/loopback'
 import { profileUserDataDir, resolveProfile } from './profile'
 import {
   devServerSource,
   fileSource,
+  isAllowedRequest,
   isAppOrigin,
   isAppUrl,
   isSafeExternalUrl,
@@ -74,6 +80,8 @@ let quitting = false
 const links = createLinkRelay((link) => mainWindow?.webContents.send(IPC.linkOpen, link))
 /** Lượt cho phép thu âm hệ thống ở HOST_LOOPBACK (capture:loopback-allow). */
 const loopbackGate = createLoopbackGate()
+/** Đọc cửa sổ đang mở và thời gian không thao tác cho giám sát tập trung (focus:start tới focus:stop). */
+let focusMonitor: FocusMonitor | null = null
 /** Giữ tham chiếu để icon khay không bị dọn rác. */
 let tray: Tray | null = null
 let unread = 0
@@ -108,13 +116,18 @@ function createMainWindow(): BrowserWindow {
     event.preventDefault()
     win.hide()
   })
+  // Trang nhận mẫu không còn thì ngừng đọc cửa sổ (BR-FOCUS-01).
+  const pageGone = (): void => {
+    links.pageGone()
+    focusMonitor?.stop()
+  }
   win.on('closed', () => {
     mainWindow = null
-    links.pageGone()
+    pageGone()
   })
   // Không dùng did-start-loading: sự kiện này phát cả khi đổi hash, sau đó không có did-finish-load.
-  win.webContents.on('did-navigate', () => links.pageGone())
-  win.webContents.on('render-process-gone', () => links.pageGone())
+  win.webContents.on('did-navigate', pageGone)
+  win.webContents.on('render-process-gone', pageGone)
   win.webContents.on('did-finish-load', () => links.pageLoaded())
   if (devServerUrl) void win.loadURL(devServerUrl)
   else void win.loadFile(rendererIndexPath)
@@ -149,6 +162,16 @@ function restrictPermissions(ses: Session): void {
   ses.setPermissionCheckHandler((_contents, permission, requestingOrigin) =>
     shouldGrantPermissionCheck(permission, requestingOrigin, rendererSource, loopbackGate.isOpen()),
   )
+}
+
+/** Chặn mọi yêu cầu mạng ngoài Gateway, MinIO và file của app, kể cả từ Web Worker mà CSP không áp dụng. */
+function restrictNetwork(ses: Session): void {
+  ses.webRequest.onBeforeRequest(({ url }, callback) => {
+    const allowed = isAllowedRequest(url, rendererSource, __MEETMATE_BACKEND_ORIGINS__)
+    // Không ghi URL: đường dẫn có thể chứa dữ liệu cuộc họp (P13).
+    if (!allowed) console.warn('[main] Chặn yêu cầu mạng ra ngoài Gateway, MinIO')
+    callback({ cancel: !allowed })
+  })
 }
 
 /** Thu âm hệ thống ở HOST_LOOPBACK (mục "Thu âm" của desktop.md). Ngoài Windows, getDisplayMedia bị từ chối. */
@@ -278,6 +301,28 @@ function startNotifications(): void {
   )
 }
 
+/** Tín hiệu S1, S4 của giám sát tập trung (UC-FOCUS-02 bước 3). Ngoài Windows chưa đọc được cửa sổ (C09). */
+function startFocusMonitor(): void {
+  const warn = (message: string): void => console.warn(`[focus] ${message}`)
+  const catalog = createCatalogStore(join(app.getPath('userData'), 'app-catalog.json'), warn)
+  const monitor = createFocusMonitor({
+    catalog,
+    loadReader: async () => (process.platform === 'win32' ? loadForegroundReader(process.pid) : null),
+    idleSeconds: () => powerMonitor.getSystemIdleTime(),
+    emitForeground: (sample) => mainWindow?.webContents.send(IPC.focusForeground, sample),
+    emitIdle: (sample) => mainWindow?.webContents.send(IPC.focusIdle, sample),
+    warn,
+  })
+  powerMonitor.on('lock-screen', () => monitor.setLocked(true))
+  powerMonitor.on('unlock-screen', () => monitor.setLocked(false))
+  registerFocusIpc(
+    ipcMain,
+    { start: monitor.start, stop: monitor.stop, updateCatalog: catalog.save, warn },
+    isTrustedSender,
+  )
+  focusMonitor = monitor
+}
+
 // C08: main giữ refresh token, chỉ gọi /auth/desktop/* của Gateway. Không ghi token ra log.
 function startAuth(): AuthManager {
   const manager = createAuthManager({
@@ -290,6 +335,7 @@ function startAuth(): AuthManager {
     onTokenRefreshed: (token) => broadcast(IPC.authTokenRefreshed, token),
     onSessionEnded: (reason) => {
       setUnread(0)
+      focusMonitor?.stop()
       broadcast(IPC.authSessionEnded, { reason })
     },
     onWarning: (message) => console.warn(`[auth] ${message}`),
@@ -329,9 +375,11 @@ if (!app.requestSingleInstanceLock()) {
   void app.whenReady().then(() => {
     if (app.isPackaged) Menu.setApplicationMenu(null)
     restrictPermissions(session.defaultSession)
+    restrictNetwork(session.defaultSession)
     startCapture(session.defaultSession)
     const auth = startAuth()
     startNotifications()
+    startFocusMonitor()
     startTray(auth)
     app.on('before-quit', () => auth.dispose())
     mainWindow = createMainWindow()

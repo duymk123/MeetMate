@@ -23,6 +23,8 @@ public enum NotificationType {
     /** Cả báo hủy việc cho người phụ trách (UC-TASK-05 A2), loại này chỉ trong app. */
     TASK_ASSIGNED(true),
     TASK_DONE(false),
+    TASK_DUE_SOON(true),
+    TASK_OVERDUE(true),
     FOCUS_REPORT_READY(false),
     FOCUS_DISPUTE_SUBMITTED(false),
     FOCUS_DISPUTE_RESOLVED(false);

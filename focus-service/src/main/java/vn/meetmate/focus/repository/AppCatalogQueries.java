@@ -31,6 +31,23 @@ public class AppCatalogQueries {
         this.json = json;
     }
 
+    /**
+     * Khóa dòng focus_settings global cho tới hết transaction. Mọi lần sửa danh mục lấy khóa này trước, nên hai admin
+     * sửa cùng lúc không cùng thêm một tên tiến trình vào hai mục, và phiên bản danh mục tăng đúng một lần mỗi lần sửa.
+     */
+    public void lockCatalog() {
+        if (jdbc.query("SELECT catalog_version FROM focus_settings WHERE config_key = 'global' FOR UPDATE", Map.of(),
+                (row, index) -> row.getInt(1)).isEmpty()) {
+            throw new IllegalStateException("focus_settings has no global row");
+        }
+    }
+
+    /** Tăng phiên bản danh mục; không đổi version của cấu hình ngưỡng. Gọi sau lockCatalog. */
+    public void bumpCatalogVersion() {
+        jdbc.update("UPDATE focus_settings SET catalog_version = catalog_version + 1 WHERE config_key = 'global'",
+                Map.of());
+    }
+
     public Optional<Integer> catalogVersion() {
         return jdbc.query("SELECT catalog_version FROM focus_settings WHERE config_key = 'global'", Map.of(),
                 (row, index) -> row.getInt(1)).stream().findFirst();

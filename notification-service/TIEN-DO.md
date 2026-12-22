@@ -45,9 +45,9 @@ Mã việc lấy theo file chia việc. Cột "Cần nền" là việc nền ph�
 | MINH-22 | UC-SUM-01 | Tự động tạo tóm tắt sau họp | 3 | Đã merge | |
 | MINH-23 | UC-TASK-02 | Duyệt công việc gợi ý | 3 | Đã merge | |
 | MINH-26 | UC-FOCUS-04 | Gửi cảnh báo khi vi phạm kéo dài, chủ trì thấy số người mất tập trung | 4 | Đã merge | |
-| MINH-32 | UC-TASK-07 | Nhắc hạn và báo quá hạn | 5 | Chưa bắt đầu | |
-| MINH-33 | UC-NOTI-02 | Nhận email lời mời họp, biên bản, nhắc hạn | 5 | Chưa bắt đầu | |
-| MINH-34 | UC-NOTI-03 | Cấu hình kênh nhận thông báo | 5 | Chưa bắt đầu | |
+| MINH-32 | UC-TASK-07 | Nhắc hạn và báo quá hạn | 5 | Chờ review | DUY-34 (task-service phát sự kiện) |
+| MINH-33 | UC-NOTI-02 | Nhận email lời mời họp, biên bản, nhắc hạn | 5 | Chờ review | |
+| MINH-34 | UC-NOTI-03 | Cấu hình kênh nhận thông báo | 5 | Chờ review | |
 
 Chi tiết phần việc của từng dòng ở cột "Phần việc cần làm" của file chia việc.
 
@@ -73,3 +73,7 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | 2026-12-20 | Duy | MINH-26 | Làm thay Minh trên `dev/duy`. `FocusEventsListener`: `focus.live-status` đẩy `FocusLiveStatusMessage` (chỉ `meetingId`, hai con số, `updatedAt`) lên `/topic/meetings/{id}/focus` sau commit, bỏ message có `sequence` không mới hơn bản đã đẩy (`FocusLiveSequences` giữ trong bộ nhớ, xóa khi `meeting.ended`, người dùng đồng ý); `focus.report-ready` báo chủ trì (link SCR-16) và từng người có cảnh báo kèm hạn giải trình (link `focus/me`), chủ trì có cảnh báo thì gộp một thông báo; `focus.warning-disputed` báo chủ trì kèm hạn xử lý; `focus.dispute-resolved` báo người giải trình theo `decision`. Hạn theo giờ Việt Nam. Bốn loại mặc định chỉ trong app, email qua `notification-notice` khi người dùng tự bật. Đã sửa desktop.md (bảng link), events.md (`focus.report-ready`), README DB. Kiểm: `FocusEventsConsumerTest` 5; `.\mvnw.cmd -pl notification-service verify` qua 72 test. Chưa chạy với Kafka thật vì Docker Desktop đang tắt |
 | 2026-12-20 | Duy | MINH-26 | Mở PR #29 vào `main` |
 | 2026-12-20 | Duy | MINH-26 | PR #29 đã merge vào `main` |
+| 2026-12-21 | Duy | MINH-32 | Làm thay Minh. `TaskEventsListener` nghe thêm `task.due-soon`, `task.overdue` (record `TaskDue`, `dueAt`, `assigneeId`, `timezone` bắt buộc, múi giờ sai vào DLQ). Thêm `TASK_DUE_SOON`, `TASK_OVERDUE` (email mặc định bật) vào `NotificationType`. due-soon: `TASK_DUE_SOON` cho người phụ trách. overdue: `TASK_OVERDUE` cho người phụ trách và cho chủ trì cuộc họp nguồn, không có thì người tạo việc; trùng người phụ trách thì chỉ một thông báo. Cả hai kèm email theo tùy chọn, template `task-due-soon`, `task-overdue` (câu khác nhau cho người phụ trách và chủ trì), hạn theo `timezone` của nhóm trong payload, link `meetmate://tasks/{id}`. Kiểm: `TaskEventsConsumerTest` thêm 3 test dùng `docs/kafka/samples/task.due-soon.json`, `task.overdue.json` (dedup, múi giờ khác, chủ trì hoặc người tạo, tắt email, payload sai). Chưa chạy với Kafka thật |
+| 2026-12-21 | Duy | MINH-33 | Làm thay Minh. Hàng đợi `email_deliveries`, thử lại 1, 2, 4, 8 phút rồi `FAILED` đã có từ MINH-13, giữ nguyên. Thêm dòng hướng dẫn cài MeetMate (UC-NOTI-02 bước 3) cho `meeting-cancelled`, `meeting-started`, `notification-notice`. `EmailTemplatesTest` dựng mọi template trong `templates/email` bằng SpEL như lúc chạy, cả nhánh true và false của cờ, kiểm có link và hướng dẫn cài. Chưa gửi thử qua Mailpit |
+| 2026-12-21 | Duy | MINH-34 | Làm thay Minh. `PreferenceController` `GET`, `PUT /api/v1/notifications/preferences`, `PreferenceServiceImpl`, `PreferenceQueries`. GET luôn đủ 19 loại; mặc định email theo `NotificationType.emailByDefault`, thông báo Windows bật cho mọi loại (người dùng đồng ý, đã ghi OpenAPI). PUT chỉ đổi loại có trong `items`, bằng mặc định thì xóa dòng; loại trùng, loại lạ, thiếu trường, tắt email `TEAM_INVITED` trả 400 `VALIDATION_ERROR`. Consumer đọc cùng bảng qua `RecipientEmails.wants`. Kiểm: `PreferenceApiTest` 3 test; `.\mvnw.cmd -pl notification-service verify` qua 80 test. Phần màn hình SCR-18 và việc desktop đọc `osNotification` thuộc desktop |
+| 2026-12-21 | Duy | MINH-32, MINH-33, MINH-34 | Mở PR #37 vào `main` |

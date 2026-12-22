@@ -345,12 +345,12 @@ paths:
       tags: [Admin]
       operationId: adminListUsers
       summary: Danh sách người dùng
-      description: 'Quyền: ADMIN.'
+      description: 'Quyền: ADMIN. `roles` của từng dòng đọc từ Keycloak (user_profiles không có cột role), nên Keycloak lỗi thì trả 503. Mặc định mới tạo trước.'
       x-use-cases: [UC-ADM-01]
       parameters:
         - name: q
           in: query
-          description: Tìm theo họ tên hoặc email
+          description: Tìm theo họ tên hoặc email, không phân biệt hoa thường, khớp một phần
           schema: { type: string, maxLength: 100 }
         - name: status
           in: query
@@ -364,15 +364,17 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AdminUserPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/IdpUnavailable' }
 
   /api/v1/admin/users/stats:
     get:
       tags: [Admin]
       operationId: adminUserStats
       summary: Thống kê người dùng
-      description: 'Quyền: ADMIN. Chỉ số đếm, không có danh tính.'
+      description: 'Quyền: ADMIN. Chỉ số đếm, không có danh tính. `totalUsers`: mọi hồ sơ; `newUsers`: hồ sơ tạo trong kỳ; `disabledUsers`: số tài khoản đang bị khóa lúc gọi. `period` sai trả 400 `VALIDATION_ERROR`.'
       x-use-cases: [UC-ADM-05]
       parameters:
         - $ref: '#/components/parameters/StatsPeriod'
@@ -412,7 +414,7 @@ paths:
       tags: [Admin]
       operationId: adminDisableUser
       summary: Khóa tài khoản, thu hồi mọi phiên
-      description: 'Quyền: ADMIN. Ghi nhật ký (BR-ADM-03).'
+      description: 'Quyền: ADMIN. Tắt tài khoản ở Keycloak, thu hồi mọi phiên, rồi lưu lý do, người khóa và ghi `admin_audit_logs` (BR-ADM-03). Người đã bị khóa: vẫn tắt lại ở Keycloak, trả 200 với lý do cũ, không ghi thêm nhật ký.'
       x-use-cases: [UC-ADM-01]
       requestBody:
         required: true
@@ -443,7 +445,7 @@ paths:
       tags: [Admin]
       operationId: adminEnableUser
       summary: Mở khóa tài khoản
-      description: 'Quyền: ADMIN.'
+      description: 'Quyền: ADMIN. Bật tài khoản ở Keycloak, xóa `disabledAt`, `disabledReason`, ghi `admin_audit_logs` `USER_ENABLED`. Người đang hoạt động: trả 200, không ghi nhật ký.'
       x-use-cases: [UC-ADM-01]
       responses:
         '200':

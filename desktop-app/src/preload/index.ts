@@ -2,7 +2,15 @@
 // Không lộ ipcRenderer hay module Node.js ra renderer (desktop.md, bảng "Process").
 
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import { IPC, type AccessToken, type LinkOpen, type MeetmateApi, type SessionEnded } from '../shared/ipc'
+import {
+  IPC,
+  type AccessToken,
+  type ForegroundSample,
+  type IdleSample,
+  type LinkOpen,
+  type MeetmateApi,
+  type SessionEnded,
+} from '../shared/ipc'
 
 /** Đăng ký nghe một sự kiện từ main, bỏ tham số event của Electron, trả hàm hủy. */
 function listen<T>(channel: string, listener: (payload: T) => void): () => void {
@@ -33,6 +41,13 @@ const api: MeetmateApi = {
   },
   capture: {
     allowLoopback: (params) => ipcRenderer.invoke(IPC.captureLoopbackAllow, params),
+  },
+  focus: {
+    start: (params) => ipcRenderer.invoke(IPC.focusStart, params),
+    stop: () => ipcRenderer.invoke(IPC.focusStop),
+    updateCatalog: (catalog) => ipcRenderer.invoke(IPC.catalogUpdate, catalog),
+    onForeground: (listener) => listen<ForegroundSample>(IPC.focusForeground, listener),
+    onIdle: (listener) => listen<IdleSample>(IPC.focusIdle, listener),
   },
 }
 

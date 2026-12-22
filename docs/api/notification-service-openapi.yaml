@@ -125,7 +125,7 @@ paths:
       tags: [Preferences]
       operationId: getPreferences
       summary: Kênh nhận theo từng loại
-      description: Loại chưa từng lưu trả giá trị mặc định ở bảng loại thông báo của 08-notification.md.
+      description: 'Luôn đủ mọi loại theo thứ tự của `NotificationType`. Loại chưa từng lưu trả mặc định: `email` theo cột "Email mặc định" ở bảng loại thông báo của 08-notification.md, `osNotification` là `true` cho mọi loại.'
       x-use-cases: [UC-NOTI-03]
       responses:
         '200':
@@ -138,7 +138,7 @@ paths:
       tags: [Preferences]
       operationId: updatePreferences
       summary: Lưu tùy chọn kênh nhận
-      description: 'Thông báo trong app luôn bật. Email `TEAM_INVITED` không tắt được: gửi `email: false` cho loại này trả `VALIDATION_ERROR`.'
+      description: 'Thông báo trong app luôn bật. Chỉ đổi các loại có trong `items`, loại khác giữ nguyên; giá trị bằng mặc định thì xóa dòng đã lưu. Response đủ mọi loại như GET. Email `TEAM_INVITED` không tắt được: gửi `email: false` cho loại này trả `VALIDATION_ERROR`. Một loại xuất hiện hai lần, loại lạ hoặc thiếu trường cũng trả `VALIDATION_ERROR`.'
       x-use-cases: [UC-NOTI-03]
       requestBody:
         required: true

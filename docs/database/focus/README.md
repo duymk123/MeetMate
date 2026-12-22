@@ -102,6 +102,9 @@ erDiagram
 | Giải trình khi chưa có dòng `focus_reports` | Từ chối với `INVALID_STATE`: hạn giải trình tính từ khi có báo cáo |
 | Hết `dispute_deadline` | Từ chối giải trình mới (`DISPUTE_WINDOW_CLOSED`) bằng cách so thời gian, không cần job |
 | Hết `review_deadline`, job chưa chạy | Vẫn cho xem. Xử lý giải trình trả `DISPUTE_REVIEW_CLOSED`. Chỉ trả `FOCUS_REPORT_EXPIRED` khi `purged_at` có giá trị |
+| Admin sửa ngưỡng, hạn giải trình (UC-ADM-03, UC-ADM-04) | Khóa dòng `focus_settings` (`FOR UPDATE`), so `version`, ghi `admin_audit_logs` `SETTINGS_UPDATED` trong cùng transaction. Entity không ánh xạ `catalog_version`, để lưu ngưỡng không ghi đè lần tăng phiên bản danh mục và sửa danh mục không đổi `version` của cấu hình. Gửi y nguyên thì không ghi gì |
+| Admin thêm, sửa, xóa mục danh mục (UC-ADM-03) | Khóa dòng `focus_settings` `global` trước (`SELECT ... FOR UPDATE`) để hai lần sửa cùng lúc không cùng thêm một tên tiến trình vào hai mục. Ghi `app_catalog_items`, tăng `catalog_version` bằng `catalog_version + 1`, ghi `admin_audit_logs` `CATALOG_ITEM_*`, cùng transaction. Xóa đặt `active = FALSE`; thêm lại khóa đã xóa thì bật lại dòng đó. Khóa sai dạng trả 404 trước khi tìm, vì collation không phân biệt hoa thường |
+| `admin_audit_logs.details` | `{"before": .., "after": ..}` chỉ gồm phần đã đổi; ngưỡng ghi theo `levels.MỨC.TÍN_HIỆU`. Thêm mục không có `before`, xóa mục không có `after` |
 | Hết `review_deadline` | Job tính `anonymous_summary` (bỏ cảnh báo `DISMISSED` và `DISPUTED` chưa xử lý), xóa cứng `focus_participant_reports`, `focus_self_pauses`, rồi `focus_sessions` (kéo theo cảnh báo và giải trình), đặt `purged_at` |
 
 ## Ánh xạ

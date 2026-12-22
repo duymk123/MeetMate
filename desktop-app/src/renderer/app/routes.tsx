@@ -1,4 +1,5 @@
 import { Navigate, type RouteObject } from 'react-router'
+import { AdminPage } from '@/app/admin/admin-page'
 import { ForgotPasswordPage } from '@/app/auth/forgot-password-page'
 import { LoginPage } from '@/app/auth/login-page'
 import { RegisterPage } from '@/app/auth/register-page'
@@ -8,7 +9,7 @@ import { MeetingFocusReportPage } from '@/app/focus/meeting-focus-report-page'
 import { MyFocusMeetingPage } from '@/app/focus/my-focus-meeting-page'
 import { MyFocusPage } from '@/app/focus/my-focus-page'
 import { ParticipantFocusPage } from '@/app/focus/participant-focus-page'
-import { GuestOnly, RequireAuth } from '@/app/guards'
+import { GuestOnly, RequireAuth, RequireRole } from '@/app/guards'
 import { AppLayout } from '@/app/layouts/app-layout'
 import { AuthLayout } from '@/app/layouts/auth-layout'
 import { RootLayout } from '@/app/layouts/root-layout'
@@ -58,6 +59,10 @@ export const routes: RouteObject[] = [
               { path: 'focus/me', element: <MyFocusPage /> },
               { path: 'focus/me/:meetingId', element: <MyFocusMeetingPage /> },
               { path: 'settings/profile', element: <ProfilePage /> },
+              {
+                element: <RequireRole role="ADMIN" />,
+                children: [{ path: 'admin', element: <AdminPage /> }], // SCR-19
+              },
             ],
           },
         ],

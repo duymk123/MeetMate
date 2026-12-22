@@ -1,27 +1,23 @@
+import type { ForegroundSample, IdleSample } from '@shared/ipc'
 import type { AppCategory, SignalType } from '@/lib/api/focus'
+import type { HeadPose } from '@/lib/focus/head-pose'
 
 // FocusEngine (mục "Tín hiệu", "Bộ đếm và ngưỡng" của focus-engine.md). Nhận đồng hồ và mẫu tín hiệu từ ngoài, trả
 // sự kiện; không đọc cửa sổ, camera, mic, không gọi API, không ghi log. Bên gọi chạy `tick` mỗi giây với mẫu mới nhất
 // của từng nguồn. Mọi mốc là epoch ms theo cùng một đồng hồ đã hiệu chỉnh.
 
-export type ForegroundSample = {
-  at: number
-  kind: 'MEETING' | 'ALLOWED' | 'RESTRICTED' | 'UNLISTED' | 'UNKNOWN'
-  category: AppCategory | null
-  itemKey: string | null
-}
-
-export type IdleSample = { at: number; idleSeconds: number }
-
-export type VisionSample = { at: number; facePresent: boolean; yaw: number; pitch: number }
+/** Kết quả nhận diện khuôn mặt trên khung hình camera mới nhất (lib/focus/camera.ts). */
+export type VisionSample = { at: number } & HeadPose
 
 /** Mẫu mới nhất của từng nguồn; `null` khi nguồn không chạy hoặc chưa có mẫu. */
 export type FocusSamples = {
   foreground: ForegroundSample | null
-  idle: IdleSample | null
+  idle: Pick<IdleSample, 'at' | 'idleSeconds'> | null
   vision: VisionSample | null
   /** Lần nói gần nhất; `null` khi chưa nói hoặc máy không thu mic. */
   lastSpeechAt: number | null
+  /** Máy đang thu mic. Không thu thì S4 chỉ dựa vào thao tác, độ tin cậy thấp hơn. */
+  micInUse: boolean
 }
 
 /** Phần bộ đếm cần trong `LockedPolicy` của OpenAPI focus-service. */
@@ -35,7 +31,7 @@ export type FocusEngineEvent =
   | { type: 'NUDGE'; signal: SignalType }
   /** Tín hiệu đã nhắc kết thúc: bỏ lời nhắc. */
   | { type: 'NUDGE_CLEARED'; signal: SignalType }
-  /** Tới ngưỡng cảnh báo (UC-FOCUS-04). `appCategory`, `catalogItemKey` chỉ có với S1. */
+  /** Tới ngưỡng cảnh báo (UC-FOCUS-04). `appCategory`, `catalogItemKey` chỉ có với S1. `confidence` từ 0 đến 1. */
   | {
       type: 'WARNING_RAISED'
       signal: SignalType
@@ -43,6 +39,7 @@ export type FocusEngineEvent =
       startedAt: number
       appCategory: AppCategory | null
       catalogItemKey: string | null
+      confidence: number
     }
   | { type: 'WARNING_ENDED'; signal: SignalType; clientEventId: string; endedAt: number }
 
@@ -78,7 +75,21 @@ type Counter = {
   clientEventId: string | null
   /** Lúc điều kiện bắt đầu sai; chưa đủ CLEAR_AFTER_MS thì lượt đếm còn giữ. */
   falseSince: number | null
+  /** Số nhịp của lượt đếm, và số nhịp điều kiện đúng. */
+  ticks: number
+  hits: number
 }
+
+/** Bảng "Độ tin cậy" của focus-engine.md. Giá trị khởi đầu, cần đo. */
+const CONFIDENCE = {
+  processName: 0.95,
+  windowTitle: 0.85,
+  idleWithMic: 0.6,
+  idleOnly: 0.4,
+}
+
+/** S2, S3: tỉ lệ nhịp mà khung hình khớp điều kiện trong lượt đếm. Làm tròn 2 chữ số. */
+const hitRatio = ({ hits, ticks }: Counter): number => Math.round((hits / ticks) * 100) / 100
 
 function fresh<T extends { at: number }>(sample: T | null, now: number): T | null {
   return sample && now - sample.at <= STALE_AFTER_MS ? sample : null
@@ -118,27 +129,34 @@ export function createFocusEngine(policy: FocusEnginePolicy, newEventId: () => s
     return events
   }
 
-  /** Một nhịp của một tín hiệu. `startAt`: mốc bắt đầu nếu nhịp này mở lượt đếm mới. */
+  /**
+   * Một nhịp của một tín hiệu. `startAt`: mốc bắt đầu nếu nhịp này mở lượt đếm mới. `confidence`: độ tin cậy nếu nhịp
+   * này tới ngưỡng cảnh báo, số cố định hoặc tính từ lượt đếm.
+   */
   function advance(
     signal: SignalType,
     active: boolean,
     startAt: number,
     now: number,
+    confidence: number | ((counter: Counter) => number),
     app: ForegroundSample | null = null,
   ): FocusEngineEvent[] {
     let counter = counters.get(signal)
     if (!active) {
       if (!counter) return []
+      counter.ticks += 1
       counter.falseSince ??= now
       return now - counter.falseSince >= CLEAR_AFTER_MS ? finish(signal, counter.falseSince) : []
     }
     const threshold = policy.thresholds[signal]
     if (!threshold) return []
     if (!counter) {
-      counter = { startedAt: startAt, nudgedAt: null, clientEventId: null, falseSince: null }
+      counter = { startedAt: startAt, nudgedAt: null, clientEventId: null, falseSince: null, ticks: 0, hits: 0 }
       counters.set(signal, counter)
     }
     counter.falseSince = null
+    counter.ticks += 1
+    counter.hits += 1
     if (counter.nudgedAt === null) {
       if (now - counter.startedAt < threshold.nudgeAfterSeconds * 1000) return []
       counter.nudgedAt = now
@@ -154,6 +172,7 @@ export function createFocusEngine(policy: FocusEnginePolicy, newEventId: () => s
         startedAt: counter.startedAt,
         appCategory: app?.category ?? null,
         catalogItemKey: app?.itemKey ?? null,
+        confidence: typeof confidence === 'number' ? confidence : confidence(counter),
       },
     ]
   }
@@ -171,18 +190,19 @@ export function createFocusEngine(policy: FocusEnginePolicy, newEventId: () => s
 
       const foreground = fresh(samples.foreground, now)
       const offApp = enabled(S1) && foreground?.kind === 'RESTRICTED'
-      events.push(...advance(S1, offApp, now, now, foreground))
+      const recognized = foreground?.matchedBy === 'PROCESS' ? CONFIDENCE.processName : CONFIDENCE.windowTitle
+      events.push(...advance(S1, offApp, now, now, recognized, foreground))
       if (offApp) offAppUntil = now
 
       const vision = fresh(samples.vision, now)
       const absent = enabled(S2) && vision !== null && !vision.facePresent
-      events.push(...advance(S2, absent, now, now))
+      events.push(...advance(S2, absent, now, now, hitRatio))
       const turnedAway =
         enabled(S3) &&
         vision !== null &&
         vision.facePresent &&
         (Math.abs(vision.yaw) > MAX_YAW_DEGREES || Math.abs(vision.pitch) > MAX_PITCH_DEGREES)
-      events.push(...advance(S3, turnedAway, now, now))
+      events.push(...advance(S3, turnedAway, now, now, hitRatio))
 
       const idle = fresh(samples.idle, now)
       const lastActivityAt = Math.min(
@@ -198,7 +218,9 @@ export function createFocusEngine(policy: FocusEnginePolicy, newEventId: () => s
       if (silent && lastActivityAt > silent.startedAt + ACTIVITY_JITTER_MS) events.push(...finish(S4, lastActivityAt))
       // Khoảng S1 đúng không tính vào S4, để tắt video xong không bị cảnh báo lần hai cho cùng khoảng đó.
       const silentSince = Math.max(lastActivityAt, runningSince, offAppUntil ?? -Infinity)
-      events.push(...advance(S4, enabled(S4) && idle !== null && !offApp, silentSince, now))
+      const inactive = enabled(S4) && idle !== null && !offApp
+      const sureness = samples.micInUse ? CONFIDENCE.idleWithMic : CONFIDENCE.idleOnly
+      events.push(...advance(S4, inactive, silentSince, now, sureness))
       return events
     },
 
