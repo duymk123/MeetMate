@@ -10,6 +10,7 @@ from app import ai_settings as store
 from app.ai_stats import usage
 from app.config import Settings, get_settings
 from app.errors import BusinessError
+from app.retention import reschedule
 from app.security import Actor, require_admin
 from app.summary.provider import ExternalApi
 
@@ -116,9 +117,12 @@ async def update_ai_settings(body: Update, request: Request, admin: Admin, setti
                                      if proposed[store.PREFIX[mode] + "_enabled"]))
     if any(not item["ok"] for item in results) and not body.confirmDespiteTestFailure:
         raise BusinessError(409, "LLM_TEST_FAILED", "Gọi thử LLM thất bại", testResults=results)
+    changed_days = current["audio_retention_days"] != body.audioRetentionDays
     try:
         async with sessions.begin() as db:
             saved = await store.save(db, admin, previous, proposed, body.version, results)
+            if changed_days:
+                await reschedule(db, body.audioRetentionDays)
             await store.audit(db, admin, "SETTINGS_UPDATED", dict(
                 before={field: current[field] for field in store.FIELDS}, after=proposed,
                 version=saved["version"], testResults=results, confirmed=body.confirmDespiteTestFailure))
@@ -126,4 +130,6 @@ async def update_ai_settings(body: Update, request: Request, admin: Admin, setti
         if exc.orig.args[0] == 1062:
             raise store.conflict() from None
         raise
+    if changed_days and hasattr(request.app.state, "retention_wakeup"):
+        request.app.state.retention_wakeup.set()
     return store.view(saved, settings, models, versions)

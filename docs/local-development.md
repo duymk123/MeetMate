@@ -338,6 +338,16 @@ Chạy `alembic upgrade head` trong `ai-service` trước khi chạy ứng dụn
 
 Để kiểm thử API, đặt `NAM16_TEST_DB_URL` trỏ tới MySQL riêng đã chạy `alembic upgrade head`, rồi chạy `python -m pytest -q tests/test_admin_ai.py` trong `ai-service`. Test dùng máy chủ HTTP cục bộ và dữ liệu giả, không cần khóa LLM thật.
 
+### Hạn lưu âm thanh ở SCR-19 (NAM-17)
+
+Mở **Quản trị → Lưu trữ → Âm thanh cuộc họp**. Mặc định là 7 ngày sau khi kết thúc họp. Admin chọn từ 0 đến 30 ngày. Khi giảm hạn, kiểm tra cảnh báo trước khi lưu. Mức 0 đợi job AI hoàn tất (`COMPLETED`). Nếu chọn 0 cho cuộc họp đã hoàn tất, audio đến hạn ngay khi lưu.
+
+Worker chạy trong ai-service lúc khởi động, khi lưu hạn mới, sau bước tạo kết quả và kiểm tra định kỳ mỗi 60 giây. Audio hết hạn bị chặn nghe lại ngay. Tăng thời hạn không khôi phục audio đã hết hạn. Worker xóa PCM, file nhập đã dùng và WAV nghe lại của cuộc họp. WAV tạo bởi phiên bản cũ tự hết hạn sau tối đa 5 phút.
+
+Tài khoản MinIO của ai-service cần quyền liệt kê, xóa object, đọc/ghi tag và lifecycle trên bucket audio. Quy tắc `meetmate-expired-audio` chỉ áp dụng cho object bị lỗi khi xóa đã gắn tag `meetmate-expired=true`. MinIO tính từ ngày tạo object nên worker vẫn trực tiếp xóa theo mốc của cuộc họp. Với mức 0, quy tắc dự phòng dùng 1 ngày. Nếu MinIO lỗi, worker thử lại ở lần dọn sau.
+
+Để kiểm tra bằng dữ liệu giả, đặt `DB_URL` và `NAM17_TEST_DB_URL` cùng trỏ tới MySQL riêng cho test. Đặt `NAM17_TEST_MINIO` bằng địa chỉ MinIO thử nghiệm cùng `MINIO_ACCESS_KEY` và `MINIO_SECRET_KEY` tương ứng. Trong `ai-service`, chạy `python -m alembic upgrade head` rồi `python -m pytest -q tests/test_retention.py`. Test tự tạo và dọn một bucket riêng.
+
 ### Kiểm thử độc lập
 
 Đặt `DB_URL` và `NAM08_TEST_DB_URL` trỏ tới cùng một MySQL **riêng cho test**, chạy `alembic upgrade head`, sau đó `python -m pytest -q tests/test_summary.py`. Muốn chạy thêm `tests/test_summary_kafka.py`, đặt `NAM08_TEST_KAFKA` trỏ tới broker thử nghiệm riêng cho phép tự tạo topic. Test dùng đúng tên topic và consumer group của ứng dụng, chạy worker và publisher trên toàn bộ DB thử nghiệm. Không trỏ vào dữ liệu hoặc broker dùng chung.

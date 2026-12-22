@@ -121,6 +121,11 @@ async def transition(db, job, status, reason=None):
         completed_at=IF(:target IN ('FAILED','COMPLETED'),UTC_TIMESTAMP(6),NULL)
         WHERE id=:id"""), dict(id=job["id"], target=status, seq=seq, reason=reason,
                               tries=attempts if reason else 0, stage=job["status"] if reason else None))
+    if status == "COMPLETED":
+        # Với hạn 0, meeting.ended để trống hạn cho tới khi xử lý xong.
+        await db.execute(text("""UPDATE meeting_contexts SET audio_expires_at=UTC_TIMESTAMP(6)
+            WHERE meeting_id=:m AND status='ENDED' AND audio_expires_at IS NULL
+            AND audio_purged_at IS NULL"""), {"m": job["meeting_id"]})
     if reason:
         await publish(db, job, topics.PROCESSING_FAILED, sequence=seq, hostId=job["host_id"],
                       stage=job["status"], reason=reason, attempts=attempts,
@@ -224,6 +229,9 @@ async def step(state, settings, job):
             await transition(db, job, "SUMMARIZING")
         else:
             await save_result(db, job, result)
+    # Đánh thức sau commit để worker thấy mốc vừa lưu, kể cả khi hoàn tất ở bước trích xuất.
+    if stage in ("SUMMARIZING", "EXTRACTING") and hasattr(state, "retention_wakeup"):
+        state.retention_wakeup.set()
 
 
 async def run_worker(state, settings):

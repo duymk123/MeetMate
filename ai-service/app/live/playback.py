@@ -62,7 +62,7 @@ def imported_pcm(objects, key, start, end):
         ], check=True, timeout=60, capture_output=True).stdout
 
 
-def clip(objects, segment, chunks, recording, deadline):
+def clip(objects, segment, chunks, recording, deadline, meeting_id=None):
     start, end = segment.start_ms, segment.end_ms
     try:
         pcm = (imported_pcm(objects, recording, start, end) if recording
@@ -81,7 +81,8 @@ def clip(objects, segment, chunks, recording, deadline):
             expires = min(expires, deadline.replace(tzinfo=timezone.utc, microsecond=0))
         if expires <= issued:
             raise BusinessError(410, "AUDIO_EXPIRED", "Audio đã hết hạn lưu", deletedAt=expires.isoformat())
-        key = f"{PREFIX}{int(expires.timestamp())}/{uuid4()}.wav"
+        folder = f"{PREFIX}{meeting_id}/" if meeting_id else PREFIX
+        key = f"{folder}{int(expires.timestamp())}/{uuid4()}.wav"
         objects.client.put_object(objects.bucket, key, buffer, size, content_type="audio/wav")
         url = objects.signer.presigned_get_object(objects.bucket, key, expires=expires-issued,
             request_date=issued, response_headers={"response-cache-control": "private, no-store"})
@@ -100,7 +101,8 @@ def purge_clips(objects):
     # Mốc hết hạn nằm trong tên object, kể cả khi tiến trình khởi động lại.
     now = int(datetime.now(timezone.utc).timestamp())
     for obj in objects.client.list_objects(objects.bucket, prefix=PREFIX, recursive=True):
-        stamp = obj.object_name.removeprefix(PREFIX).split("/", 1)[0]
+        # Đọc cả playback/<hạn>/... cũ và playback/<meetingId>/<hạn>/... mới.
+        stamp = obj.object_name.split("/")[-2]
         if stamp.isdecimal() and int(stamp) <= now:
             objects.client.remove_object(objects.bucket, obj.object_name)
 
