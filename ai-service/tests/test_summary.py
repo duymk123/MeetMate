@@ -17,7 +17,7 @@ from app.live.events import apply_event, envelope
 from app.live.speech import WordGroup
 from app.summary.jobs import claim, step
 from app.summary.prompts import verify, summarize
-from app.summary.provider import Failure, provider_for
+from app.summary.provider import Failure, LlmProvider, provider_for
 
 DOCS = Path(__file__).resolve().parents[2] / "docs"
 URL = os.getenv("NAM08_TEST_DB_URL")
@@ -53,6 +53,28 @@ def test_provider(monkeypatch):
     assert len(calls) == 2
     with pytest.raises(Failure, match="LLM_MODE_UNAVAILABLE"):
         provider_for("INTERNAL", SETTINGS, {"internal_enabled": False})
+
+
+def test_reasoning_model(monkeypatch):
+    """gpt-oss tính phần suy luận vào max_tokens, và Groq trả 400 khi JSON bị cắt giữa chừng."""
+    calls = []
+    replies = [httpx.Response(400, json={"error": {"code": "json_validate_failed"}}),
+               httpx.Response(200, json={"choices": [{"message": {"content": '{"ok":1}'}}]}),
+               httpx.Response(429, headers={"retry-after": "13.2"}, json={})]
+
+    async def post(self, url, **kwargs):
+        reply = replies[len(calls)]
+        calls.append(kwargs["json"])
+        reply.request = httpx.Request("POST", url)
+        return reply
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", post)
+    provider = LlmProvider("http://local.test/v1", "openai/gpt-oss-120b", SETTINGS)
+    assert asyncio.run(provider.generate("s", "u", {"required": ["ok"]})) == {"ok": 1}
+    assert [call["reasoning_effort"] for call in calls] == ["low", "low"]
+    with pytest.raises(Failure) as limited:
+        asyncio.run(provider.generate("s", "u", {}))
+    assert limited.value.transient and limited.value.retry_after == 14
 
 
 def test_long():
