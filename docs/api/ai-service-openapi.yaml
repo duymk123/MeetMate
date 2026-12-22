@@ -665,7 +665,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: '`PROCESSING_IN_PROGRESS`'
+          description: '`PROCESSING_IN_PROGRESS` hoặc `REPROCESS_LIMIT_REACHED` nếu đã đủ 5 lần (V11)'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }

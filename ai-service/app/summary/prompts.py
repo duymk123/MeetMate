@@ -18,6 +18,17 @@ def stamp(ms):
     return f"{minutes:02}:{seconds:02}"
 
 
+def speaker_name(row, names):
+    # UC-TRANS-04 A2: người nói sửa riêng trên đoạn được ưu tiên hơn ánh xạ của nhãn gốc.
+    if row.speaker_kind == "USER":
+        name = names.get(row.speaker_user_id)
+    elif row.speaker_kind == "GUEST":
+        name = clean(row.speaker_guest_name)
+    else:
+        name = names.get(row.assigned_user_id) or clean(row.guest_name)
+    return name or "Người nói " + (row.speaker_label or "SPEAKER_?")[8:]
+
+
 def prepare(job, rows):
     people = sorted(json.loads(job["participants"]), key=lambda p: p["userId"] != job["host_id"])
     users = {f"P{i}": p["userId"] for i, p in enumerate(people, 1)}
@@ -39,8 +50,7 @@ def prepare(job, rows):
         code = f"S{len(ids)+1:03}"
         ids[code] = row.id
         count += len(value.split())
-        name = names.get(row.speaker_user_id or row.assigned_user_id) or clean(row.speaker_guest_name or row.guest_name)
-        name = name or "Người nói " + (row.speaker_label or "SPEAKER_?")[8:]
+        name = speaker_name(row, names)
         lines.append((row.start_ms, row.end_ms, f"[{code}] [{stamp(row.start_ms)}] {name}: {value}"))
     if count < 50:
         raise Failure("INSUFFICIENT_CONTENT")
@@ -85,6 +95,32 @@ def verify(result, ids, users):
     return content, dropped, invalid
 
 
+def split_parts(lines, overlap, fits):
+    """Chia tại ranh giới đoạn, bảo đảm mỗi phần thêm ít nhất một đoạn mới."""
+    parts = []
+    start = done = 0
+    while done < len(lines):
+        # Tìm phần lớn nhất vừa ngữ cảnh, ưu tiên khoảng lặng ở 20% cuối.
+        lo, hi = start, len(lines)
+        while lo < hi:
+            mid = (lo + hi + 1) // 2
+            if fits(lines[start:mid]):
+                lo = mid
+            else:
+                hi = mid - 1
+        if lo <= done:
+            if start < done:
+                start = done
+                continue
+            raise Failure("LLM_UNAVAILABLE")
+        if lo < len(lines):
+            lo = max(range(max(done + 1, lo - (lo - start) // 5), lo + 1),
+                     key=lambda i: (lines[i][0] - lines[i-1][1], i))
+        parts.append(lines[start:lo])
+        start, done = max(start + 1, lo - overlap), lo
+    return parts
+
+
 async def summarize(provider, template, fields, lines):
     prompts = json.loads(template["content"])
     system, schema = prompts["system"], json.loads(template["output_schema"])
@@ -106,27 +142,8 @@ async def summarize(provider, template, fields, lines):
         return render("partial.user", transcript=transcript(part), partIndex=index, partCount=count,
                       partRange=stamp(part[0][0]) + "–" + stamp(part[-1][1]))
 
-    parts = []
-    start = done = 0
-    while done < len(lines):
-        # Tìm phần lớn nhất vừa ngữ cảnh, ưu tiên khoảng lặng ở 20% cuối.
-        lo, hi = start, len(lines)
-        while lo < hi:
-            mid = (lo + hi + 1) // 2
-            if provider.fits(system, chunk(lines[start:mid], len(lines), len(lines)), partial):
-                lo = mid
-            else:
-                hi = mid - 1
-        if lo <= done:
-            if start < done:
-                start = done
-                continue
-            raise Failure("LLM_UNAVAILABLE")
-        if lo < len(lines):
-            lo = max(range(max(done + 1, lo - (lo - start) // 5), lo + 1),
-                     key=lambda i: (lines[i][0] - lines[i-1][1], i))
-        parts.append(lines[start:lo])
-        start, done = max(start + 1, lo - provider.overlap), lo
+    parts = split_parts(lines, provider.overlap, lambda part:
+                        provider.fits(system, chunk(part, len(lines), len(lines)), partial))
 
     # Mã tồn tại ở cuộc họp nhưng không thuộc phần đã gửi cũng không phải bằng chứng.
     def restrict(output, allowed):

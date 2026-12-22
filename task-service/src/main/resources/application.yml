@@ -85,6 +85,7 @@ meetmate:
     # Không bao giờ thêm meetmate-auth-service: token người dùng cũng mang azp đó (C08).
     internal-clients:
       meetmate-meeting-service: SVC_MEETING
+      meetmate-ai-service: SVC_AI
   s2s:
     # Token client_credentials của task-service để gọi /internal/** của service khác.
     token-uri: ${KEYCLOAK_TOKEN_URI:http://localhost:8180/realms/meetmate/protocol/openid-connect/token}

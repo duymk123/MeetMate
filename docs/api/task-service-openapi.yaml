@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: MeetMate task-service API
-  version: 0.1.0
+  version: 0.2.0
   description: |
     Công việc, nguồn gốc từ phiên âm, lịch sử thay đổi, duyệt việc AI gợi ý.
     Máy trạng thái: SUGGESTED, OPEN, IN_PROGRESS, DONE, REJECTED, CANCELLED. Không có chuyển thẳng OPEN sang DONE. "Quá hạn" là trường suy ra (`overdue`), không lưu.
@@ -408,9 +408,15 @@ paths:
     get:
       tags: [Internal]
       operationId: internalListMeetingTasks
-      summary: Việc của một cuộc họp, cho bảng công việc trong biên bản xuất
-      description: Chỉ trả việc `OPEN`, `IN_PROGRESS`, `DONE`.
-      x-allowed-callers: [meeting-service]
+      summary: Việc đã xử lý của một cuộc họp
+      description: |
+        Dựa trên azp của token dịch vụ đã xác minh, không nhận tham số chọn quyền.
+        meeting-service nhận TaskSummary của OPEN, IN_PROGRESS, DONE để xuất biên bản.
+        ai-service chỉ nhận tiêu đề và trạng thái của OPEN, IN_PROGRESS, DONE, REJECTED,
+        CANCELLED để tránh trích xuất trùng. Không trả việc SUGGESTED.
+        Mảng rỗng nếu chưa có việc phù hợp. Sắp theo thời điểm tạo rồi id.
+      x-use-cases: [UC-SUM-04, UC-SUM-06, UC-TASK-01]
+      x-allowed-callers: [meeting-service, ai-service]
       security:
         - serviceJwt: []
       parameters:
@@ -425,7 +431,11 @@ paths:
             application/json:
               schema:
                 type: array
-                items: { $ref: '#/components/schemas/TaskSummary' }
+                items:
+                  oneOf:
+                    - $ref: '#/components/schemas/TaskSummary'
+                    - $ref: '#/components/schemas/ExtractionTask'
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
@@ -577,6 +587,14 @@ components:
         userId: { type: string, format: uuid }
         displayName: { type: string }
         avatarUrl: { type: string, format: uri, nullable: true }
+
+    ExtractionTask:
+      type: object
+      additionalProperties: false
+      required: [title, status]
+      properties:
+        title: { type: string, minLength: 3, maxLength: 200 }
+        status: { type: string, enum: [OPEN, IN_PROGRESS, DONE, REJECTED, CANCELLED] }
 
     TaskSummary:
       type: object

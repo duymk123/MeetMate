@@ -3,6 +3,7 @@ package vn.meetmate.task.service;
 import vn.meetmate.task.common.Actor;
 import vn.meetmate.task.common.Priority;
 import vn.meetmate.task.common.TaskStatus;
+import vn.meetmate.task.dto.response.ExtractionTaskResponse;
 import vn.meetmate.task.dto.response.TaskDetailResponse;
 import vn.meetmate.task.dto.response.TaskHistoryResponse;
 import vn.meetmate.task.dto.response.TaskPageResponse;
@@ -35,4 +36,7 @@ public interface TaskQueryService {
 
     /** Việc OPEN, IN_PROGRESS, DONE của một cuộc họp theo thứ tự tạo, cho biên bản xuất (NEN-TASK-02). */
     List<TaskSummaryResponse> meetingTasks(UUID meetingId);
+
+    /** UC-SUM-04 A1: giữ các việc đã xử lý, chỉ thay gợi ý chưa duyệt. */
+    List<ExtractionTaskResponse> extractionTasks(UUID meetingId);
 }

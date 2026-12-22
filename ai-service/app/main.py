@@ -10,7 +10,8 @@ import httpx
 from fastapi import FastAPI
 
 from app import errors
-from app.api import audio, health, search, transcripts
+from app.api import audio, health, reprocess, search, transcripts
+from app.clients.tasks import TaskClient
 from app.config import get_settings
 from app.api import recordings
 from app.recordings import RecordingStore
@@ -34,6 +35,7 @@ async def lifespan(app: FastAPI):
     publisher = OutboxPublisher(SessionLocal, settings.kafka_bootstrap_servers,
                                 settings.outbox_publish_interval_seconds)
     app.state.meetings = MeetingClient(settings)
+    app.state.tasks = TaskClient(settings, app.state.meetings.tokens)
     app.state.sessions = SessionLocal
     app.state.audio_store = AudioStore(SessionLocal, AudioObjects(settings))
     app.state.recordings = RecordingStore(app.state.audio_store.objects)
@@ -52,6 +54,7 @@ async def lifespan(app: FastAPI):
         await asyncio.gather(consumer, task, cleanup, worker, expired, return_exceptions=True)
         await app.state.teams.aclose()
         await app.state.meetings.http.aclose()
+        await app.state.tasks.http.aclose()
         await publisher.close()
         await engine.dispose()
 
@@ -66,3 +69,4 @@ app.include_router(audio.router)
 app.include_router(transcripts.router)
 app.include_router(recordings.router)
 app.include_router(search.router)
+app.include_router(reprocess.router)

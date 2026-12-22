@@ -2,6 +2,7 @@
 import asyncio
 import json
 import os
+from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 from uuid import uuid4
@@ -88,6 +89,8 @@ def test_job(case, monkeypatch):
         if case == "timeout":
             raise httpx.ReadTimeout("test")
         reply = "{}" if case == "bad_schema" else json.dumps(OUTPUT)
+        if kwargs["json"]["response_format"]["json_schema"]["name"] == "extraction":
+            reply = '{"items": []}'
         return httpx.Response(200, request=httpx.Request("POST", url),
                               json={"choices": [{"message": {"content": reply}}]})
 
@@ -100,7 +103,8 @@ async def check_job(case, calls):
     sessions = async_sessionmaker(engine)
     event = json.loads((DOCS / "kafka/samples/meeting.ended.json").read_text(encoding="utf8"))
     mid, segment = str(uuid4()), str(uuid4())
-    event.update(meetingId=mid, messageId=str(uuid4()), endReason="HOST_REMOVED")
+    event.update(meetingId=mid, messageId=str(uuid4()), endReason="HOST_REMOVED",
+                 endedAt=datetime.now(timezone.utc).isoformat())
     if case in ("import", "stt_error"):
         event.update(captureMode="IMPORT", recordingId=str(uuid4()), endReason="IMPORTED")
     if case == "room":
@@ -157,7 +161,7 @@ async def check_job(case, calls):
         async with sessions() as db:
             events = [json.loads(row.payload) for row in await db.execute(text(
                 "SELECT payload FROM outbox_events WHERE aggregate_id=:m ORDER BY created_at"), params)]
-            saved = await db.scalar(text("SELECT output FROM ai_results WHERE meeting_id=:m"), params)
+            saved = await db.scalar(text("SELECT output FROM ai_results WHERE meeting_id=:m AND kind='SUMMARY'"), params)
         seq = [e["sequence"] for e in events if "sequence" in e]
         assert seq == list(range(1, len(seq)+1))
         assert events[0]["status"] == "PENDING"
@@ -168,11 +172,14 @@ async def check_job(case, calls):
                 assert line.speaker_kind == ("LABEL" if case == "room" else "USER")
                 assert await db.scalar(text("SELECT transcribed FROM audio_chunks WHERE meeting_id=:m"), params)
         if case in ("ok", "import", "backlog", "room"):
-            assert events[-1]["status"] == "EXTRACTING"
-            assert events[-2]["eventType"] == "summary.generated"
-            assert events[-2]["content"] == json.loads(saved)
-            assert events[-2]["promptVersion"] == "summary-v1"
-            assert len(calls) == 1
+            assert events[-1]["status"] == "COMPLETED"
+            assert events[-2]["eventType"] == "actionitems.extracted"
+            assert events[-2]["items"] == [] and not events[-2]["replaceSuggested"]
+            assert events[-3]["status"] == "EXTRACTING"
+            assert events[-4]["eventType"] == "summary.generated"
+            assert events[-4]["content"] == json.loads(saved)
+            assert events[-4]["promptVersion"] == "summary-v1"
+            assert len(calls) == 2
             prompt = calls[0]["messages"][1]["content"]
             assert prompt.count("</phien_am>") == 1 and "Chốt deadline demo" in prompt
             if case == "ok":
