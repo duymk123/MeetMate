@@ -9,6 +9,7 @@ import vn.meetmate.notification.messaging.event.MeetingEnded;
 import vn.meetmate.notification.messaging.event.MeetingPauseChanged;
 import vn.meetmate.notification.messaging.event.ParticipantJoined;
 import vn.meetmate.notification.messaging.event.ParticipantLeft;
+import vn.meetmate.notification.messaging.event.ParticipantMediaChanged;
 import vn.meetmate.notification.realtime.FocusLiveSequences;
 import vn.meetmate.notification.realtime.MeetingAccessRevoker;
 import vn.meetmate.notification.realtime.MeetingStateMessage;
@@ -18,7 +19,7 @@ import java.util.List;
 
 /**
  * Ánh xạ sự kiện vòng đời sang MeetingStateMessage (notification-service-openapi.yaml): paused, resumed, ended là
- * STATUS_CHANGED kèm offsetMs; participant.* là PARTICIPANT_JOINED, PARTICIPANT_LEFT kèm userId và trạng thái cuộc
+ * STATUS_CHANGED kèm offsetMs; participant.* là PARTICIPANT_JOINED, PARTICIPANT_LEFT, PARTICIPANT_MEDIA_CHANGED kèm userId và trạng thái cuộc
  * họp. Không theo dõi meetingVersion: message chỉ là gợi ý làm mới, desktop gọi REST để lấy trạng thái đúng.
  */
 @Service
@@ -71,6 +72,13 @@ public class MeetingStateServiceImpl implements MeetingStateService {
         // Thu hồi trước khi đẩy: chính message PARTICIPANT_LEFT tới người bị bỏ sẽ thành ERROR FORBIDDEN.
         if (event.removed()) access.revoke(event.meetingId(), List.of(event.userId()));
         push(event, MeetingStateMessage.participant(event.meetingId(), MeetingStateMessage.PARTICIPANT_LEFT,
+                event.userId(), event.meetingStatus(), event.occurredAt()));
+    }
+
+    @Override
+    @Transactional
+    public void participantMediaChanged(ParticipantMediaChanged event) {
+        push(event, MeetingStateMessage.participant(event.meetingId(), MeetingStateMessage.PARTICIPANT_MEDIA_CHANGED,
                 event.userId(), event.meetingStatus(), event.occurredAt()));
     }
 

@@ -73,6 +73,7 @@ Topic có dấu (mới) phát sinh khi viết tài liệu này, đã thêm vào 
 | [`meeting.ended`](#meetingended) | meeting | ai, focus, notification | `meetingId` |
 | [`participant.joined`](#participantjoined) | meeting | notification | `meetingId` |
 | [`participant.left`](#participantleft) | meeting | ai, focus, notification | `meetingId` |
+| [`participant.media-changed`](#participantmedia-changed) (mới) | meeting | notification | `meetingId` |
 | [`minutes.published`](#minutespublished) | meeting | notification | `meetingId` |
 | [`transcript.segment-finalized`](#transcriptsegment-finalized) | ai | notification | `meetingId` |
 | [`processing.progressed`](#processingprogressed) (mới) | ai | meeting, notification | `meetingId` |
@@ -613,6 +614,35 @@ Trường dùng chung `participants[]` trong `meeting.started` và `meeting.ende
   "meetingId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
   "userId": "33333333-3333-4333-8333-333333333333",
   "reason": "CONNECTION_TIMEOUT",
+  "meetingStatus": "LIVE"
+}
+```
+
+### participant.media-changed
+
+| Mục | Nội dung |
+|---|---|
+| Producer | meeting-service, UC-MEET-05 A6 |
+| Consumer | notification-service: đẩy `/topic/meetings/{id}/state` kind `PARTICIPANT_MEDIA_CHANGED`; desktop tải lại danh sách người |
+| Điều kiện phát | Heartbeat của người đang `JOINED` mang `micOn` hoặc `cameraOn` khác bản đang lưu. Vào, rời phòng làm cả hai về `false` thì không phát, `participant.joined`, `participant.left` đã đủ |
+
+| Trường | Kiểu | Bắt buộc | Mô tả |
+|---|---|---|---|
+| `meetingId` | UUID | Có | |
+| `userId` | UUID | Có | |
+| `micOn` | boolean | Có | MeetMate đang gửi audio từ máy người đó |
+| `cameraOn` | boolean | Có | MeetMate đang mở camera để giám sát. Không cho biết người đó có đang mất tập trung không (C06) |
+| `meetingStatus` | enum | Có | `SCHEDULED`, `LIVE`, `PAUSED` |
+
+```json
+{
+  "messageId": "00000000-0000-4000-8000-000000000331",
+  "eventType": "participant.media-changed",
+  "occurredAt": "2026-12-15T03:05:00Z",
+  "meetingId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+  "userId": "22222222-2222-4222-8222-222222222222",
+  "micOn": false,
+  "cameraOn": true,
   "meetingStatus": "LIVE"
 }
 ```

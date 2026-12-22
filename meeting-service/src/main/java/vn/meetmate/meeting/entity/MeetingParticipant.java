@@ -63,6 +63,14 @@ public class MeetingParticipant extends BaseEntity {
     @Column(name = "sends_audio", nullable = false)
     private boolean sendsAudio = true;
 
+    /** MeetMate đang gửi audio từ máy người này (UC-MEET-05 A6). Chỉ có nghĩa khi JOINED; vào phòng thì về false. */
+    @Column(name = "mic_on", nullable = false)
+    private boolean micOn;
+
+    /** MeetMate đang mở camera trên máy người này để giám sát. Chỉ có nghĩa khi JOINED. */
+    @Column(name = "camera_on", nullable = false)
+    private boolean cameraOn;
+
     @Column(name = "first_joined_at")
     private Instant firstJoinedAt;
 

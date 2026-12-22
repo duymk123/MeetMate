@@ -22,7 +22,7 @@ topics=(
   team.member-invited team.member-joined team.member-removed
   meeting.scheduled meeting.updated meeting.cancelled
   meeting.started meeting.paused meeting.resumed meeting.ended
-  participant.joined participant.left minutes.published
+  participant.joined participant.left participant.media-changed minutes.published
   processing.progressed summary.generated actionitems.extracted processing.failed
   tasks.suggested tasks.unassigned task.assigned task.status-changed task.due-soon task.overdue
   focus.report-ready focus.warning-disputed focus.dispute-resolved

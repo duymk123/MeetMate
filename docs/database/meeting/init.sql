@@ -92,6 +92,8 @@ CREATE TABLE meeting_participants (
   role VARCHAR(12) NOT NULL,                  -- HOST, PARTICIPANT
   status VARCHAR(10) NOT NULL DEFAULT 'INVITED',
   sends_audio BOOLEAN NOT NULL DEFAULT TRUE,  -- theo capture_mode: HOST_LOOPBACK, ROOM chỉ một máy gửi
+  mic_on BOOLEAN NOT NULL DEFAULT FALSE,      -- mic, camera của MeetMate đang bật (UC-MEET-05 A6), vào phòng thì về FALSE
+  camera_on BOOLEAN NOT NULL DEFAULT FALSE,
   first_joined_at DATETIME(6) NULL,
   last_joined_at DATETIME(6) NULL,
   last_heartbeat_at DATETIME(6) NULL,         -- quá 2 phút thì scheduler chuyển LEFT (UC-MEET-05 A4)

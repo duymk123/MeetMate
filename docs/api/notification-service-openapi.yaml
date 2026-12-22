@@ -289,7 +289,7 @@ components:
         meetingId: { type: string, format: uuid }
         kind:
           type: string
-          enum: [STATUS_CHANGED, POLICY_UPDATED, PARTICIPANT_JOINED, PARTICIPANT_LEFT, PROCESSING_CHANGED, MINUTES_CHANGED]
+          enum: [STATUS_CHANGED, POLICY_UPDATED, PARTICIPANT_JOINED, PARTICIPANT_LEFT, PARTICIPANT_MEDIA_CHANGED, PROCESSING_CHANGED, MINUTES_CHANGED]
         status:
           type: string
           enum: [SCHEDULED, LIVE, PAUSED, ENDED, CANCELLED]

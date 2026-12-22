@@ -14,6 +14,7 @@ import vn.meetmate.notification.messaging.event.MeetingStarted;
 import vn.meetmate.notification.messaging.event.MeetingUpdated;
 import vn.meetmate.notification.messaging.event.ParticipantJoined;
 import vn.meetmate.notification.messaging.event.ParticipantLeft;
+import vn.meetmate.notification.messaging.event.ParticipantMediaChanged;
 import vn.meetmate.notification.service.MeetingNotificationService;
 import vn.meetmate.notification.service.MeetingStateService;
 
@@ -40,7 +41,8 @@ public class MeetingEventsListener {
     @KafkaListener(id = "meeting-events",
             topics = {KafkaTopics.MEETING_SCHEDULED, KafkaTopics.MEETING_UPDATED, KafkaTopics.MEETING_CANCELLED,
                     KafkaTopics.MEETING_STARTED, KafkaTopics.MEETING_PAUSED, KafkaTopics.MEETING_RESUMED,
-                    KafkaTopics.MEETING_ENDED, KafkaTopics.PARTICIPANT_JOINED, KafkaTopics.PARTICIPANT_LEFT},
+                    KafkaTopics.MEETING_ENDED, KafkaTopics.PARTICIPANT_JOINED, KafkaTopics.PARTICIPANT_LEFT,
+                    KafkaTopics.PARTICIPANT_MEDIA_CHANGED},
             autoStartup = "${meetmate.kafka.listener-auto-startup:true}")
     public void onMessage(ConsumerRecord<String, String> record) {
         BusinessEvent event = switch (record.topic()) {
@@ -88,6 +90,11 @@ public class MeetingEventsListener {
                 var left = decode(record, ParticipantLeft.class);
                 states.participantLeft(left);
                 yield left;
+            }
+            case KafkaTopics.PARTICIPANT_MEDIA_CHANGED -> {
+                var media = decode(record, ParticipantMediaChanged.class);
+                states.participantMediaChanged(media);
+                yield media;
             }
             default -> throw new InvalidEventException("Unexpected topic");
         };

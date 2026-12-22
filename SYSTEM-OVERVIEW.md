@@ -430,7 +430,7 @@ Các quy tắc UI ở mục 17.5 COMMON-ARCHITECTURE giữ nguyên: không hardc
 | api-gateway | Java WebFlux | Không | | | |
 | auth-service | Java | Hồ sơ người dùng | Keycloak | `user.registered` | |
 | team-service | Java | Nhóm, thành viên, lời mời, chính sách nhóm | auth (tra hồ sơ) | `team.member-invited`, `team.member-joined`, `team.member-removed` | |
-| meeting-service | Java | Cuộc họp, người tham gia, đồng ý, chương trình, đánh dấu, biên bản | team | `meeting.scheduled`, `meeting.updated`, `meeting.cancelled`, `meeting.started`, `meeting.paused`, `meeting.resumed`, `meeting.ended`, `participant.joined`, `participant.left`, `minutes.published` | `processing.progressed`, `summary.generated`, `processing.failed`, `team.member-removed` |
+| meeting-service | Java | Cuộc họp, người tham gia, đồng ý, chương trình, đánh dấu, biên bản | team | `meeting.scheduled`, `meeting.updated`, `meeting.cancelled`, `meeting.started`, `meeting.paused`, `meeting.resumed`, `meeting.ended`, `participant.joined`, `participant.left`, `participant.media-changed`, `minutes.published` | `processing.progressed`, `summary.generated`, `processing.failed`, `team.member-removed` |
 | task-service | Java | Công việc, nguồn gốc, lịch sử | team, meeting | `tasks.suggested`, `tasks.unassigned`, `task.assigned`, `task.status-changed`, `task.due-soon`, `task.overdue` | `actionitems.extracted`, `team.member-removed` |
 | focus-service | Java | Chính sách giám sát cuộc họp, phiên giám sát, cảnh báo, giải trình, báo cáo | meeting, team | `focus.live-status`, `focus.report-ready`, `focus.warning-disputed`, `focus.dispute-resolved` | `meeting.started`, `participant.left`, `meeting.ended` |
 | notification-service | Java | Thông báo, tùy chọn thông báo, template email | meeting (kiểm quyền subscribe) | | gần như mọi topic ở trên |
@@ -506,6 +506,7 @@ Mọi lời gọi theo mục 7.3 và 12.4 COMMON-ARCHITECTURE: token `client_cre
 | `meeting.ended` | meeting | ai, focus, notification | `meetingId` |
 | `participant.joined` | meeting | notification | `meetingId` |
 | `participant.left` | meeting | ai, focus, notification | `meetingId` |
+| `participant.media-changed` | meeting | notification | `meetingId` |
 | `transcript.segment-finalized` | ai | notification | `meetingId` |
 | `summary.generated` | ai | meeting, notification | `meetingId` |
 | `actionitems.extracted` | ai | task | `meetingId` |

@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import vn.meetmate.meeting.common.Actor;
 import vn.meetmate.meeting.dto.request.ConsentRequest;
+import vn.meetmate.meeting.dto.request.HeartbeatRequest;
 import vn.meetmate.meeting.dto.response.ConsentResponse;
 import vn.meetmate.meeting.dto.response.JoinResultResponse;
 import vn.meetmate.meeting.dto.response.MeetingTermsResponse;
@@ -67,12 +68,14 @@ public class ParticipantController {
 
     /**
      * POST /api/v1/meetings/{meetingId}/heartbeat
-     * Mục đích: Desktop báo còn trong phòng, mỗi heartbeatIntervalSeconds khi JOINED (UC-MEET-05 A4).
-     * Lỗi: 409 INVALID_STATE khi cuộc họp đã kết thúc hoặc người gọi không JOINED.
+     * Mục đích: Desktop báo còn trong phòng, mỗi heartbeatIntervalSeconds khi JOINED (UC-MEET-05 A4), và gửi
+     * ngay khi bật, tắt mic hoặc camera của MeetMate (A6). Không có body thì giữ trạng thái mic, camera đang lưu.
+     * Lỗi: 400 VALIDATION_ERROR; 409 INVALID_STATE khi cuộc họp đã kết thúc hoặc người gọi không JOINED.
      */
     @PostMapping("/heartbeat")
-    public ResponseEntity<Void> heartbeat(@AuthenticationPrincipal Actor actor, @PathVariable UUID meetingId) {
-        participationService.heartbeat(actor, meetingId);
+    public ResponseEntity<Void> heartbeat(@AuthenticationPrincipal Actor actor, @PathVariable UUID meetingId,
+                                          @Valid @RequestBody(required = false) HeartbeatRequest request) {
+        participationService.heartbeat(actor, meetingId, request);
         return ResponseEntity.noContent().build();
     }
 
