@@ -41,6 +41,8 @@ export const LLM_MODE_LABELS: Record<LlmMode, string> = { EXTERNAL_API: 'LLM bê
 export const adminAiKeys = { settings: ['admin', 'ai', 'settings'] as const }
 
 const settingsErrors: ErrorMessages = {
+  STT_MODEL_NOT_INSTALLED: 'Model STT chưa được cài. Hãy tải lại danh sách.',
+  PROMPT_VERSION_NOT_FOUND: 'Phiên bản prompt không còn khả dụng. Hãy tải lại danh sách.',
   CONCURRENT_UPDATE: 'Cấu hình AI vừa được người khác đổi. Đã tải lại bản mới, hãy sửa lại.',
   LLM_TEST_FAILED: 'Gọi thử chế độ LLM đang bật bị lỗi nên chưa lưu.',
 }
@@ -73,6 +75,11 @@ export function failedLlmTests(error: unknown): { mode: LlmMode; errorCode?: str
 }
 
 export const adminAiApi = {
+  test: (mode: LlmMode) => api<LlmTestResult>('/admin/ai/settings/test', { method: 'POST', body: { mode } }),
+  modeCounts: async () => {
+    const stats = await api<{ llmModeCounts?: Record<LlmMode, number> }>('/admin/teams/stats')
+    return stats.llmModeCounts
+  },
   settings: () => api<AiSettings>('/admin/ai/settings'),
   /** ai-service gọi thử mọi chế độ LLM đang bật trước khi lưu, kể cả khi chỉ đổi số ngày lưu audio. */
   saveSettings: (body: UpdateAiSettings) =>

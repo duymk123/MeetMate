@@ -9,6 +9,7 @@ from uuid import UUID, uuid4
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.ai_settings import for_job
 from app.messaging import outbox, topics
 from app.summary.backfill import transcribe, persist
 from app.summary.prompts import prepare, summarize, verify
@@ -63,6 +64,7 @@ async def claim(sessions, meeting_id=None):
         context = (await db.execute(text("""SELECT host_id,title,timezone,started_at,capture_mode,
             recording_id,participants,agenda,bookmarks,transcript_purged_at FROM meeting_contexts
             WHERE meeting_id=:meeting_id"""), job)).mappings().one()
+        job["ai_config"] = await for_job(db, row["started_at"])
         return job | dict(context)
 
 
@@ -98,7 +100,7 @@ async def generate(state, settings, job):
         rows = (await db.execute(text("""SELECT s.*,l.assigned_user_id,l.guest_name FROM transcript_segments s
             LEFT JOIN speaker_labels l ON s.meeting_id=l.meeting_id AND l.label=s.speaker_label
             WHERE s.meeting_id=:meeting_id AND s.status='FINAL' ORDER BY s.start_ms,s.id"""), job)).all()
-        config = (await db.execute(text("SELECT * FROM ai_settings WHERE config_key='global'"))).mappings().first()
+        config = job["ai_config"]
         version = config["summary_prompt_version"] if config else "summary-v1"
         template = (await db.execute(text("""SELECT * FROM prompt_templates
             WHERE prompt_version=:v AND kind='SUMMARY'"""), {"v": version})).mappings().first()

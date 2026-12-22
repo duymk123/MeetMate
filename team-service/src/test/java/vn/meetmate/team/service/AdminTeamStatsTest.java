@@ -66,6 +66,8 @@ class AdminTeamStatsTest {
                 .andExpect(jsonPath("$.period").value("30d"))
                 .andExpect(jsonPath("$.totalTeams").value(0))
                 .andExpect(jsonPath("$.newTeams").value(0))
+                .andExpect(jsonPath("$.llmModeCounts.EXTERNAL_API").value(0))
+                .andExpect(jsonPath("$.llmModeCounts.INTERNAL").value(0))
                 .andExpect(jsonPath("$.averageMembers").value(0.0));
     }
 
@@ -74,6 +76,7 @@ class AdminTeamStatsTest {
         UUID first = create();
         create();
         UUID old = create();
+        db.update("UPDATE team_settings SET llm_mode = 'INTERNAL' WHERE team_id = ?", old.toString());
         addMember(first);
         addMember(first);
         // Nhóm tạo từ lâu vẫn tính vào tổng và trung bình, không tính vào newTeams.
@@ -84,6 +87,8 @@ class AdminTeamStatsTest {
                 .andExpect(jsonPath("$.period").value("7d"))
                 .andExpect(jsonPath("$.totalTeams").value(3))
                 .andExpect(jsonPath("$.newTeams").value(2))
+                .andExpect(jsonPath("$.llmModeCounts.EXTERNAL_API").value(2))
+                .andExpect(jsonPath("$.llmModeCounts.INTERNAL").value(1))
                 .andExpect(jsonPath("$.averageMembers").value(1.7))
                 // Chỉ số đếm, không có tên nhóm (BR-ADM-01).
                 .andExpect(jsonPath("$.name").doesNotExist());

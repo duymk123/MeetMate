@@ -38,7 +38,7 @@ class Transcriber:
     async def _preview(self, chunks):
         try:
             async with self.engine.slot:
-                words = await asyncio.to_thread(self.engine.recognize, chunks, None, True)
+                words = await asyncio.to_thread(self.engine.recognize, chunks, None, True, self.stream.stt_model)
             if words and not self.closed and self.turn.chunks and chunks[0] == self.turn.chunks[0]:
                 await self.send({"type": "partial", "startMs": chunks[0].start,
                                  "text": " ".join(w.text for w in words)})
@@ -66,7 +66,7 @@ class Transcriber:
                     if speech:
                         async with self.engine.slot:
                             voices = self.room.voices if self.room else None
-                            words = await asyncio.to_thread(self.engine.recognize, chunks, voices, False)
+                            words = await asyncio.to_thread(self.engine.recognize, chunks, voices, False, self.stream.stt_model)
                     await save_segments(self.sessions, self.stream, chunks, words, self.room.labels if self.room else {})
                 if self.queue.empty() and not self.backfill:
                     await self._status(False)

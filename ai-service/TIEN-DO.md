@@ -68,7 +68,7 @@ Mã việc lấy theo file chia việc. Cột "Cần nền" là việc nền ph�
 | NAM-13 | UC-TRANS-04 | Sửa lỗi phiên âm, gán tên người nói | 5 | Đang làm | NEN-MEET-02 |
 | NAM-14 | UC-MEET-10 | Nhập file ghi âm có sẵn để xử lý | 5 | Chờ review | NEN-AI-03 (phần lưu audio) |
 | NAM-15 | UC-SUM-07 | Hỏi đáp về nội dung cuộc họp dựa trên phiên âm | 5 | Chưa bắt đầu | NEN-AI-03 |
-| NAM-16 | UC-ADM-02 | Cấu hình AI | 5 | Chưa bắt đầu | NEN-AI-03 |
+| NAM-16 | UC-ADM-02 | Cấu hình AI | 5 | Đang làm | NEN-AI-03 |
 | NAM-17 | UC-ADM-04 | Cấu hình thời gian lưu dữ liệu | 5 | Chưa bắt đầu | |
 | NAM-18 | UC-ADM-05 | Xem thống kê sử dụng hệ thống | 5 | Chưa bắt đầu | |
 
@@ -92,3 +92,4 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | 2026-12-22 | Nam | NAM-14 | UC-MEET-10 mở phiên, xem phần đã nhận, ghi đè từng phần 8 MiB, ghép và kiểm âm thanh V08, dọn phiên sau 24 giờ, tra cứu nội bộ cho meeting-service. Worker IMPORT đọc từng phút PCM, giữ chung nhãn giọng. `alembic upgrade head` và `python -m pytest -q` qua 47 test với MySQL, Kafka và MinIO riêng (bitnamilegacy/minio). Kiểm WAV, MP3, M4A, WebM, sự kiện meeting.ended và lưu đoạn IMPORT. Thử Whisper small int8 trên CPU với `docs/ai/audio/vi/1.wav` và hai lượt nói giả lập. Chưa có HF_TOKEN và model pyannote để kiểm tách giọng thật. Test dùng phản hồi team-service và sự kiện meeting-service giả. |
 | 2026-12-22 | Nam | NAM-14 | PR #42 đồng bộ main 08130b3. Tách vị trí đăng ký API nhập ghi âm để giữ cả router tạo lại tóm tắt. Kiểm tra bản ghép cục bộ các PR #42–#45 bằng `python -m pytest -q` qua 99 test với MySQL, Kafka và MinIO riêng. |
 | 2026-12-22 | Nam | NAM-13 | UC-TRANS-04. PATCH sửa nội dung hoặc người nói từng đoạn, lưu lịch sử. PUT gán người tham gia hoặc khách theo nhãn. Kiểm chủ trì, hạn lưu, version và tên khi tìm kiếm. Chạy `python -m alembic upgrade head`, `python -m pytest -q -rs` trên MySQL riêng với `NAM13_TEST_DB_URL` (47 qua, gồm 12 test NAM-13, bỏ qua 3 test cần WAV, S3 hoặc Kafka). Thử thêm FastAPI qua ASGI với meeting-service Java qua HTTP, MySQL 8.4 và Keycloak giả lập. Thành viên sửa bị 403, chủ trì gán tên và sửa được, thành viên đọc lại đúng. |
+| 2026-12-22 | Nam | NAM-16 | Thêm API quản trị cấu hình và gọi thử LLM, kiểm ADMIN, model STT đã cài, loại prompt, version và xác nhận khi LLM lỗi. Ghi nhật ký thay đổi, giữ cấu hình cho job đã bắt đầu, cấp danh sách chế độ cho desktop và team-service. Chạy `alembic upgrade head` và `python -m pytest -q -x` qua 49 test với MySQL, MinIO, Kafka và Whisper small trên CPU. Hai test âm thanh từng lỗi khi chạy lại, đã qua ở lượt cuối. Kiểm tra LLM bằng HTTP cục bộ và giả lập, chưa thử nhà cung cấp thật hoặc qua Gateway thật. |

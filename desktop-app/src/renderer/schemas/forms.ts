@@ -66,3 +66,35 @@ export const disputeWindowsSchema = z.object({
   reviewWindowDays: wholeDays(DISPUTE_WINDOW_DAYS),
 })
 export type DisputeWindowsValues = z.infer<typeof disputeWindowsSchema>
+
+// SCR-19. Khóa API do môi trường của ai-service cung cấp.
+export const aiSettingsSchema = z.object({
+  externalEnabled: z.boolean(),
+  provider: z.string().trim().max(30),
+  externalModel: z.string().trim().max(100, 'Tên model tối đa 100 ký tự.'),
+  internalEnabled: z.boolean(),
+  baseUrl: z.string().trim().max(300, 'Địa chỉ tối đa 300 ký tự.'),
+  internalModel: z.string().trim().max(100, 'Tên model tối đa 100 ký tự.'),
+  sttModel: z.string().min(1, 'Chọn model STT đã cài.'),
+  summary: z.string().min(1, 'Chọn phiên bản prompt tóm tắt.'),
+  extraction: z.string().min(1, 'Chọn phiên bản prompt trích xuất.'),
+}).superRefine((values, ctx) => {
+  const issue = (field: keyof typeof values, message: string) =>
+    ctx.addIssue({ code: 'custom', path: [field], message })
+  if (values.externalEnabled) {
+    if (!values.provider) issue('provider', 'Chọn nhà cung cấp.')
+    if (!values.externalModel) issue('externalModel', 'Nhập tên model bên ngoài.')
+  }
+  if (values.internalEnabled && !values.internalModel) issue('internalModel', 'Nhập tên model nội bộ.')
+  if (values.internalEnabled || values.baseUrl) {
+    try {
+      const url = new URL(values.baseUrl)
+      if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
+        throw new Error()
+      }
+    } catch {
+      issue('baseUrl', 'Nhập địa chỉ HTTP hoặc HTTPS, không kèm khóa, mật khẩu hoặc tham số.')
+    }
+  }
+})
+export type AiSettingsValues = z.infer<typeof aiSettingsSchema>

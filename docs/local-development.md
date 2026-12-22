@@ -328,6 +328,14 @@ Chạy `alembic upgrade head` trong `ai-service` trước khi chạy ứng dụn
 - Đặt `LLM_CONTEXT_TOKENS` theo giới hạn ngữ cảnh nhỏ nhất của các model đã bật (mặc định 16384). `LLM_OUTPUT_TOKENS` dành cho đầu ra (2048). `SUMMARY_CHUNK_OVERLAP_SEGMENTS` là số đoạn lặp giữa hai phần (2).
 - Sau `meeting.ended`, worker đợi 5 giây để chốt âm thanh cuối. SCR-08 tải tiến độ mỗi 5 giây tới khi hoàn tất hoặc thất bại. Sau `summary.generated` job chờ bước `EXTRACTING` của NAM-09.
 
+### Cấu hình AI ở SCR-19 (NAM-16)
+
+Đăng nhập bằng tài khoản ADMIN, mở **Quản trị → AI**. Trước lần lưu đầu tiên, ai-service dùng các biến môi trường ở trên. Danh sách STT chỉ gồm model đã có trong thư mục cục bộ hoặc bộ nhớ đệm của faster-whisper mà tiến trình ai-service đọc được. Với Docker, kiểm tra model trong container.
+
+**Gọi thử** kiểm tra chế độ đã lưu bằng dữ liệu mẫu. **Lưu cấu hình AI** kiểm tra từng chế độ đang bật bằng giá trị mới. Khi tắt một chế độ, desktop cần bản team-service có `llmModeCounts` để cảnh báo số nhóm bị ảnh hưởng. Job đang xử lý giữ cấu hình lúc bắt đầu.
+
+Để kiểm thử API, đặt `NAM16_TEST_DB_URL` trỏ tới MySQL riêng đã chạy `alembic upgrade head`, rồi chạy `python -m pytest -q tests/test_admin_ai.py` trong `ai-service`. Test dùng máy chủ HTTP cục bộ và dữ liệu giả, không cần khóa LLM thật.
+
 ### Kiểm thử độc lập
 
 Đặt `DB_URL` và `NAM08_TEST_DB_URL` trỏ tới cùng một MySQL **riêng cho test**, chạy `alembic upgrade head`, sau đó `python -m pytest -q tests/test_summary.py`. Muốn chạy thêm `tests/test_summary_kafka.py`, đặt `NAM08_TEST_KAFKA` trỏ tới broker thử nghiệm riêng cho phép tự tạo topic. Test dùng đúng tên topic và consumer group của ứng dụng, chạy worker và publisher trên toàn bộ DB thử nghiệm. Không trỏ vào dữ liệu hoặc broker dùng chung.

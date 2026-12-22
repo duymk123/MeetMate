@@ -93,6 +93,7 @@ Mã việc lấy theo file chia việc.
 | NAM-14 | UC-MEET-10 | Nhập file ghi âm trên SCR-20 | 5 | Chờ review | NEN-DESK-01, NEN-DESK-02, DUY-31 |
 | NAM-08 | UC-SUM-01 | Tiến độ xử lý sau họp và lý do lỗi tại SCR-08 | 3 | Đang làm | NAM-08 (ai-service), DUY-14, DUY-15 |
 | TRUONG-07 | UC-FOCUS-03 | Nhắc riêng người đang làm việc riêng | 4 | Đã merge | NEN-DESK-01 |
+| NAM-16 | UC-ADM-02 | Cấu hình AI ở SCR-19 | 5 | Đang làm | NEN-DESK-01, NEN-DESK-02, NAM-16 (ai-service và team-service) |
 
 Màn hình của use case khác do người phụ trách use case đó làm, đều cần NEN-DESK-01 và NEN-DESK-02.
 
@@ -134,3 +135,4 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | 2026-12-22 | Nam | NAM-14 | SCR-20 mở từ nhóm hoặc chi tiết cuộc họp. Hai kênh Electron `file:pick-recording` và `file:read-part` chỉ đọc file đã chọn. Kiểm đồng ý, hiển thị tiến độ, tiếp tục tải phần thiếu sau khi mở lại và dọn phiên hết hạn. Gọi `POST /meetings/imports` với Idempotency-Key, giữ nguyên API của Duy. Kiểm bằng `npm --prefix desktop-app run lint`, `npm --prefix desktop-app run build`, `npm --prefix desktop-app test -- --maxWorkers=4` (520 test qua). Test giao diện dùng Gateway giả, chưa chạy qua Electron và meeting-service thật cùng lúc. |
 | 2026-12-22 | Nam | NAM-14 | PR #42 đồng bộ main 08130b3. Giữ chức năng sửa phiên âm SCR-12 khi tích hợp nhập ghi âm SCR-20. Kiểm tra bản ghép cục bộ các PR #42–#45 bằng `npm run lint`, `npm run build` và `npm test -- --maxWorkers=2` qua 544 test. |
 | 2026-12-22 | Nam | NAM-13 | SCR-12 cho chủ trì sửa riêng từng đoạn, nghe mẫu và gán tên theo nhãn. Hiện Đã sửa, xử lý xung đột, làm mới tìm kiếm và gợi ý tạo lại khi biên bản còn nháp. Chạy `npm --prefix desktop-app test -- --maxWorkers=4` (520 qua), `npm --prefix desktop-app run lint` và `npm --prefix desktop-app run build` thành công. Test giao diện dùng REST giả lập, chưa chạy xuyên suốt Electron qua Gateway. |
+| 2026-12-22 | Nam | NAM-16 | Thêm tab AI cho ADMIN ở SCR-19. Gọi thử cấu hình đã lưu, chọn LLM, STT và prompt, giữ thời hạn audio, cảnh báo theo số nhóm đang dùng, xác nhận nếu LLM lỗi và tải lại khi xung đột phiên bản. Chạy `npm run lint`, `npm run build` (gồm typecheck) và `npm test -- --maxWorkers=2` qua 524 test, gồm 8 test tab AI với Gateway giả theo OpenAPI. |
