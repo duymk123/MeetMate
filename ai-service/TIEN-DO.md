@@ -67,7 +67,7 @@ Mã việc lấy theo file chia việc. Cột "Cần nền" là việc nền ph�
 | NAM-10 | UC-SUM-04 | Tạo lại tóm tắt | 3 | Chưa bắt đầu | NEN-AI-03 |
 | NAM-13 | UC-TRANS-04 | Sửa lỗi phiên âm, gán tên người nói | 5 | Đang làm | NEN-MEET-02 |
 | NAM-14 | UC-MEET-10 | Nhập file ghi âm có sẵn để xử lý | 5 | Chưa bắt đầu | NEN-AI-03 (phần lưu audio) |
-| NAM-15 | UC-SUM-07 | Hỏi đáp về nội dung cuộc họp dựa trên phiên âm | 5 | Đang làm | NEN-AI-03, NEN-MEET-02 |
+| NAM-15 | UC-SUM-07 | Hỏi đáp về nội dung cuộc họp dựa trên phiên âm | 5 | Chờ review | NEN-AI-03, NEN-MEET-02 |
 | NAM-16 | UC-ADM-02 | Cấu hình AI | 5 | Chưa bắt đầu | NEN-AI-03 |
 | NAM-17 | UC-ADM-04 | Cấu hình thời gian lưu dữ liệu | 5 | Chưa bắt đầu | |
 | NAM-18 | UC-ADM-05 | Xem thống kê sử dụng hệ thống | 5 | Chưa bắt đầu | |
@@ -91,3 +91,4 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | 2026-12-20 | Nam | NAM-08, NEN-AI-03 | Tạo job từ meeting.ended, phiên âm bù, xử lý luồng trộn và file nhập, prompt v1, LLM theo chế độ đã chụp, chia phần, kiểm bằng chứng, outbox. Sau tóm tắt chuyển EXTRACTING chờ NAM-09. Chạy `alembic upgrade head` và `python -m pytest -q --ignore=tests/test_summary_kafka.py` trên MySQL riêng (35 qua, bỏ qua 2 test audio). `python -m pytest -q tests/test_summary_kafka.py` qua trên Kafka và MySQL riêng. HTTP LLM, STT và đọc audio trong test mới dùng giả lập. Chưa thử với meeting-service và notification-service thật. |
 | 2026-12-22 | Nam | NAM-13 | UC-TRANS-04. PATCH sửa nội dung hoặc người nói từng đoạn, lưu lịch sử. PUT gán người tham gia hoặc khách theo nhãn. Kiểm chủ trì, hạn lưu, version và tên khi tìm kiếm. Chạy `python -m alembic upgrade head`, `python -m pytest -q -rs` trên MySQL riêng với `NAM13_TEST_DB_URL` (47 qua, gồm 12 test NAM-13, bỏ qua 3 test cần WAV, S3 hoặc Kafka). Thử thêm FastAPI qua ASGI với meeting-service Java qua HTTP, MySQL 8.4 và Keycloak giả lập. Thành viên sửa bị 403, chủ trì gán tên và sửa được, thành viên đọc lại đúng. |
 | 2026-12-22 | Nam | NAM-15 | UC-SUM-07 kiểm quyền và trạng thái ENDED, tìm đoạn FINAL bằng FULLTEXT ngram kèm ngữ cảnh (mặc định 12 đoạn), kiểm nguồn theo qa-v1. V15 chỉ lưu bộ đếm theo ngày của nhóm và hoàn lượt khi LLM_UNAVAILABLE. Kiểm `alembic upgrade head`, `alembic downgrade -1`, nâng lại, `docker compose config --quiet` và `python -m pytest -q` (44 test qua, có NAM15_TEST_DB_URL, MySQL, Kafka và MinIO riêng). Đã thử bộ sprint-3 và hai yêu cầu tranh lượt cuối. Mô phỏng phản hồi LLM và meeting-service, chưa chạy toàn luồng qua Gateway thật. |
+| 2026-12-22 | Nam | NAM-15 | PR #44 đồng bộ main 08130b3. Giữ kiểm quyền xem và sửa của NAM-13, tách vị trí đăng ký API hỏi đáp khỏi tab AI. Kiểm tra bản ghép cục bộ các PR #42–#45 bằng `python -m pytest -q` qua 99 test với MySQL, Kafka và MinIO riêng. |
