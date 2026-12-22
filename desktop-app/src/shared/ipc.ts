@@ -35,6 +35,8 @@ export const IPC = {
   notifyShow: 'notify:show',
   trayUnread: 'tray:unread',
   linkOpen: 'link:open',
+  pickRecording: 'file:pick-recording',
+  readPart: 'file:read-part',
   captureLoopbackAllow: 'capture:loopback-allow',
   focusStart: 'focus:start',
   focusStop: 'focus:stop',
@@ -164,7 +166,15 @@ export interface MeetmateFocusApi {
 }
 
 /** Các hàm preload công bố ở `window.meetmate`. Renderer không có cách nào khác để nói chuyện với main. */
+export type RecordingFile = { fileId: string; name: string; sizeBytes: number }
+
+export interface MeetmateFileApi {
+  pickRecording(): Promise<IpcResult<RecordingFile | null>>
+  readPart(params: import('./ipc-schemas').ReadPartParams): Promise<IpcResult<ArrayBuffer>>
+}
+
 export interface MeetmateApi {
+  file: MeetmateFileApi
   auth: MeetmateAuthApi
   notify: MeetmateNotifyApi
   tray: MeetmateTrayApi

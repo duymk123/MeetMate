@@ -20,7 +20,8 @@ class WordGroup:
 
 class Voices:
     """Ghép embedding giữa các cửa sổ bằng cosine. Chỉ giữ trong RAM của luồng."""
-    def __init__(self):
+    def __init__(self, *, allow_silence=False):
+        self.allow_silence = allow_silence
         self.centers = []
 
     def match(self, embeddings):
@@ -94,6 +95,9 @@ class SpeechEngine:
                 self.diarizer = pipeline
             annotation, vectors = self.diarizer({"waveform": torch.from_numpy(waveform[None, :]),
                                                  "sample_rate": 16000}, return_embeddings=True)
+            if voices.allow_silence and not annotation.labels():
+                # File nhập có thể chứa cả một cửa sổ im lặng.
+                return []
             matches = voices.match(vectors)
             labels = {label: matches[i] for i, label in enumerate(annotation.labels())}
             turns = [(turn.start, turn.end, labels[label]) for turn, _, label in annotation.itertracks(yield_label=True)]

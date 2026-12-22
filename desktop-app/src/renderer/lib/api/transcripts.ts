@@ -23,6 +23,7 @@ type Page = {
 }
 
 type Meeting = {
+  teamId?: string
   myRole: 'HOST' | 'PARTICIPANT'
   myStatus?: string
   invitees?: Participant[]

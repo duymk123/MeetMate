@@ -39,6 +39,10 @@ const api: MeetmateApi = {
   link: {
     onOpen: (listener) => listen<LinkOpen>(IPC.linkOpen, listener),
   },
+  file: {
+    pickRecording: () => ipcRenderer.invoke(IPC.pickRecording),
+    readPart: (params) => ipcRenderer.invoke(IPC.readPart, params),
+  },
   capture: {
     allowLoopback: (params) => ipcRenderer.invoke(IPC.captureLoopbackAllow, params),
   },

@@ -151,7 +151,7 @@ async def check_job(case, calls):
                 new = await claim(sessions, mid)
                 await step(state, SETTINGS, job)
                 job = new
-            with (patch("app.summary.backfill.imported_pcm", return_value=bytes(32000)),
+            with (patch("app.summary.backfill.pcm_batches", side_effect=lambda *_: (bytes(32000) for _ in range(1))),
                   patch("app.summary.backfill.live_pcm", return_value=bytes(32000))):
                 await step(state, SETTINGS, job)
         async with sessions() as db:

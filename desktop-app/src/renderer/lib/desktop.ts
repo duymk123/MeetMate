@@ -29,3 +29,9 @@ export function captureBridge(): MeetmateCaptureApi | undefined {
 export function focusBridge(): MeetmateFocusApi | undefined {
   return window.meetmate?.focus
 }
+
+export function fileBridge() {
+  const bridge = window.meetmate?.file
+  if (!bridge) throw new Error('Hãy mở ứng dụng MeetMate trên máy tính để chọn file.')
+  return bridge
+}
