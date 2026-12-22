@@ -91,7 +91,8 @@
         "profile",
         "email",
         "web-origins",
-        "acr"
+        "acr",
+        "kc-admin-api"
       ],
       "optionalClientScopes": [
         "offline_access"
