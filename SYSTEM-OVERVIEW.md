@@ -104,6 +104,8 @@ Ngoài phạm vi (giai đoạn đầu):
 | Khách | Người chưa đăng nhập, chỉ đăng ký hoặc đăng nhập được | |
 | Người dùng (`USER`) | Mọi tài khoản đã đăng nhập | Realm role Keycloak |
 | Trưởng nhóm (`OWNER`) | Người tạo nhóm hoặc được chuyển quyền; quản lý thành viên, chính sách giám sát mặc định | Vai trò trong team-service |
+| Phó nhóm (`DEPUTY`) | Được trưởng nhóm gán; mời, xóa thư ký và thành viên, đổi cài đặt nhóm, quản lý công việc của nhóm (C17) | Vai trò trong team-service |
+| Thư ký (`SECRETARY`) | Được trưởng nhóm gán; duyệt, giao, sửa, hủy mọi công việc của nhóm (C17) | Vai trò trong team-service |
 | Thành viên nhóm (`MEMBER`) | Người thuộc nhóm, được mời họp, nhận việc | Vai trò trong team-service |
 | Chủ trì (`HOST`) | Người điều hành một cuộc họp cụ thể | Vai trò trong meeting-service |
 | Người tham gia (`PARTICIPANT`) | Người có mặt trong một cuộc họp cụ thể | Vai trò trong meeting-service |
@@ -440,7 +442,7 @@ Các quy tắc UI ở mục 17.5 COMMON-ARCHITECTURE giữ nguyên: không hardc
 
 auth-service làm đúng mục 12.2 COMMON-ARCHITECTURE, thêm endpoint đăng nhập cho client desktop theo C08. Hồ sơ lưu họ tên, avatar, tên hiển thị dùng khi AI gán người nói.
 
-team-service giữ vai trò `OWNER` và `MEMBER`. Nhóm có đúng một `OWNER` tại một thời điểm. `team_settings` lưu chế độ LLM của nhóm (C04) và thời gian lưu phiên âm, biên bản (C07). API nội bộ `GET /internal/teams/{teamId}/members/{userId}` trả vai trò, dùng cho meeting-service và task-service kiểm quyền.
+team-service giữ vai trò `OWNER`, `DEPUTY`, `SECRETARY` và `MEMBER` (C17). Nhóm có đúng một `OWNER` tại một thời điểm. `team_settings` lưu chế độ LLM của nhóm (C04) và thời gian lưu phiên âm, biên bản (C07). API nội bộ `GET /internal/teams/{teamId}/members/{userId}` trả vai trò, dùng cho meeting-service và task-service kiểm quyền.
 
 meeting-service sở hữu máy trạng thái cuộc họp và biên bản. Mọi thành viên nhóm tạo được cuộc họp, người tạo là chủ trì (C11). Lúc tạo, service chụp chế độ LLM của nhóm vào cuộc họp và gửi kèm trong `meeting.ended` (C04). Khi nhận `summary.generated`, service lưu nội dung thành phiên bản biên bản ở trạng thái `DRAFT`. Chủ trì sửa tạo phiên bản mới, phát hành chuyển biên bản sang `PUBLISHED`.
 
@@ -730,7 +732,7 @@ Mỗi service một database (P1). Cột tham chiếu sang service khác chỉ l
 | Service | Bảng chính | Trường đáng chú ý |
 |---|---|---|
 | auth | `user_profiles`, `otp_challenges`, `admin_audit_logs` | `user_profiles.id` bằng `sub` Keycloak, `display_name`, `avatar_object_key`; `otp_challenges.otp_hash`, `failed_attempts` |
-| team | `teams`, `team_members`, `team_invitations`, `team_invite_codes`, `team_settings`, `team_focus_policies`, `team_app_exceptions` | `team_members.role` (`OWNER`, `MEMBER`), `team_invite_codes.code`, `expires_at`, `team_settings.llm_mode` |
+| team | `teams`, `team_members`, `team_invitations`, `team_invite_codes`, `team_settings`, `team_focus_policies`, `team_app_exceptions` | `team_members.role` (`OWNER`, `DEPUTY`, `SECRETARY`, `MEMBER`), `team_invite_codes.code`, `expires_at`, `team_settings.llm_mode` |
 | meeting | `meetings`, `agenda_items`, `meeting_participants`, `meeting_consents`, `meeting_pauses`, `meeting_bookmarks`, `minutes`, `minutes_versions` | `meetings.team_id`, `host_id`, `status`, `capture_mode`, `focus_enabled`, `camera_enabled`, `llm_mode`, `terms_version`; `minutes_versions.content` (JSON có cấu trúc), `source` (`AI`, `HOST`) |
 | ai | `meeting_contexts`, `audio_streams`, `audio_chunks`, `recordings`, `recording_upload_parts`, `speaker_labels`, `transcript_segments`, `transcript_segment_edits`, `processing_jobs`, `ai_results`, `prompt_templates`, `qa_usage`, `ai_settings` | `transcript_segments.speaker_user_id`, `start_ms`, `end_ms`, `text` (FULLTEXT ngram), `confidence`, `status` (`FINAL`, `DUPLICATE`); `audio_chunks.object_key` (MinIO) |
 | task | `tasks`, `task_sources`, `task_history` | `tasks.team_id`, `meeting_id`, `assignee_id`, `due_at`, `status`; `task_sources.segment_ids`, `quote`, `confidence` |

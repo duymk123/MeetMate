@@ -4,6 +4,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.meetmate.team.client.MemberDirectory;
 import vn.meetmate.team.common.ErrorCode;
+import vn.meetmate.team.common.TeamRole;
 import vn.meetmate.team.dto.response.TeamDetail;
 import vn.meetmate.team.dto.response.TeamMember;
 import vn.meetmate.team.entity.Team;
@@ -55,9 +56,19 @@ public class TeamMemberServiceImpl implements TeamMemberService {
     @Override
     @Transactional
     public void remove(UUID teamId, UUID actor, UUID target) {
-        Team team = lockAsOwner(teamId, actor);
+        Team team = lockTeam(teamId);
+        TeamRole role = roleOf(teamId, actor);
+        if (!role.managesTeam()) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "Chỉ trưởng nhóm, phó nhóm được xóa thành viên");
+        }
         if (actor.equals(target)) {
-            throw new BusinessException(ErrorCode.CANNOT_REMOVE_SELF, "Hãy chuyển quyền trưởng nhóm trước khi rời nhóm");
+            throw new BusinessException(ErrorCode.CANNOT_REMOVE_SELF, role == TeamRole.OWNER
+                    ? "Hãy chuyển quyền trưởng nhóm trước khi rời nhóm" : "Hãy dùng Rời nhóm để tự rời");
+        }
+        // BR-TEAM-07: phó nhóm không xóa được trưởng nhóm và phó nhóm khác.
+        if (role != TeamRole.OWNER && teams.membership(target.toString(), teamId.toString())
+                .filter(membership -> membership.role().managesTeam()).isPresent()) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "Phó nhóm chỉ xóa được thư ký và thành viên");
         }
         if (teams.removeMember(teamId.toString(), target.toString()) != 1) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "Không tìm thấy thành viên trong nhóm");
@@ -74,16 +85,30 @@ public class TeamMemberServiceImpl implements TeamMemberService {
     @Override
     @Transactional
     public void leave(UUID teamId, UUID actor) {
-        Team team = teams.lockById(teamId).orElseThrow(TeamMemberServiceImpl::groupNotFound);
-        var membership = teams.membership(actor.toString(), teamId.toString())
-                .orElseThrow(TeamMemberServiceImpl::groupNotFound);
-        if ("OWNER".equals(membership.getMyRole())) {
+        Team team = lockTeam(teamId);
+        if (roleOf(teamId, actor) == TeamRole.OWNER) {
             throw new BusinessException(ErrorCode.OWNER_CANNOT_LEAVE, "Hãy chuyển quyền trưởng nhóm trước khi rời nhóm");
         }
         if (teams.removeMember(teamId.toString(), actor.toString()) != 1) throw groupNotFound();
         outbox.append(KafkaTopics.TEAM_MEMBER_REMOVED, teamId, clock.instant(), Map.of(
                 "teamId", teamId, "teamName", team.getName(), "userId", actor,
                 "reason", "LEFT", "removedBy", actor, "ownerId", team.getOwnerId()));
+    }
+
+    /** Khóa dòng teams như khi chuyển quyền, nên người gọi còn là trưởng nhóm tới lúc ghi. Gán lại vai trò cũ không lỗi. */
+    @Override
+    @Transactional
+    public void changeRole(UUID teamId, UUID actor, UUID target, TeamRole role) {
+        lockAsOwner(teamId, actor);
+        if (role == TeamRole.OWNER) {
+            throw new BusinessException(ErrorCode.VALIDATION_ERROR, "Dùng chuyển quyền để đổi trưởng nhóm");
+        }
+        if (actor.equals(target)) {
+            throw new BusinessException(ErrorCode.VALIDATION_ERROR, "Trưởng nhóm không tự đổi vai trò của mình");
+        }
+        if (teams.changeMemberRole(teamId.toString(), target.toString(), role.name()) != 1) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "Không tìm thấy thành viên trong nhóm");
+        }
     }
 
     @Override
@@ -95,10 +120,10 @@ public class TeamMemberServiceImpl implements TeamMemberService {
         }
         // Hạ OWNER cũ trước để giữ khóa duy nhất owner_slot. Nếu bước sau sai, cả giao dịch hoàn tác.
         String id = teamId.toString();
-        if (teams.changeMemberRole(id, actor.toString(), "OWNER", "MEMBER") != 1) {
+        if (teams.demoteOwner(id, actor.toString()) != 1) {
             throw new BusinessException(ErrorCode.CONCURRENT_UPDATE, "Quyền trưởng nhóm vừa thay đổi");
         }
-        if (teams.changeMemberRole(id, target.toString(), "MEMBER", "OWNER") != 1) {
+        if (teams.changeMemberRole(id, target.toString(), TeamRole.OWNER.name()) != 1) {
             throw new BusinessException(ErrorCode.NOT_A_TEAM_MEMBER, "Người được chọn không phải thành viên nhóm");
         }
         team.transferOwnership(target);
@@ -107,13 +132,20 @@ public class TeamMemberServiceImpl implements TeamMemberService {
     }
 
     private Team lockAsOwner(UUID teamId, UUID actor) {
-        Team team = teams.lockById(teamId).orElseThrow(TeamMemberServiceImpl::groupNotFound);
-        var membership = teams.membership(actor.toString(), teamId.toString())
-                .orElseThrow(TeamMemberServiceImpl::groupNotFound);
-        if (!"OWNER".equals(membership.getMyRole())) {
-            throw new BusinessException(ErrorCode.FORBIDDEN, "Chỉ trưởng nhóm được quản lý thành viên");
+        Team team = lockTeam(teamId);
+        if (roleOf(teamId, actor) != TeamRole.OWNER) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "Chỉ trưởng nhóm được đổi vai trò");
         }
         return team;
+    }
+
+    private Team lockTeam(UUID teamId) {
+        return teams.lockById(teamId).orElseThrow(TeamMemberServiceImpl::groupNotFound);
+    }
+
+    private TeamRole roleOf(UUID teamId, UUID user) {
+        return teams.membership(user.toString(), teamId.toString())
+                .orElseThrow(TeamMemberServiceImpl::groupNotFound).role();
     }
 
     private static BusinessException groupNotFound() {

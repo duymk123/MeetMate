@@ -22,6 +22,7 @@ Muốn đổi một quyết định đã chốt thì thêm mục mới, ghi rõ 
 | [C14](#c14-máy-chạy-stt) | Máy chạy STT | Đã được thay bởi C16 | 2026-12-13 |
 | [C15](#c15-giá-trị-v01-đến-v16-trong-đặc-tả-use-case) | Giá trị trong đặc tả use case | V01 đến V16 theo đề xuất | 2026-12-13 |
 | [C16](#c16-stt-chạy-trên-laptop-rtx-3050-của-nhóm) | Máy chạy STT | Dev và demo trên laptop RTX 3050 4 GB của nhóm, model chốt sau khi đo. Thay C14 | 2026-12-13 |
+| [C17](#c17-bốn-vai-trò-trong-nhóm) | Vai trò trong nhóm | Trưởng nhóm, phó nhóm, thư ký, thành viên; chỉ trưởng nhóm gán | 2026-12-23 |
 
 ---
 
@@ -245,3 +246,23 @@ Muốn đổi một quyết định đã chốt thì thêm mục mới, ghi rõ 
   - Giữ từ C14: repo có thư mục audio mẫu ngắn (tự ghi, không dùng cuộc họp thật) để dev và test; có file compose riêng bật GPU cho container ai-service.
   - Dự phòng ngày demo giữ như C14: chuẩn bị cấu hình thuê GPU theo giờ và một cuộc họp `IMPORT` đã xử lý xong.
   - Việc còn lại: chọn laptop làm máy demo, ghi người giữ máy và địa chỉ trong mạng nhóm vào `docs/local-development.md`.
+
+## C17. Bốn vai trò trong nhóm
+
+- Câu hỏi: Nhóm chỉ có `OWNER` và `MEMBER`, trưởng nhóm không chia bớt việc quản lý được. Thêm vai trò nào, mỗi vai trò làm được gì?
+- Chốt: bốn vai trò, ngày 2026-12-23, chủ dự án xác nhận.
+
+  | Quyền | `OWNER` | `DEPUTY` | `SECRETARY` | `MEMBER` |
+  |---|---|---|---|---|
+  | Gán vai trò, chuyển quyền trưởng nhóm | Có | Không | Không | Không |
+  | Mời người, quản lý mã mời | Có | Có | Không | Không |
+  | Xóa người khỏi nhóm | Có | Chỉ `SECRETARY`, `MEMBER` | Không | Không |
+  | Đổi cài đặt nhóm | Có | Có | Không | Không |
+  | Duyệt, giao, sửa, hủy mọi việc của nhóm | Có | Có | Có | Chỉ việc liên quan tới mình |
+  | Tạo cuộc họp, xem dữ liệu nhóm | Có | Có | Có | Có |
+
+- Ảnh hưởng:
+  - Nhóm vẫn có đúng một `OWNER` (BR-TEAM-01). Người mới vào nhóm là `MEMBER`; nhóm đã có không đổi vai trò của ai.
+  - team-service thêm `PUT /api/v1/teams/{teamId}/members/{userId}/role` và Flyway V2. task-service coi `OWNER`, `DEPUTY`, `SECRETARY` là người quản lý việc.
+  - Sửa và phát hành biên bản, sửa phiên âm vẫn chỉ của chủ trì cuộc họp (BR-SUM-02), kể cả với thư ký.
+  - Thông báo về thành viên và việc mất người phụ trách vẫn chỉ gửi trưởng nhóm.

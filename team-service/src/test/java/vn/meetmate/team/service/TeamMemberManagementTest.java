@@ -148,6 +148,59 @@ class TeamMemberManagementTest {
         assertThat(outbox.findAll()).noneMatch(e -> team.equals(e.getAggregateId()));
     }
 
+    private org.springframework.test.web.servlet.ResultActions changeRole(UUID actor, UUID target, String role) throws Exception {
+        return mvc.perform(put(path + "/members/" + target + "/role").with(caller(actor)).contentType(APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("role", role))));
+    }
+
+    @Test
+    void onlyOwnerAssignsRolesAndOwnerRoleOnlyMovesByTransfer() throws Exception {
+        for (String role : List.of("DEPUTY", "SECRETARY", "SECRETARY", "MEMBER", "DEPUTY")) {
+            changeRole(owner, member, role).andExpect(status().isNoContent());
+            assertThat(teams.detail(member, team).myRole()).isEqualTo(role);
+        }
+        UUID third = UUID.randomUUID();
+        addMember(third);
+        changeRole(member, third, "DEPUTY").andExpect(status().isForbidden());
+        changeRole(third, member, "MEMBER").andExpect(status().isForbidden());
+        changeRole(UUID.randomUUID(), member, "MEMBER").andExpect(status().isNotFound());
+        changeRole(owner, UUID.randomUUID(), "DEPUTY").andExpect(status().isNotFound());
+        changeRole(owner, owner, "MEMBER").andExpect(status().isBadRequest());
+        changeRole(owner, member, "OWNER").andExpect(status().isBadRequest());
+        changeRole(owner, member, "BOSS").andExpect(status().isBadRequest());
+        assertThat(teams.detail(owner, team).myRole()).isEqualTo("OWNER");
+        // Chuyển quyền được cho người đang là phó nhóm.
+        mvc.perform(post(path + "/ownership-transfer").with(caller(owner)).contentType(APPLICATION_JSON)
+                .content(body(member))).andExpect(status().isOk()).andExpect(jsonPath("$.myRole").value("MEMBER"));
+        assertThat(teams.detail(member, team).myRole()).isEqualTo("OWNER");
+    }
+
+    @Test
+    void deputyRemovesOnlySecretariesAndMembers() throws Exception {
+        UUID deputy = UUID.randomUUID(), otherDeputy = UUID.randomUUID(), secretary = UUID.randomUUID();
+        for (UUID id : List.of(deputy, otherDeputy, secretary)) addMember(id);
+        members.changeRole(team, owner, deputy, TeamRole.DEPUTY);
+        members.changeRole(team, owner, otherDeputy, TeamRole.DEPUTY);
+        members.changeRole(team, owner, secretary, TeamRole.SECRETARY);
+
+        mvc.perform(delete(path + "/members/" + member).with(caller(secretary))).andExpect(status().isForbidden());
+        mvc.perform(delete(path + "/members/" + owner).with(caller(deputy))).andExpect(status().isForbidden());
+        mvc.perform(delete(path + "/members/" + otherDeputy).with(caller(deputy))).andExpect(status().isForbidden());
+        mvc.perform(delete(path + "/members/" + deputy).with(caller(deputy))).andExpect(status().isConflict());
+        mvc.perform(delete(path + "/members/" + secretary).with(caller(deputy))).andExpect(status().isNoContent());
+        mvc.perform(delete(path + "/members/" + member).with(caller(deputy))).andExpect(status().isNoContent());
+        mvc.perform(post(path + "/leave").with(caller(deputy))).andExpect(status().isNoContent());
+        mvc.perform(delete(path + "/members/" + otherDeputy).with(caller(owner))).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void deputyManagesInvitationsWhileSecretaryCannot() throws Exception {
+        members.changeRole(team, owner, member, TeamRole.SECRETARY);
+        mvc.perform(post(path + "/invite-code").with(caller(member))).andExpect(status().isForbidden());
+        members.changeRole(team, owner, member, TeamRole.DEPUTY);
+        mvc.perform(post(path + "/invite-code").with(caller(member))).andExpect(status().is2xxSuccessful());
+    }
+
     @Test
     void simultaneousTransfersLeaveOneOwner() throws Exception {
         UUID third = UUID.randomUUID();

@@ -91,7 +91,7 @@ public class TeamClient {
         return new BusinessException(ErrorCode.TEAM_SERVICE_UNAVAILABLE, "Team service unavailable");
     }
 
-    /** InternalMember. role là OWNER hoặc MEMBER. */
+    /** InternalMember. role là OWNER, DEPUTY, SECRETARY hoặc MEMBER. */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record InternalMember(UUID teamId, UUID userId, String role, String displayName, String email) {
     }

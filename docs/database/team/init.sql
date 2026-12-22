@@ -22,7 +22,7 @@ CREATE TABLE team_members (
   id CHAR(36) PRIMARY KEY,
   team_id CHAR(36) NOT NULL,
   user_id CHAR(36) NOT NULL,
-  role VARCHAR(10) NOT NULL,                  -- OWNER, MEMBER
+  role VARCHAR(10) NOT NULL,                  -- OWNER, DEPUTY, SECRETARY, MEMBER (V2)
   joined_via VARCHAR(20) NOT NULL,            -- CREATOR, INVITATION, INVITE_CODE
   invitation_id CHAR(36) NULL,
   joined_at DATETIME(6) NOT NULL,
@@ -31,7 +31,7 @@ CREATE TABLE team_members (
   FOREIGN KEY (team_id) REFERENCES teams(id),
   UNIQUE KEY uk_team_members_member (team_id, user_id),
   UNIQUE KEY uk_team_members_owner (owner_slot),
-  CHECK (role IN ('OWNER','MEMBER')),
+  CONSTRAINT chk_team_members_role CHECK (role IN ('OWNER','DEPUTY','SECRETARY','MEMBER')),
   CHECK (joined_via IN ('CREATOR','INVITATION','INVITE_CODE')),
   INDEX idx_team_members_user (user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

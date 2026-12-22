@@ -227,7 +227,7 @@ Consumer theo service:
 
 | Mục | Nội dung |
 |---|---|
-| Producer | team-service, UC-TEAM-04 (trưởng nhóm xóa) và UC-TEAM-05 (thành viên rời) |
+| Producer | team-service, UC-TEAM-04 (trưởng nhóm hoặc phó nhóm xóa) và UC-TEAM-05 (thành viên rời) |
 | Consumer | meeting-service: chuyển người đó sang `REMOVED` ở mọi cuộc họp `SCHEDULED`, `LIVE`, `PAUSED` của nhóm, phát `participant.left` lý do `REMOVED` cho cuộc họp đang diễn ra. Người đó là chủ trì thì cuộc họp `SCHEDULED` bị hủy (phát `meeting.cancelled`), cuộc họp `LIVE`, `PAUSED` kết thúc với lý do `HOST_REMOVED` (phát `meeting.ended`). task-service: bỏ người phụ trách ở các việc `OPEN`, `IN_PROGRESS` của người đó trong nhóm, ghi lịch sử, phát `task.assigned` cho từng việc và một `tasks.unassigned`. notification-service: `TEAM_MEMBER_REMOVED` cho người bị xóa (không gửi khi `reason = LEFT`) |
 | Key | `teamId` |
 | Điều kiện phát | Bản ghi `team_members` bị xóa |
@@ -237,7 +237,7 @@ Consumer theo service:
 | `teamId` | UUID | Có | |
 | `teamName` | string | Có | |
 | `userId` | UUID | Có | Người bị xóa hoặc rời |
-| `reason` | enum | Có | `REMOVED_BY_OWNER`, `LEFT` |
+| `reason` | enum | Có | `REMOVED_BY_OWNER` (cả khi phó nhóm xóa, xem `removedBy`), `LEFT` |
 | `removedBy` | UUID | Có | Bằng `userId` khi `LEFT` |
 | `ownerId` | UUID | Có | |
 

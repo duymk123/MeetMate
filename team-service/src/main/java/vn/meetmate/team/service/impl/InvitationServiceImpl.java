@@ -54,7 +54,7 @@ public class InvitationServiceImpl implements InvitationService {
     @Override
     @Transactional
     public List<InvitationView> list(UUID team, UUID actor, InvitationStatus status) {
-        lockOwner(team, actor);
+        lockAsManager(team, actor);
         invitations.expire(team, clock.instant());
         return invitations.list(team, status).stream().map(InvitationView::from).toList();
     }
@@ -63,7 +63,7 @@ public class InvitationServiceImpl implements InvitationService {
     public InviteBatchResult invite(UUID team, UUID actor, List<String> emails) {
         var profiles = loadProfiles(team, actor);
         return tx.execute(ignored -> {
-            Team group = lockOwner(team, actor);
+            Team group = lockAsManager(team, actor);
             Set<String> members = currentEmails(team, profiles);
             Instant now = clock.instant();
             invitations.expire(team, now);
@@ -97,7 +97,7 @@ public class InvitationServiceImpl implements InvitationService {
     @Override
     @Transactional
     public void revoke(UUID team, UUID actor, UUID invitation) {
-        lockOwner(team, actor);
+        lockAsManager(team, actor);
         Instant now = clock.instant();
         TeamInvitation row = findInvitation(team, invitation);
         if (row.getStatus() != InvitationStatus.PENDING || !row.getExpiresAt().isAfter(now)) throw invalidState();
@@ -108,7 +108,7 @@ public class InvitationServiceImpl implements InvitationService {
     public InvitationView resend(UUID team, UUID actor, UUID invitation) {
         var profiles = loadProfiles(team, actor);
         return tx.execute(ignored -> {
-            Team group = lockOwner(team, actor);
+            Team group = lockAsManager(team, actor);
             Set<String> members = currentEmails(team, profiles);
             Instant now = clock.instant();
             invitations.expire(team, now);
@@ -133,7 +133,7 @@ public class InvitationServiceImpl implements InvitationService {
         for (int attempt = 1; ; attempt++) {
             try {
                 return tx.execute(ignored -> {
-                    lockOwner(team, actor);
+                    lockAsManager(team, actor);
                     Instant now = clock.instant();
                     StringBuilder code = new StringBuilder(8);
                     for (int i = 0; i < 8; i++) code.append(ALPHABET.charAt(random.nextInt(ALPHABET.length())));
@@ -151,7 +151,7 @@ public class InvitationServiceImpl implements InvitationService {
     @Override
     @Transactional
     public void disableCode(UUID team, UUID actor) {
-        lockOwner(team, actor);
+        lockAsManager(team, actor);
         codes.disableActive(team, clock.instant());
     }
 
@@ -167,17 +167,17 @@ public class InvitationServiceImpl implements InvitationService {
                 new BusinessException(ErrorCode.NOT_FOUND, "Không tìm thấy lời mời"));
     }
 
-    private void requireOwner(UUID team, UUID actor) {
+    private void requireManager(UUID team, UUID actor) {
         var membership = teams.membership(actor.toString(), team.toString()).orElseThrow(() ->
                 new BusinessException(ErrorCode.NOT_FOUND, "Không tìm thấy nhóm"));
-        if (!"OWNER".equals(membership.getMyRole())) {
-            throw new BusinessException(ErrorCode.FORBIDDEN, "Chỉ trưởng nhóm được quản lý lời mời");
+        if (!membership.role().managesTeam()) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "Chỉ trưởng nhóm, phó nhóm được quản lý lời mời");
         }
     }
 
-    private Team lockOwner(UUID team, UUID actor) {
+    private Team lockAsManager(UUID team, UUID actor) {
         Team group = teams.lockById(team).orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "Không tìm thấy nhóm"));
-        requireOwner(team, actor);
+        requireManager(team, actor);
         return group;
     }
 
@@ -186,7 +186,7 @@ public class InvitationServiceImpl implements InvitationService {
     }
 
     private Map<UUID, MemberDirectory.Profile> loadProfiles(UUID team, UUID actor) {
-        requireOwner(team, actor);
+        requireManager(team, actor);
         return directory.profiles(memberIds(team));
     }
 

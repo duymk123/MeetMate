@@ -22,6 +22,7 @@ import vn.meetmate.team.common.Actor;
 import vn.meetmate.team.common.BusinessRole;
 import vn.meetmate.team.common.ErrorCode;
 import vn.meetmate.team.common.LlmMode;
+import vn.meetmate.team.common.TeamRole;
 import vn.meetmate.team.dto.request.CreateTeamRequest;
 import vn.meetmate.team.exception.BusinessException;
 import vn.meetmate.team.messaging.OutboxPublisher;
@@ -183,6 +184,14 @@ class TeamSettingsTest {
         save(member, body("INTERNAL", 45, null, 0)).andExpect(status().isBadRequest());
         verifyNoInteractions(llmModes);
         mvc.perform(get(path).with(caller(owner))).andExpect(jsonPath("$.version").value(0));
+    }
+
+    @Test
+    void deputyMaySaveButSecretaryMayNot() throws Exception {
+        members.changeRole(team, owner, member, TeamRole.SECRETARY);
+        save(member, body("INTERNAL", 30, null, 0)).andExpect(status().isForbidden());
+        members.changeRole(team, owner, member, TeamRole.DEPUTY);
+        save(member, body("INTERNAL", 30, null, 0)).andExpect(status().isOk());
     }
 
     @Test

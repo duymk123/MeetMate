@@ -6,6 +6,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import vn.meetmate.team.client.AiLlmModes;
 import vn.meetmate.team.client.FocusCatalog;
 import vn.meetmate.team.common.ErrorCode;
+import vn.meetmate.team.common.TeamRole;
 import vn.meetmate.team.dto.request.UpdateTeamFocusPolicyRequest;
 import vn.meetmate.team.dto.request.UpdateTeamSettingsRequest;
 import vn.meetmate.team.dto.response.TeamFocusPolicy;
@@ -65,7 +66,7 @@ public class TeamSettingsServiceImpl implements TeamSettingsService {
      */
     @Override
     public TeamFocusPolicy updateFocusPolicy(UUID teamId, UUID actor, UpdateTeamFocusPolicyRequest request) {
-        requireOwner(role(teamId, actor));
+        requireManager(role(teamId, actor));
         TeamFocusPolicy current = settings.focusPolicy(teamId).orElseThrow(TeamSettingsServiceImpl::groupNotFound);
         requireVersion(current.version(), request.version());
         Set<String> keys = new LinkedHashSet<>(request.appExceptions());
@@ -77,7 +78,7 @@ public class TeamSettingsServiceImpl implements TeamSettingsService {
         }
         return transaction.execute(status -> {
             teams.lockById(teamId).orElseThrow(TeamSettingsServiceImpl::groupNotFound);
-            requireOwner(role(teamId, actor));
+            requireManager(role(teamId, actor));
             Instant now = clock.instant();
             if (settings.updateFocusPolicy(teamId, request.focusEnabledByDefault(), request.cameraAllowed(),
                     request.defaultLevel().name(), actor, now, request.version()) != 1) {
@@ -109,7 +110,7 @@ public class TeamSettingsServiceImpl implements TeamSettingsService {
         if (request.minutesRetentionDays() != null && !MINUTES_RETENTION_DAYS.contains(request.minutesRetentionDays())) {
             throw new BusinessException(ErrorCode.VALIDATION_ERROR, "minutesRetentionDays phải là 180, 365 hoặc null");
         }
-        requireOwner(role(teamId, actor));
+        requireManager(role(teamId, actor));
         TeamSettings current = settings.teamSettings(teamId).orElseThrow(TeamSettingsServiceImpl::groupNotFound);
         requireVersion(current.version(), request.version());
         String mode = request.llmMode().name();
@@ -118,7 +119,7 @@ public class TeamSettingsServiceImpl implements TeamSettingsService {
         }
         return transaction.execute(status -> {
             teams.lockById(teamId).orElseThrow(TeamSettingsServiceImpl::groupNotFound);
-            requireOwner(role(teamId, actor));
+            requireManager(role(teamId, actor));
             if (settings.updateTeamSettings(teamId, mode, request.transcriptRetentionDays(),
                     request.minutesRetentionDays(), actor, clock.instant(), request.version()) != 1) {
                 throw concurrentUpdate();
@@ -127,14 +128,14 @@ public class TeamSettingsServiceImpl implements TeamSettingsService {
         });
     }
 
-    private String role(UUID teamId, UUID user) {
+    private TeamRole role(UUID teamId, UUID user) {
         return teams.membership(user.toString(), teamId.toString())
-                .orElseThrow(TeamSettingsServiceImpl::groupNotFound).getMyRole();
+                .orElseThrow(TeamSettingsServiceImpl::groupNotFound).role();
     }
 
-    private static void requireOwner(String role) {
-        if (!"OWNER".equals(role)) {
-            throw new BusinessException(ErrorCode.FORBIDDEN, "Chỉ trưởng nhóm được đổi cài đặt nhóm");
+    private static void requireManager(TeamRole role) {
+        if (!role.managesTeam()) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "Chỉ trưởng nhóm, phó nhóm được đổi cài đặt nhóm");
         }
     }
 

@@ -6,6 +6,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import vn.meetmate.team.common.Actor;
+import vn.meetmate.team.dto.request.UpdateMemberRoleRequest;
 import vn.meetmate.team.dto.response.TeamDetail;
 import vn.meetmate.team.dto.response.TeamMember;
 import vn.meetmate.team.service.TeamMemberService;
@@ -30,6 +31,13 @@ public class TeamMemberController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void remove(@AuthenticationPrincipal Actor actor, @PathVariable UUID teamId, @PathVariable UUID userId) {
         members.remove(teamId, actor.userId(), userId);
+    }
+
+    @PutMapping("/members/{userId}/role")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void changeRole(@AuthenticationPrincipal Actor actor, @PathVariable UUID teamId, @PathVariable UUID userId,
+                           @Valid @RequestBody UpdateMemberRoleRequest body) {
+        members.changeRole(teamId, actor.userId(), userId, body.role());
     }
 
     /** UC-TEAM-05: thành viên tự rời nhóm, phát team.member-removed lý do LEFT. */
