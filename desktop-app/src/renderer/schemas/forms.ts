@@ -119,18 +119,18 @@ export const meetingSchema = z.object({
     return items.length <= 20 && items.every((line) => characters(line) <= 200)
   }, 'Tối đa 20 mục, mỗi mục tối đa 200 ký tự.'),
   inviteeIds: z.array(z.string()).max(50, 'Mời tối đa 50 người.'),
+  callMode: z.enum(['IN_APP', 'EXTERNAL']),
   captureMode: z.enum(['PER_DEVICE', 'HOST_LOOPBACK', 'ROOM']),
   focusEnabled: z.boolean(),
   focusLevel: z.enum(['LIGHT', 'MEDIUM', 'STRICT']),
   cameraEnabled: z.boolean(),
-  externalMeetingUrl: z.string().trim().max(500, 'Đường link tối đa 500 ký tự.').refine((value) => {
-    if (!value) return true
-    try {
-      return ['http:', 'https:'].includes(new URL(value).protocol)
-    } catch {
-      return false
-    }
-  }, 'Nhập đường link bắt đầu bằng https://.'),
+  externalMeetingUrl: z.string().trim(),
+}).superRefine(({ callMode, externalMeetingUrl: value }, context) => {
+  // Họp trong MeetMate thì ô link ẩn và không gửi (BR-MEET-09), chữ gõ dở không chặn việc lưu.
+  if (callMode === 'IN_APP' || !value) return
+  const issue = (message: string) => context.addIssue({ code: 'custom', path: ['externalMeetingUrl'], message })
+  if (value.length > 500) return issue('Đường link tối đa 500 ký tự.')
+  if (!/^https?:$/.test(URL.parse(value)?.protocol ?? '')) issue('Nhập đường link bắt đầu bằng https://.')
 })
 export type MeetingValues = z.infer<typeof meetingSchema>
 

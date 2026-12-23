@@ -99,7 +99,7 @@ function CreateForm({ teamId, typed, onValuesChange }: {
   return <MeetingForm
     editing={false} busy={busy} members={others} cameraAllowed={defaults.cameraAllowed}
     defaults={{
-      title: '', description: '', startAt: start, duration: 60, agenda: '', captureMode: 'PER_DEVICE', externalMeetingUrl: '',
+      title: '', description: '', startAt: start, duration: 60, agenda: '', callMode: 'IN_APP', captureMode: 'PER_DEVICE', externalMeetingUrl: '',
       ...kept,
       // Người mời và giám sát luôn theo nhóm đang chọn.
       inviteeIds: others.map((member) => member.userId).slice(0, 50),
@@ -147,6 +147,7 @@ function EditForm({ meeting, path }: { meeting: MeetingDetail; path: string }) {
     duration: meeting.expectedDurationMinutes ?? 60,
     agenda: (meeting.agenda ?? []).map((item) => item.title).join('\n'),
     inviteeIds: (meeting.invitees ?? []).filter((person) => person.status !== 'REMOVED' && memberIds.has(person.userId)).map((person) => person.userId),
+    callMode: meeting.callMode ?? 'EXTERNAL',
     captureMode: meeting.captureMode === 'IMPORT' ? 'PER_DEVICE' : meeting.captureMode,
     focusEnabled: meeting.focusPolicy.enabled,
     focusLevel: meeting.focusPolicy.level,

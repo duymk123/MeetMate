@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { cn } from 'cn'
 import { CalendarCheck, Zap } from 'lucide-react'
 import type { FormEvent } from 'react'
-import { useForm, useWatch } from 'react-hook-form'
+import { useForm, useWatch, type UseFormRegisterReturn } from 'react-hook-form'
 import { Avatar } from '@/components/features/shell/avatar'
 import { Field } from '@/components/features/shell/field'
 import { Panel } from '@/components/features/shell/page-header'
@@ -10,16 +10,18 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
-import type { LiveCaptureMode, MeetingInput } from '@/lib/api/meetings'
+import type { CallMode, LiveCaptureMode, MeetingInput } from '@/lib/api/meetings'
 import type { TeamMember } from '@/lib/api/team-members'
-import { CAPTURE_HINTS, CAPTURE_LABELS, FOCUS_LEVEL_LABELS } from '@/lib/meeting/labels'
+import { CALL_HINTS, CALL_LABELS, CAPTURE_HINTS, CAPTURE_LABELS, FOCUS_LEVEL_LABELS } from '@/lib/meeting/labels'
 import { meetingSchema, nonEmptyLines, type MeetingValues } from '@/schemas/forms'
 
+const PLACES: CallMode[] = ['IN_APP', 'EXTERNAL']
 const MODES: LiveCaptureMode[] = ['PER_DEVICE', 'HOST_LOOPBACK', 'ROOM']
 const DURATIONS = [15, 30, 45, 60, 90, 120, 180, 240]
 const PAST_ALLOWANCE_MS = 5 * 60_000
 
 function toInput(values: MeetingValues, now: boolean): MeetingInput {
+  const inApp = values.callMode === 'IN_APP'
   return {
     title: values.title,
     description: values.description,
@@ -27,9 +29,11 @@ function toInput(values: MeetingValues, now: boolean): MeetingInput {
     expectedDurationMinutes: values.duration,
     agenda: nonEmptyLines(values.agenda),
     inviteeIds: values.inviteeIds,
-    captureMode: values.captureMode,
+    callMode: values.callMode,
+    // Gọi trong MeetMate thì máy ai thu giọng người đó, không có link ngoài (BR-MEET-09).
+    captureMode: inApp ? 'PER_DEVICE' : values.captureMode,
     focusPolicy: { enabled: values.focusEnabled, level: values.focusLevel, cameraEnabled: values.focusEnabled && values.cameraEnabled },
-    externalMeetingUrl: values.externalMeetingUrl || null,
+    externalMeetingUrl: (!inApp && values.externalMeetingUrl) || null,
   }
 }
 
@@ -49,7 +53,7 @@ export function MeetingForm({ defaults, members, cameraAllowed, editing, busy, o
   const { register, control, handleSubmit, setValue, setError, getValues, formState: { errors } } = useForm({
     resolver: zodResolver(meetingSchema), defaultValues: defaults,
   })
-  const [mode, focusEnabled, invited] = useWatch({ control, name: ['captureMode', 'focusEnabled', 'inviteeIds'] })
+  const [place, mode, focusEnabled, invited] = useWatch({ control, name: ['callMode', 'captureMode', 'focusEnabled', 'inviteeIds'] })
 
   function send(values: MeetingValues, now: boolean) {
     if (!now) {
@@ -95,10 +99,16 @@ export function MeetingForm({ defaults, members, cameraAllowed, editing, busy, o
         <Field id="meeting-description" label="Mô tả (tùy chọn)" error={errors.description?.message}>
           <Textarea id="meeting-description" maxLength={2000} {...register('description')} />
         </Field>
-        <Field id="meeting-url" label="Link họp Meet, Zoom, Teams (tùy chọn)" error={errors.externalMeetingUrl?.message}
-          hint="MeetMate không có gọi video. Mọi người nói chuyện qua link này, MeetMate chạy bên cạnh để ghi chép.">
+      </Panel>
+
+      <Panel title="Họp ở đâu">
+        <div role="radiogroup" aria-label="Họp ở đâu" className="grid gap-3 md:grid-cols-2">
+          {PLACES.map((value) => <Choice key={value} value={value} checked={place === value} label={CALL_LABELS[value]} hint={CALL_HINTS[value]} field={register('callMode')} />)}
+        </div>
+        {place === 'EXTERNAL' && <Field id="meeting-url" label="Link họp Meet, Zoom, Teams (tùy chọn)" error={errors.externalMeetingUrl?.message}
+          hint="Mọi người bấm link này để vào họp. Họp trực tiếp thì bỏ trống.">
           <Input id="meeting-url" type="url" placeholder="https://meet.google.com/…" aria-invalid={!!errors.externalMeetingUrl} {...register('externalMeetingUrl')} />
-        </Field>
+        </Field>}
       </Panel>
 
       <Panel title={`Người được mời (${invited.length}/${members.length})`} actions={members.length > 0 && <>
@@ -121,19 +131,11 @@ export function MeetingForm({ defaults, members, cameraAllowed, editing, busy, o
         {errors.inviteeIds && <p role="alert" className="text-sm text-destructive">{errors.inviteeIds.message}</p>}
       </Panel>
 
-      <Panel title="Cách thu âm">
+      {place === 'EXTERNAL' && <Panel title="Cách thu âm">
         <div role="radiogroup" aria-label="Cách thu âm" className="grid gap-3 md:grid-cols-3">
-          {MODES.map((value) => (
-            <label key={value} className={cn('cursor-pointer space-y-1.5 rounded-md border p-3.5 has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50',
-              mode === value ? 'border-primary bg-primary/5' : 'border-input hover:bg-accent/60')}>
-              <span className="flex items-center gap-2 text-sm font-medium">
-                <input type="radio" value={value} className="accent-primary" {...register('captureMode')} />{CAPTURE_LABELS[value]}
-              </span>
-              <span className="block text-sm text-muted-foreground">{CAPTURE_HINTS[value]}</span>
-            </label>
-          ))}
+          {MODES.map((value) => <Choice key={value} value={value} checked={mode === value} label={CAPTURE_LABELS[value]} hint={CAPTURE_HINTS[value]} field={register('captureMode')} />)}
         </div>
-      </Panel>
+      </Panel>}
 
       <Panel title="Giám sát tập trung">
         <label className="flex items-start gap-3">
@@ -163,12 +165,25 @@ export function MeetingForm({ defaults, members, cameraAllowed, editing, busy, o
         )}
       </Panel>
 
-      {editing && <p className="text-sm text-muted-foreground">Đổi cách thu âm hoặc giám sát thì mọi người phải đồng ý điều khoản lại.</p>}
+      {editing && <p className="text-sm text-muted-foreground">Đổi nơi họp, cách thu âm hoặc giám sát thì mọi người phải đồng ý điều khoản lại.</p>}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={busy}><CalendarCheck aria-hidden />{editing ? 'Lưu' : 'Lên lịch'}</Button>
         {!editing && <Button type="submit" value="now" variant="outline" disabled={busy}><Zap aria-hidden />Họp ngay</Button>}
         <Button type="button" variant="ghost" disabled={busy} onClick={onCancel}>Hủy</Button>
       </div>
     </form>
+  )
+}
+
+/** Một lựa chọn trong nhóm, có lời giải thích bên dưới. */
+function Choice({ value, checked, label, hint, field }: { value: string; checked: boolean; label: string; hint: string; field: UseFormRegisterReturn }) {
+  return (
+    <label className={cn('cursor-pointer space-y-1.5 rounded-md border p-3.5 has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50',
+      checked ? 'border-primary bg-primary/5' : 'border-input hover:bg-accent/60')}>
+      <span className="flex items-center gap-2 text-sm font-medium">
+        <input type="radio" value={value} className="accent-primary" {...field} />{label}
+      </span>
+      <span className="block text-sm text-muted-foreground">{hint}</span>
+    </label>
   )
 }

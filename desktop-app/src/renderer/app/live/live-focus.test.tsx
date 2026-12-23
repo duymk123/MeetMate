@@ -167,7 +167,7 @@ it('cảnh báo được server nhận thì báo người dùng và hiện trong
 it('camera hỏng thì nói lý do và cho thử lại; có camera thì theo dõi đủ bốn tín hiệu', async () => {
   const { user } = openPage()
   expect(await screen.findByText('Không tìm thấy camera trên máy này.')).toBeInTheDocument()
-  expect(screen.getByText(/Hình camera chỉ được xử lý trên máy bạn/)).toBeInTheDocument()
+  expect(screen.getByText(/Hình camera giám sát chỉ được xử lý trên máy bạn/)).toBeInTheDocument()
 
   const track = Object.assign(new EventTarget(), { stop: vi.fn() })
   const getUserMedia = vi.fn().mockRejectedValueOnce(new DOMException('x', 'NotAllowedError'))

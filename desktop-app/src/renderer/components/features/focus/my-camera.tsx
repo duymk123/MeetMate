@@ -14,9 +14,10 @@ const LABELS: Record<CameraAttention, string> = {
 
 /**
  * Ô "Camera của bạn" ở SCR-11 (UC-FOCUS-02 A5): hình từ chính luồng camera đang giám sát, nhãn đổi ngay theo khung hình
- * mới nhất. Chỉ vẽ trên máy này. Ẩn hình thì giám sát vẫn chạy. Camera hỏng thì LiveFocusPanel nói lý do.
+ * mới nhất. Chỉ vẽ trên máy này. Ẩn hình thì giám sát vẫn chạy. Camera hỏng thì LiveFocusPanel nói lý do. Họp trong
+ * MeetMate (`inApp`) thì luồng này tách với camera của cuộc gọi, nên nói rõ nó không tắt theo.
  */
-export function MyCamera({ meetingId }: { meetingId: string }) {
+export function MyCamera({ meetingId, inApp = false }: { meetingId: string; inApp?: boolean }) {
   const state = useStore(focusMonitor.state)
   const [hidden, setHidden] = useState(false)
   if (state.meetingId !== meetingId || !state.camera || state.cameraProblem) return null
@@ -25,7 +26,7 @@ export function MyCamera({ meetingId }: { meetingId: string }) {
   return (
     <section aria-labelledby="my-camera-heading"
       className={cn('sticky top-0 z-10 overflow-hidden rounded-lg border-2 bg-card', away ? 'border-destructive' : attention === 'looking' ? 'border-success' : 'border-border')}>
-      <h2 id="my-camera-heading" className="sr-only">Camera của bạn</h2>
+      <h2 id="my-camera-heading" className={inApp ? 'px-3 pt-2 text-sm font-semibold' : 'sr-only'}>{inApp ? 'Camera giám sát' : 'Camera của bạn'}</h2>
       {!hidden && cameraStream && <CameraPicture stream={cameraStream} />}
       <div className="flex items-center gap-2 py-1.5 pr-1.5 pl-3">
         <p className={cn('mr-auto text-sm font-medium', away ? 'text-destructive' : attention === 'looking' ? 'text-success' : 'text-muted-foreground')}>
@@ -35,7 +36,9 @@ export function MyCamera({ meetingId }: { meetingId: string }) {
           {hidden ? <Eye aria-hidden /> : <EyeOff aria-hidden />}{hidden ? 'Hiện hình' : 'Ẩn hình'}
         </Button>
       </div>
-      <p className="px-3 pb-2.5 text-xs text-muted-foreground">Chỉ bạn thấy hình này. Người khác chỉ biết camera đang bật.</p>
+      <p className="px-3 pb-2.5 text-xs text-muted-foreground">{inApp
+        ? 'Chỉ bạn thấy hình này. Tắt camera trong cuộc gọi thì giám sát vẫn chạy. Muốn ngừng, bấm "Tạm dừng giám sát".'
+        : 'Chỉ bạn thấy hình này. Người khác chỉ biết camera đang bật.'}</p>
     </section>
   )
 }

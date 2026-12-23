@@ -6,6 +6,12 @@ export const DEFAULT_WS_BASE_URL = 'ws://localhost:8080'
 /** MinIO trên máy; auth-service ký URL ảnh đại diện cho địa chỉ này (MINIO_PUBLIC_ENDPOINT). */
 export const DEFAULT_MINIO_PUBLIC_URL = 'http://localhost:9000'
 
+/**
+ * Cuộc gọi video trong MeetMate (C18): desktop nối thẳng tới LiveKit Cloud. Tên project nằm trong vé do meeting-service
+ * cấp nên lúc build chỉ biết tên miền. Khớp `isCallHost` của src/main/security.ts.
+ */
+const CALL_SOURCES = ['https://*.livekit.cloud', 'wss://*.livekit.cloud']
+
 export interface BackendOrigins {
   apiOrigin: string
   wsOrigin: string
@@ -52,7 +58,7 @@ export interface CspOptions extends BackendOrigins {
  */
 export function buildCsp({ apiOrigin, wsOrigin, avatarOrigin, devServerOrigin }: CspOptions): string {
   const scriptSrc = ["'self'", "'wasm-unsafe-eval'"]
-  const connectSrc = ["'self'", apiOrigin, wsOrigin]
+  const connectSrc = ["'self'", apiOrigin, wsOrigin, ...CALL_SOURCES]
   if (devServerOrigin) {
     const devWs = devServerOrigin.replace(/^http/, 'ws')
     scriptSrc.push("'unsafe-inline'")

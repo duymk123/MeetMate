@@ -9,14 +9,16 @@ const MEETING_ID = '0d6f2a1c-5b1e-4c2a-9f1e-2b7f6c0d9a11'
 
 function setup() {
   const handlers = new Map<string, Handler>()
-  const target = { allowLoopback: vi.fn(), warn: vi.fn() }
+  const screens = [{ screenId: '11', width: 1920, height: 1080, primary: true }]
+  const target = { allowLoopback: vi.fn(), allowScreen: vi.fn(), screens: vi.fn(() => screens), warn: vi.fn() }
   registerCaptureIpc<FakeEvent>({ handle: (channel, listener) => handlers.set(channel, listener) }, target, (event) => event.trusted)
-  const invoke = (trusted: boolean, ...args: unknown[]) => {
-    const handler = handlers.get(IPC.captureLoopbackAllow)
-    if (!handler) throw new Error('Chưa đăng ký capture:loopback-allow')
+  const call = (channel: string, trusted: boolean, ...args: unknown[]) => {
+    const handler = handlers.get(channel)
+    if (!handler) throw new Error('Chưa đăng ký ' + channel)
     return Promise.resolve().then(() => handler({ trusted }, ...args))
   }
-  return { target, invoke }
+  const invoke = (trusted: boolean, ...args: unknown[]) => call(IPC.captureLoopbackAllow, trusted, ...args)
+  return { target, invoke, call, screens }
 }
 
 describe('registerCaptureIpc', () => {
@@ -40,5 +42,18 @@ describe('registerCaptureIpc', () => {
     expect(target.allowLoopback).not.toHaveBeenCalled()
     expect(target.warn).toHaveBeenCalledTimes(3)
     expect(target.warn.mock.calls.flat().join(' ')).not.toContain('không-phải-uuid')
+  })
+
+  it('chia sẻ màn hình: liệt kê, mở lượt cho đúng màn hình đã chọn, chặn nguồn lạ và tham số sai', async () => {
+    const { target, call, screens } = setup()
+    await expect(call(IPC.captureScreens, true)).resolves.toEqual(screens)
+    await call(IPC.captureScreenAllow, true, { meetingId: MEETING_ID, screenId: '11' })
+    expect(target.allowScreen).toHaveBeenCalledExactlyOnceWith('11')
+    for (const screenId of ['window:12:0', '', 11]) await call(IPC.captureScreenAllow, true, { meetingId: MEETING_ID, screenId })
+    expect(target.warn).toHaveBeenCalledTimes(3)
+    await expect(call(IPC.captureScreens, false)).rejects.toThrow()
+    await expect(call(IPC.captureScreenAllow, false, { meetingId: MEETING_ID, screenId: '11' })).rejects.toThrow()
+    expect(target.allowScreen).toHaveBeenCalledTimes(1)
+    expect(target.allowLoopback).not.toHaveBeenCalled()
   })
 })

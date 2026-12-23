@@ -12,6 +12,7 @@ import type {
   NotifyParams,
   QuitGuardParams,
   RegisterParams,
+  ScreenAllowParams,
   SaveFileParams,
   TrayUnreadParams,
 } from './ipc-schemas'
@@ -25,6 +26,7 @@ export type {
   NotifyParams,
   QuitGuardParams,
   RegisterParams,
+  ScreenAllowParams,
   SaveFileParams,
   TrayUnreadParams,
 }
@@ -44,6 +46,8 @@ export const IPC = {
   fileSave: 'file:save',
   quitGuard: 'app:quit-guard',
   captureLoopbackAllow: 'capture:loopback-allow',
+  captureScreens: 'capture:screens',
+  captureScreenAllow: 'capture:screen-allow',
   focusStart: 'focus:start',
   focusStop: 'focus:stop',
   focusForeground: 'focus:foreground',
@@ -123,12 +127,24 @@ export interface MeetmateLinkApi {
   onOpen(listener: (event: LinkOpen) => void): () => void
 }
 
+/** Một màn hình đang cắm. Chỉ có kích thước tính bằng điểm ảnh thật, không có ảnh hay tên cửa sổ (BR-FOCUS-01). */
+export interface ScreenChoice {
+  screenId: string
+  width: number
+  height: number
+  /** Màn hình chính của Windows, luôn đứng đầu danh sách. */
+  primary: boolean
+}
+
 /**
- * Nhóm `capture`: thu âm hệ thống ở HOST_LOOPBACK. Gọi ngay trước `getDisplayMedia`; ngoài lượt cho phép này main
- * từ chối mọi yêu cầu chụp màn hình. Tham số sai thì main bỏ qua và `getDisplayMedia` bị từ chối.
+ * Nhóm `capture`: thu âm hệ thống ở HOST_LOOPBACK (`allowLoopback`) và chia sẻ màn hình trong cuộc gọi (`allowScreen`).
+ * Gọi ngay trước `getDisplayMedia`; ngoài lượt cho phép này main từ chối mọi yêu cầu chụp màn hình. Tham số sai thì
+ * main bỏ qua và `getDisplayMedia` bị từ chối.
  */
 export interface MeetmateCaptureApi {
   allowLoopback(params: LoopbackAllowParams): Promise<void>
+  screens(): Promise<ScreenChoice[]>
+  allowScreen(params: ScreenAllowParams): Promise<void>
 }
 
 /**

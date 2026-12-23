@@ -49,6 +49,8 @@ const api: MeetmateApi = {
   },
   capture: {
     allowLoopback: (params) => ipcRenderer.invoke(IPC.captureLoopbackAllow, params),
+    screens: () => ipcRenderer.invoke(IPC.captureScreens),
+    allowScreen: (params) => ipcRenderer.invoke(IPC.captureScreenAllow, params),
   },
   focus: {
     start: (params) => ipcRenderer.invoke(IPC.focusStart, params),

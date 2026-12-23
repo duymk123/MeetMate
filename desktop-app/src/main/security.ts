@@ -51,8 +51,13 @@ export function isAppOrigin(origin: string, source: RendererSource): boolean {
   return target.protocol === 'file:'
 }
 
+/** LiveKit Cloud của cuộc gọi trong MeetMate (C18): chỉ kết nối có mã hóa, cổng mặc định, đúng tên miền. */
+function isCallHost(target: URL): boolean {
+  return ['https:', 'wss:'].includes(target.protocol) && target.port === '' && target.hostname.endsWith('.livekit.cloud')
+}
+
 /**
- * Yêu cầu mạng được phép của session: file trong thư mục giao diện, dev server, Gateway và MinIO.
+ * Yêu cầu mạng được phép của session: file trong thư mục giao diện, dev server, Gateway, MinIO và LiveKit.
  * CSP của index.html không áp dụng trong Web Worker chạy từ file://, nên main phải chặn thay. Worker của giám sát
  * tập trung giữ hình camera, không được gọi ra ngoài (BR-FOCUS-01).
  */
@@ -61,7 +66,7 @@ export function isAllowedRequest(url: string, source: RendererSource, backendOri
   if (!target) return false
   // Dữ liệu trong bộ nhớ của trang và công cụ DevTools (bản cài tắt DevTools), không ra mạng.
   if (['blob:', 'data:', 'devtools:'].includes(target.protocol)) return true
-  if (backendOrigins.includes(target.origin)) return true
+  if (backendOrigins.includes(target.origin) || isCallHost(target)) return true
   if (source.kind === 'dev-server') {
     return target.origin === source.origin || target.origin === source.origin.replace(/^http/, 'ws')
   }
@@ -82,21 +87,21 @@ export function isSafeExternalUrl(url: string): boolean {
  * Quyền cấp cho trang thuộc nguồn giao diện: `media` (mic, camera) và `clipboard-sanitized-write`
  * (`navigator.clipboard.writeText`, ví dụ chép mã mời nhóm). Không cho đọc clipboard; mọi quyền khác bị từ chối.
  * Riêng `display-capture` (`getDisplayMedia`) chỉ cấp trong lượt cho phép thu âm hệ thống ở HOST_LOOPBACK
- * (capture/loopback-gate.ts).
+ * (capture/loopback-gate.ts) hoặc chia sẻ màn hình trong cuộc gọi (capture/screen-gate.ts).
  */
 const GRANTED_PERMISSIONS: ReadonlySet<string> = new Set(['media', 'clipboard-sanitized-write'])
 
-function isGranted(permission: string, loopbackOpen: boolean): boolean {
-  return permission === 'display-capture' ? loopbackOpen : GRANTED_PERMISSIONS.has(permission)
+function isGranted(permission: string, captureOpen: boolean): boolean {
+  return permission === 'display-capture' ? captureOpen : GRANTED_PERMISSIONS.has(permission)
 }
 
 export function shouldGrantPermission(
   permission: string,
   requestingUrl: string,
   source: RendererSource,
-  loopbackOpen = false,
+  captureOpen = false,
 ): boolean {
-  return isGranted(permission, loopbackOpen) && isAppUrl(requestingUrl, source)
+  return isGranted(permission, captureOpen) && isAppUrl(requestingUrl, source)
 }
 
 /** Như shouldGrantPermission, cho các lần Chromium hỏi lại quyền đã cấp (chỉ có origin). */
@@ -104,7 +109,7 @@ export function shouldGrantPermissionCheck(
   permission: string,
   requestingOrigin: string,
   source: RendererSource,
-  loopbackOpen = false,
+  captureOpen = false,
 ): boolean {
-  return isGranted(permission, loopbackOpen) && isAppOrigin(requestingOrigin, source)
+  return isGranted(permission, captureOpen) && isAppOrigin(requestingOrigin, source)
 }

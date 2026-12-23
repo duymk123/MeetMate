@@ -128,6 +128,7 @@ function setup(options: { camera?: boolean; withoutMain?: boolean } = {}) {
   const main = fakeMain()
   const audio: { current: { meetingId: string; level: ReturnType<typeof createStore<number>> } | null } = { current: null }
   const camera = fakeCamera()
+  const screen = { shared: false }
   const monitor = createFocusMonitor({
     api,
     outbox,
@@ -141,10 +142,11 @@ function setup(options: { camera?: boolean; withoutMain?: boolean } = {}) {
     bridge: () => (options.withoutMain ? undefined : main),
     audioSession: () => audio.current,
     createCamera: () => ({ ...camera.watch, start: camera.start, retry: camera.retry }),
+    sharingScreen: () => screen.shared,
     userId: () => 'u-1',
   })
   return {
-    monitor, meeting, bundle, api, raise, end, calls, hub, main, audio, camera, outbox,
+    monitor, meeting, bundle, api, raise, end, calls, hub, main, audio, camera, screen, outbox,
     state: () => monitor.state.get(),
     status: (status: string, offsetMs?: number) => {
       meeting.status = status as MonitoredMeeting['status']
@@ -312,6 +314,21 @@ describe('cảnh báo', () => {
     const startedAt = (Date.parse(raise.mock.calls[0]![1].startedAt) - T0) / 1000
     expect(startedAt).toBeGreaterThanOrEqual(30)
     expect(startedAt).toBeLessThan(33)
+  })
+
+  it('đang chia sẻ màn hình trong cuộc gọi thì mở YouTube không bị nhắc; dừng chia sẻ thì đếm lại từ đầu', async () => {
+    const { monitor, main, raise, screen } = setup()
+    monitor.enter(MEETING)
+    main.app = YOUTUBE
+    screen.shared = true
+    await seconds(300)
+    expect(activeNudges.get()).toEqual([])
+    expect(raise).not.toHaveBeenCalled()
+    screen.shared = false
+    await seconds(50)
+    expect(activeNudges.get()).toEqual([])
+    await seconds(15)
+    expect(activeNudges.get()).toEqual([S1])
   })
 
   it('không thao tác, không nói: S4 không kèm ứng dụng, độ tin cậy theo mic; "Tôi đang nghe" đếm lại', async () => {

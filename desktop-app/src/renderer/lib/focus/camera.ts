@@ -33,8 +33,11 @@ export interface CameraHandlers {
   onFailed(problem: CameraProblem): void
 }
 
-/** Mở camera và bắt đầu nhận diện. Trả hàm tắt; ném `CameraError` khi không mở được. */
-export type OpenCamera = (handlers: CameraHandlers) => Promise<() => void>
+/**
+ * Mở camera và bắt đầu nhận diện. Trả hàm tắt; ném `CameraError` khi không mở được. `inCall`: đang trong cuộc gọi của
+ * MeetMate, camera có thể dùng chung với cuộc gọi.
+ */
+export type OpenCamera = (handlers: CameraHandlers, inCall?: boolean) => Promise<() => void>
 
 // DOM của TypeScript chưa khai MediaStreamTrackProcessor; Chromium có sẵn.
 declare class MediaStreamTrackProcessor {
@@ -48,6 +51,13 @@ const CONSTRAINTS: MediaTrackConstraints = {
   // Worker chỉ lấy 2 khung mỗi giây; tốc độ này đủ cho ô xem camera mà máy đỡ phải giải mã hình.
   frameRate: { ideal: 15 },
 }
+// Chromium giữ camera ở cỡ của lần mở đầu tiên: giám sát mở trước ở cỡ nhỏ thì hình cuộc gọi cũng nhỏ theo. Trong
+// cuộc gọi nên xin đúng cỡ cuộc gọi dùng (h540 của LiveKit).
+const IN_CALL_CONSTRAINTS: MediaTrackConstraints = {
+  width: { ideal: 960 },
+  height: { ideal: 540 },
+  frameRate: { ideal: 25 },
+}
 
 function problemOf(error: unknown): CameraProblem {
   const name = error instanceof DOMException ? error.name : ''
@@ -56,11 +66,11 @@ function problemOf(error: unknown): CameraProblem {
   return 'IN_USE'
 }
 
-export const openCamera: OpenCamera = async ({ onStream, onSample, onFailed }) => {
+export const openCamera: OpenCamera = async ({ onStream, onSample, onFailed }, inCall = false) => {
   if (!navigator.mediaDevices?.getUserMedia) throw new CameraError('NOT_FOUND')
   let stream: MediaStream
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: CONSTRAINTS, audio: false })
+    stream = await navigator.mediaDevices.getUserMedia({ video: inCall ? IN_CALL_CONSTRAINTS : CONSTRAINTS, audio: false })
   } catch (error) {
     throw new CameraError(problemOf(error))
   }

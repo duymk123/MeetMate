@@ -16,6 +16,7 @@ import {
   Notification,
   powerMonitor,
   safeStorage,
+  screen,
   session,
   shell,
   Tray,
@@ -25,11 +26,12 @@ import {
   type WebContents,
 } from 'electron'
 import { autoUpdater } from 'electron-updater'
-import { IPC, type LinkOpen } from '../shared/ipc'
+import { IPC, type LinkOpen, type ScreenChoice } from '../shared/ipc'
 import { createAuthClient } from './auth/auth-client'
 import { createAuthManager, type AuthManager } from './auth/auth-manager'
 import { createTokenStore } from './auth/token-store'
 import { createLoopbackGate } from './capture/loopback-gate'
+import { createScreenGate } from './capture/screen-gate'
 import { deepLinkFromArgv } from './deep-link'
 import { registerRecordingIpc } from './ipc/recording'
 import { registerSaveIpc } from './ipc/save'
@@ -42,8 +44,8 @@ import { createLinkRelay } from './link-relay'
 import { createCatalogStore } from './monitor/catalog-store'
 import { createFocusMonitor, type FocusMonitor } from './monitor/focus-monitor'
 import { createNotifier } from './notifications'
+import { createDisplayMediaHandler } from './platform/win32/display-media'
 import { loadForegroundReader } from './platform/win32/foreground-window'
-import { createLoopbackHandler } from './platform/win32/loopback'
 import { profileUserDataDir, resolveProfile } from './profile'
 import {
   devServerSource,
@@ -91,6 +93,9 @@ let inMeeting = false
 const links = createLinkRelay((link) => mainWindow?.webContents.send(IPC.linkOpen, link))
 /** Lượt cho phép thu âm hệ thống ở HOST_LOOPBACK (capture:loopback-allow). */
 const loopbackGate = createLoopbackGate()
+/** Lượt cho phép chia sẻ màn hình trong cuộc gọi (capture:screen-allow). */
+const screenGate = createScreenGate()
+const captureOpen = (): boolean => loopbackGate.isOpen() || screenGate.isOpen()
 /** Đọc cửa sổ đang mở và thời gian không thao tác cho giám sát tập trung (focus:start tới focus:stop). */
 let focusMonitor: FocusMonitor | null = null
 /** Giữ tham chiếu để icon khay không bị dọn rác. */
@@ -170,37 +175,58 @@ function hardenWebContents(contents: WebContents): void {
  */
 function restrictPermissions(ses: Session): void {
   ses.setPermissionRequestHandler((_contents, permission, callback, details) => {
-    callback(shouldGrantPermission(permission, details.requestingUrl, rendererSource, loopbackGate.isOpen()))
+    callback(shouldGrantPermission(permission, details.requestingUrl, rendererSource, captureOpen()))
   })
   ses.setPermissionCheckHandler((_contents, permission, requestingOrigin) =>
-    shouldGrantPermissionCheck(permission, requestingOrigin, rendererSource, loopbackGate.isOpen()),
+    shouldGrantPermissionCheck(permission, requestingOrigin, rendererSource, captureOpen()),
   )
 }
 
-/** Chặn mọi yêu cầu mạng ngoài Gateway, MinIO và file của app, kể cả từ Web Worker mà CSP không áp dụng. */
+/** Chặn mọi yêu cầu mạng ngoài Gateway, MinIO, LiveKit và file của app, kể cả từ Web Worker mà CSP không áp dụng. */
 function restrictNetwork(ses: Session): void {
   ses.webRequest.onBeforeRequest(({ url }, callback) => {
     const allowed = isAllowedRequest(url, rendererSource, __MEETMATE_BACKEND_ORIGINS__)
     // Không ghi URL: đường dẫn có thể chứa dữ liệu cuộc họp (P13).
-    if (!allowed) console.warn('[main] Chặn yêu cầu mạng ra ngoài Gateway, MinIO')
+    if (!allowed) console.warn('[main] Chặn yêu cầu mạng ra ngoài Gateway, MinIO, LiveKit')
     callback({ cancel: !allowed })
   })
 }
 
-/** Thu âm hệ thống ở HOST_LOOPBACK (mục "Thu âm" của desktop.md). Ngoài Windows, getDisplayMedia bị từ chối. */
+/** Màn hình đang cắm, màn hình chính đứng đầu, các màn hình khác từ trái sang phải. */
+function listScreens(): ScreenChoice[] {
+  if (process.platform !== 'win32') return []
+  const primaryId = screen.getPrimaryDisplay().id
+  return screen
+    .getAllDisplays()
+    .sort((a, b) => Number(b.id === primaryId) - Number(a.id === primaryId) || a.bounds.x - b.bounds.x)
+    .map(({ id, size, scaleFactor }) => ({
+      screenId: String(id),
+      width: Math.round(size.width * scaleFactor),
+      height: Math.round(size.height * scaleFactor),
+      primary: id === primaryId,
+    }))
+}
+
+/**
+ * Thu âm hệ thống ở HOST_LOOPBACK và chia sẻ màn hình trong cuộc gọi (mục "Thu âm", "Gọi video" của desktop.md). Ngoài
+ * Windows, getDisplayMedia bị từ chối.
+ */
 function startCapture(ses: Session): void {
   registerCaptureIpc(
     ipcMain,
     {
       allowLoopback: () => loopbackGate.allow(),
+      screens: listScreens,
+      allowScreen: (screenId) => screenGate.allow(screenId),
       warn: (message) => console.warn(`[capture] ${message}`),
     },
     isTrustedSender,
   )
   if (process.platform !== 'win32') return
   ses.setDisplayMediaRequestHandler(
-    createLoopbackHandler({
-      gate: loopbackGate,
+    createDisplayMediaHandler({
+      loopbackGate,
+      screenGate,
       getScreens: () => desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } }),
       isAppOrigin: (origin) => isAppOrigin(origin, rendererSource),
       warn: (message) => console.warn(`[capture] ${message}`),
