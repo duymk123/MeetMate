@@ -18,11 +18,12 @@ Quy tắc dùng chung của nhóm:
 | BR-MEET-01 | Mọi thành viên nhóm tạo được cuộc họp; người tạo là chủ trì (C11). Mỗi cuộc họp có đúng một chủ trì. |
 | BR-MEET-02 | Chỉ thành viên hiện tại của nhóm được mời vào cuộc họp của nhóm. |
 | BR-MEET-03 | Khi tạo cuộc họp, meeting-service chụp các giá trị của nhóm vào cuộc họp: chế độ LLM, thời gian lưu phiên âm và biên bản, chính sách giám sát (C04, C05, C13). |
-| BR-MEET-04 | Chính sách của cuộc họp (chế độ thu âm, giám sát, camera, mức ngưỡng) chỉ sửa được khi cuộc họp còn `SCHEDULED`. Lúc bắt đầu, chính sách bị khóa. |
+| BR-MEET-04 | Chính sách của cuộc họp (nơi họp, chế độ thu âm, giám sát, camera, mức ngưỡng) chỉ sửa được khi cuộc họp còn `SCHEDULED`. Lúc bắt đầu, chính sách bị khóa. |
 | BR-MEET-05 | Điều khoản đồng ý sinh từ chính sách của cuộc họp và có `termsVersion`. Sửa chính sách thì `termsVersion` đổi và mọi đồng ý cũ mất hiệu lực. |
 | BR-MEET-06 | Người chưa đồng ý điều khoản phiên bản hiện tại không vào được phòng họp và không gửi được audio. Chủ trì cũng phải đồng ý. |
 | BR-MEET-07 | Chủ trì bắt đầu được từ thời điểm theo V06. |
 | BR-MEET-08 | Cuộc họp `LIVE` hoặc `PAUSED` quá V07 thì hệ thống tự kết thúc. |
+| BR-MEET-09 | Cuộc họp trong MeetMate (`callMode = IN_APP`) luôn thu âm `PER_DEVICE` và không có đường link họp ngoài (C18). |
 
 ---
 
@@ -48,9 +49,10 @@ Dữ liệu vào:
 | Thời lượng dự kiến | 15 phút đến 4 giờ, mặc định 60 phút |
 | Chương trình họp | Tùy chọn, tối đa 20 mục, mỗi mục 1 đến 200 ký tự |
 | Người được mời | Chọn từ thành viên nhóm, mặc định tất cả |
-| Chế độ thu âm | `PER_DEVICE` (mặc định), `HOST_LOOPBACK`, `ROOM` (C02) |
+| Họp ở đâu | `IN_APP`: gọi video trong MeetMate (form chọn sẵn); `EXTERNAL`: link ngoài hoặc họp trực tiếp (C18). Request không có trường này là `EXTERNAL` |
+| Chế độ thu âm | `PER_DEVICE` (mặc định), `HOST_LOOPBACK`, `ROOM` (C02). Họp `IN_APP` chỉ dùng `PER_DEVICE`, form không hỏi |
 | Giám sát tập trung | Bật hay tắt, mức ngưỡng, bật camera hay không; mặc định lấy từ chính sách nhóm (UC-FOCUS-01) |
-| Đường link họp ngoài | Tùy chọn, link Meet, Zoom hoặc Teams để thành viên bấm mở; MeetMate không đọc nội dung link |
+| Đường link họp ngoài | Tùy chọn, chỉ có với `EXTERNAL`: link Meet, Zoom hoặc Teams để thành viên bấm mở; MeetMate không đọc nội dung link |
 
 Luồng chính:
 
@@ -74,8 +76,9 @@ Ngoại lệ:
 - E3. Chính sách nhóm không cho bật camera mà người dùng bật: `CAMERA_NOT_ALLOWED_BY_TEAM` (400).
 - E4. team-service không phản hồi: `TEAM_SERVICE_UNAVAILABLE` (503). Không tạo cuộc họp.
 - E5. Gửi lặp do mạng: request có `Idempotency-Key`; gửi lại cùng key trả lại cuộc họp đã tạo (200).
+- E6. Họp `IN_APP` kèm chế độ thu âm khác `PER_DEVICE` hoặc kèm link họp ngoài: `VALIDATION_ERROR` (400).
 
-Quy tắc nghiệp vụ: BR-MEET-01 đến 03, BR-MEET-05.
+Quy tắc nghiệp vụ: BR-MEET-01 đến 03, BR-MEET-05, BR-MEET-09.
 
 Màn hình: SCR-09, SCR-08.
 
@@ -103,14 +106,16 @@ Luồng chính (sửa):
 Luồng thay thế:
 
 - A1. Hủy cuộc họp: chủ trì bấm "Hủy cuộc họp", nhập lý do (tùy chọn, tối đa 500 ký tự), xác nhận. meeting-service chuyển `CANCELLED`, ghi outbox `meeting.cancelled`. notification-service báo mọi người được mời.
+- A2. Có người đang gọi trong phòng chờ (phòng mở trước giờ họp theo V06): đổi sang `EXTERNAL` hoặc hủy thì meeting-service báo LiveKit đóng phòng gọi; bỏ một người khỏi danh sách mời thì ngắt người đó.
 
 Ngoại lệ:
 
 - E1. Không phải chủ trì: `FORBIDDEN` (403).
 - E2. Cuộc họp đã `LIVE`, `PAUSED`, `ENDED` hoặc `CANCELLED`: `INVALID_STATE` (409).
 - E3. Sửa đồng thời: `CONCURRENT_UPDATE` (409).
+- E4. Kiểu họp, chế độ thu âm và link sau khi sửa không khớp BR-MEET-09: `VALIDATION_ERROR` (400).
 
-Quy tắc nghiệp vụ: BR-MEET-02, BR-MEET-04, BR-MEET-05.
+Quy tắc nghiệp vụ: BR-MEET-02, BR-MEET-04, BR-MEET-05, BR-MEET-09.
 
 Màn hình: SCR-09, SCR-08.
 
@@ -168,7 +173,8 @@ Nội dung điều khoản sinh theo chính sách cuộc họp, gồm:
 1. Cuộc họp được ghi âm theo chế độ nào và audio được giữ bao lâu (C13).
 2. Lời nói được phiên âm trên máy chủ của MeetMate (C03).
 3. Nếu chế độ LLM là `EXTERNAL_API`: nội dung phiên âm được gửi tới nhà cung cấp LLM bên ngoài để tóm tắt và trích xuất công việc (C04).
-4. Nếu bật giám sát: các tín hiệu được theo dõi, camera có được dùng không, ảnh camera và tên cửa sổ không rời máy, người trong phòng thấy camera đang bật hay tắt, chủ trì chỉ thấy số người mất tập trung trong lúc họp, báo cáo theo từng người có sau họp, quyền giải trình, thời hạn xóa dữ liệu giám sát (C05, C06, C13).
+4. Nếu họp trong MeetMate: tiếng, hình camera và màn hình chia sẻ đi qua máy chủ của LiveKit; LiveKit chỉ nhận mã người dùng và mã cuộc họp; không ghi hình; camera tắt khi vào phòng; tạm dừng ghi thì cuộc gọi vẫn tiếp tục (C18).
+5. Nếu bật giám sát: các tín hiệu được theo dõi, camera có được dùng không, ảnh dùng để giám sát và tên cửa sổ không rời máy, người trong phòng thấy camera đang bật hay tắt (họp trong MeetMate thì thấy hình khi người đó bật camera của cuộc gọi, và tắt camera cuộc gọi thì giám sát vẫn chạy), chủ trì chỉ thấy số người mất tập trung trong lúc họp, báo cáo theo từng người có sau họp, quyền giải trình, thời hạn xóa dữ liệu giám sát (C05, C06, C13).
 
 Luồng chính:
 
@@ -179,7 +185,7 @@ Luồng chính:
 
 Luồng thay thế:
 
-- A1. Từ chối: người dùng bấm "Không đồng ý". Desktop báo người dùng không vào được phòng họp trên MeetMate, vẫn họp được trên ứng dụng họp ngoài và vẫn xem biên bản sau khi phát hành. meeting-service không lưu gì.
+- A1. Từ chối: người dùng bấm "Không đồng ý". Desktop báo người dùng không vào được phòng họp trên MeetMate, vẫn họp được trên ứng dụng họp ngoài (chỉ với `EXTERNAL`) và vẫn xem biên bản sau khi phát hành. meeting-service không lưu gì.
 
 Ngoại lệ:
 
@@ -201,7 +207,7 @@ Màn hình: SCR-10.
 | Ưu tiên | M |
 | Kích hoạt | Người dùng bấm "Vào phòng" |
 | Tiền điều kiện | Có trong danh sách mời; đã đồng ý điều khoản hiện tại; cuộc họp `LIVE`, `PAUSED`, hoặc `SCHEDULED` và đã tới thời điểm theo V06 |
-| Hậu điều kiện | `meeting_participants.status = JOINED`; phát `participant.joined`; nếu cuộc họp `LIVE` thì desktop bắt đầu gửi audio và mở phiên giám sát |
+| Hậu điều kiện | `meeting_participants.status = JOINED`; phát `participant.joined`; nếu cuộc họp `LIVE` thì desktop bắt đầu gửi audio và mở phiên giám sát; nếu họp trong MeetMate thì desktop vào cuộc gọi |
 
 Luồng chính:
 
@@ -210,6 +216,7 @@ Luồng chính:
 3. meeting-service kiểm điều kiện, chuyển trạng thái người đó sang `JOINED`, ghi outbox `participant.joined`.
 4. Desktop mở SCR-11, đăng ký nghe `/topic/meetings/{id}/transcript` và `/topic/meetings/{id}/state`.
 5. Nếu cuộc họp `LIVE`: desktop mở `/ws/audio` (UC-TRANS-01) và bắt đầu phiên giám sát nếu cuộc họp bật giám sát (UC-FOCUS-02).
+6. Nếu cuộc họp `IN_APP`: desktop vào cuộc gọi theo A7, không chờ cuộc họp `LIVE`.
 
 Luồng thay thế:
 
@@ -217,8 +224,15 @@ Luồng thay thế:
 - A2. Máy không gửi audio: với chế độ `HOST_LOOPBACK` và `ROOM`, chỉ máy chủ trì (hoặc máy được chọn ở phòng họp) gửi audio. Máy khác chỉ xem phiên âm, vẫn chạy giám sát nếu bật.
 - A3. Rời phòng: người dùng bấm "Rời phòng". Desktop đóng `/ws/audio`, kết thúc phiên giám sát. meeting-service chuyển sang `LEFT`, ghi outbox `participant.left`. Người dùng vào lại được bằng luồng chính, không phải đồng ý lại nếu điều khoản không đổi.
 - A4. Mất kết nối: desktop tự nối lại. Quá 2 phút không nối lại được, meeting-service coi như rời phòng (`LEFT`).
-- A5. Tắt mic MeetMate: SCR-11 luôn hiện nút "Tắt mic MeetMate". Bấm thì desktop ngừng gửi audio. Nút này độc lập với nút tắt mic của ứng dụng họp ngoài; desktop nhắc điều này khi người dùng vào phòng lần đầu.
-- A6. Trạng thái mic, camera: khi mic hoặc camera của MeetMate trên máy đổi giữa bật và tắt, desktop gửi heartbeat ngay kèm `micOn`, `cameraOn`. meeting-service lưu và ghi outbox `participant.media-changed` khi giá trị thật sự đổi; notification-service đẩy `/topic/meetings/{id}/state` kind `PARTICIPANT_MEDIA_CHANGED`, desktop của mọi người tải lại danh sách "Trong phòng". Mic chỉ hiện với máy được gửi audio (A2), camera chỉ hiện khi cuộc họp bật camera. Đây là mic, camera của MeetMate, không phải của ứng dụng họp ngoài. Vào phòng thì cả hai về tắt; người không `JOINED` luôn là tắt.
+- A5. Tắt mic MeetMate: SCR-11 luôn hiện nút "Tắt mic MeetMate". Bấm thì desktop ngừng gửi audio. Nút này độc lập với nút tắt mic của ứng dụng họp ngoài; desktop nhắc điều này khi người dùng vào phòng lần đầu. Họp trong MeetMate thì chỉ có một nút "Tắt mic" cho cả cuộc gọi và phiên âm.
+- A6. Trạng thái mic, camera: khi mic hoặc camera của MeetMate trên máy đổi giữa bật và tắt, desktop gửi heartbeat ngay kèm `micOn`, `cameraOn`. meeting-service lưu và ghi outbox `participant.media-changed` khi giá trị thật sự đổi; notification-service đẩy `/topic/meetings/{id}/state` kind `PARTICIPANT_MEDIA_CHANGED`, desktop của mọi người tải lại danh sách "Trong phòng". Mic chỉ hiện với máy được gửi audio (A2), camera chỉ hiện khi cuộc họp bật camera. Đây là mic, camera của MeetMate, không phải của ứng dụng họp ngoài. Họp trong MeetMate thì `cameraOn` là camera của cuộc gọi và luôn hiện; camera giám sát không tính. Vào phòng thì cả hai về tắt; người không `JOINED` luôn là tắt.
+- A7. Gọi video trong MeetMate (`IN_APP`, C18):
+  1. Desktop xin vé `POST /meetings/{id}/call-token`. meeting-service kiểm người gọi `JOINED`, đã đồng ý điều khoản hiện tại, cuộc họp chưa kết thúc, rồi trả vé hạn 10 phút.
+  2. Desktop nối thẳng tới LiveKit. Mic bật, camera tắt. Tên người trong ô hình lấy từ danh sách người họp.
+  3. SCR-11 hiện lưới hình, nút mic, camera, chia sẻ màn hình. Chỉ chia sẻ được cả màn hình; máy có nhiều màn hình thì chọn một. Không gửi âm thanh hệ thống.
+  4. Mở màn hình khác trong app thì cuộc gọi, phiên âm và chia sẻ màn hình vẫn chạy; thanh đầu trang luôn cho biết đang trong phòng và có nút dừng chia sẻ.
+  5. Rời phòng, cuộc họp kết thúc hoặc đăng xuất thì desktop ngắt cuộc gọi, tắt mic, camera, dừng chia sẻ.
+  6. Mất mạng thì desktop tự nối lại, quá lâu thì xin vé mới. Bị đưa ra khỏi phòng gọi, phòng gọi bị đóng, hoặc cùng tài khoản vào gọi ở máy khác thì không tự nối lại.
 
 Ngoại lệ:
 
@@ -227,8 +241,9 @@ Ngoại lệ:
 - E3. Chưa tới thời điểm vào phòng: `MEETING_NOT_OPEN_YET` (409) kèm thời điểm mở.
 - E4. Cuộc họp đã kết thúc hoặc bị hủy: `INVALID_STATE` (409).
 - E5. Không có quyền mic của hệ điều hành: desktop hướng dẫn mở cài đặt quyền mic của Windows. Người dùng vẫn vào phòng được nhưng không gửi audio.
+- E6. Không gọi video được (A7): cuộc họp `EXTERNAL`, đã kết thúc hoặc người gọi không `JOINED` trả `INVALID_STATE` (409); chưa đồng ý điều khoản hiện tại trả `CONSENT_REQUIRED` (409); server chưa có khóa LiveKit trả `CALL_SERVICE_UNAVAILABLE` (503). LiveKit không nối được hoặc hết hạn mức thì desktop báo và cho thử lại. Mọi trường hợp, phòng họp, phiên âm và giám sát vẫn chạy.
 
-Quy tắc nghiệp vụ: BR-MEET-06, BR-MEET-07.
+Quy tắc nghiệp vụ: BR-MEET-06, BR-MEET-07, BR-MEET-09.
 
 Màn hình: SCR-10, SCR-11.
 
@@ -290,6 +305,7 @@ Luồng chính:
 Luồng thay thế:
 
 - A1. Giám sát khi tạm dừng: focus engine trên desktop tạm ngừng đếm tín hiệu trong lúc `PAUSED`. Thời gian tạm dừng không tính vào báo cáo tập trung.
+- A2. Họp trong MeetMate: tạm dừng chỉ ngừng phiên âm. Mọi người vẫn nghe, thấy nhau và chia sẻ màn hình được. Desktop ghi rõ điều này ở dải tạm dừng.
 
 Ngoại lệ:
 
@@ -347,6 +363,7 @@ Luồng chính:
 3. notification-service đẩy trạng thái `ENDED`; các desktop đóng `/ws/audio`, kết thúc phiên giám sát, chuyển sang màn hình "Cuộc họp đã kết thúc, AI đang tạo biên bản".
 4. ai-service bắt đầu xử lý sau họp (UC-SUM-01, UC-TASK-01).
 5. focus-service tổng hợp báo cáo (UC-FOCUS-05).
+6. Nếu họp trong MeetMate: sau khi lưu, meeting-service báo LiveKit đóng phòng gọi. LiveKit lỗi thì chỉ ghi log và thử lại, cuộc họp vẫn `ENDED`; desktop cũng tự ngắt khi nhận trạng thái.
 
 Luồng thay thế:
 

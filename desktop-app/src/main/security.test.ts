@@ -58,6 +58,20 @@ describe('isAllowedRequest', () => {
     }
   })
 
+  it('cho LiveKit Cloud của cuộc gọi, chặn tên miền giả và kết nối không mã hóa', () => {
+    for (const url of ['wss://meetmate-abc.livekit.cloud/rtc?access_token=x', 'https://meetmate-abc.osingapore1b.production.livekit.cloud/settings/regions']) {
+      expect(isAllowedRequest(url, packaged, backend)).toBe(true)
+    }
+    for (const url of [
+      'ws://meetmate-abc.livekit.cloud/rtc',
+      'https://livekit.cloud.evil.example/',
+      'https://evillivekit.cloud/',
+      'https://meetmate-abc.livekit.cloud:8443/',
+    ]) {
+      expect(isAllowedRequest(url, packaged, backend)).toBe(false)
+    }
+  })
+
   it('bản build chỉ đọc file trong thư mục giao diện', () => {
     expect(isAllowedRequest(`${APP}/index.html`, packaged, backend)).toBe(true)
     expect(isAllowedRequest(`${APP}/assets/face_landmarker-abc.task`, packaged, backend)).toBe(true)
@@ -133,7 +147,7 @@ describe('shouldGrantPermission', () => {
     }
   })
 
-  it('display-capture chỉ cấp trong lượt cho phép thu âm hệ thống, từ nguồn giao diện', () => {
+  it('display-capture chỉ cấp trong lượt cho phép thu âm hệ thống hoặc chia sẻ màn hình, từ nguồn giao diện', () => {
     expect(shouldGrantPermission('display-capture', 'http://localhost:5173/#/meetings/1', dev)).toBe(false)
     expect(shouldGrantPermissionCheck('display-capture', 'file:///', packaged)).toBe(false)
     expect(shouldGrantPermission('display-capture', 'http://localhost:5173/#/meetings/1', dev, true)).toBe(true)

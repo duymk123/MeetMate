@@ -47,6 +47,7 @@ Chạy toàn bộ bằng Docker cần nhiều RAM vì có 7 MySQL, Kafka, Keyclo
    | `STT_MODEL`, `STT_DEVICE`, `STT_COMPUTE_TYPE` | Không | `small`, `cuda`, `int8` (C16). Model đổi khi nhóm chốt |
    | `DIARIZATION_DEVICE` | Không | `cuda`. Đặt `cpu` khi thiếu VRAM |
    | `HF_TOKEN` | Để tách người nói | Token đọc của Hugging Face. Tài khoản cần chấp nhận điều khoản các model pyannote trên trang của model |
+   | `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | Để gọi video trong MeetMate | Lấy ở trang project của LiveKit Cloud, mục API Keys (C18). `LIVEKIT_URL` dạng `wss://<project>.livekit.cloud`. Bấm hiện secret rồi mới chép, đừng chép chuỗi dấu chấm. Thiếu thì meeting-service trả `CALL_SERVICE_UNAVAILABLE`, phòng họp vẫn chạy |
    | `VITE_API_BASE_URL`, `VITE_WS_BASE_URL` | Không | `http://localhost:8080`, `ws://localhost:8080` |
    | `MINIO_PUBLIC_ENDPOINT`, `VITE_MINIO_PUBLIC_URL` | Không | `http://localhost:9000`. Địa chỉ MinIO desktop với tới để hiện ảnh đại diện, hai biến phải trùng nhau |
 
@@ -336,6 +337,7 @@ Kết quả đo NFR-01 và NFR-03 lấy trên máy demo (C16).
 | Phiên âm chậm, `transcriptionLagging` | ai-service chạy CPU vì không thấy GPU, hoặc laptop chạy pin | Xem log ai-service lúc khởi động có ghi thiết bị `cuda` không; cắm sạc; chạy lệnh kiểm GPU trong Docker ở mục GPU |
 | Desktop không có tiếng | Windows chặn mic cho ứng dụng desktop | Cài đặt Windows, Quyền riêng tư, Microphone, bật "Cho phép ứng dụng desktop truy cập" |
 | Desktop không bật camera | Như trên với Camera, hoặc ứng dụng họp khác đang giữ camera | Bật quyền; Zoom và Teams có thể giữ camera độc quyền |
+| Phòng họp báo chưa gọi video được | Thiếu hoặc sai `LIVEKIT_*`, hoặc mạng chặn LiveKit | Xem log meeting-service lúc khởi động có dòng "LiveKit chưa dùng được" không; điền `.env` rồi chạy lại meeting-service. Mạng công ty có thể chặn UDP, thử mạng khác |
 | Đăng nhập lại mỗi lần mở app | `safeStorage` không mã hóa được trên tài khoản Windows đó | Xem log main; xảy ra khi chạy bằng tài khoản không có hồ sơ người dùng đầy đủ |
 | Không nhận email | Service gửi tới SMTP thật | Kiểm `MAIL_HOST=localhost`, `MAIL_PORT=1025` khi chạy IDE |
 | Link `meetmate://` không mở app | Bản dev chưa đăng ký protocol | Chỉ bản cài từ `npm --prefix desktop-app run dist` đăng ký protocol; khi dev mở đường dẫn bằng tay |

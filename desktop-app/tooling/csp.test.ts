@@ -44,7 +44,7 @@ describe('buildCsp', () => {
       "default-src 'self'; " +
         "script-src 'self' 'wasm-unsafe-eval'; " +
         "worker-src 'self' blob:; " +
-        "connect-src 'self' http://localhost:8080 ws://localhost:8080; " +
+        "connect-src 'self' http://localhost:8080 ws://localhost:8080 https://*.livekit.cloud wss://*.livekit.cloud; " +
         "img-src 'self' data: blob: http://localhost:9000; " +
         "media-src 'self' blob: http://localhost:9000; " +
         "style-src 'self' 'unsafe-inline'; " +
@@ -55,7 +55,7 @@ describe('buildCsp', () => {
   it('bản dev thêm script inline và kết nối tới dev server', () => {
     const csp = buildCsp({ ...origins, devServerOrigin: 'http://localhost:5173' })
     expect(csp).toContain("script-src 'self' 'wasm-unsafe-eval' 'unsafe-inline'")
-    expect(csp).toContain('connect-src \'self\' http://localhost:8080 ws://localhost:8080 http://localhost:5173 ws://localhost:5173')
+    expect(csp).toContain('connect-src \'self\' http://localhost:8080 ws://localhost:8080 https://*.livekit.cloud wss://*.livekit.cloud http://localhost:5173 ws://localhost:5173')
   })
 
   it('bản build không có unsafe-inline cho script', () => {

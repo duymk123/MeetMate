@@ -6,7 +6,7 @@ Muốn đổi một quyết định đã chốt thì thêm mục mới, ghi rõ 
 
 | Mã | Chủ đề | Chốt | Ngày |
 |---|---|---|---|
-| [C01](#c01-meetmate-chạy-cạnh-ứng-dụng-họp-có-sẵn) | Mô hình tham gia họp | Chạy cạnh ứng dụng họp có sẵn | 2026-12-13 |
+| [C01](#c01-meetmate-chạy-cạnh-ứng-dụng-họp-có-sẵn) | Mô hình tham gia họp | Đã được thay bởi C18 | 2026-12-13 |
 | [C02](#c02-nguồn-audio-chủ-trì-chọn-chế-độ) | Nguồn audio | Cả hai cách, chủ trì chọn | 2026-12-13 |
 | [C03](#c03-tự-host-stt) | Nơi chạy STT | Tự host faster-whisper | 2026-12-13 |
 | [C04](#c04-llm-cấu-hình-theo-nhóm) | LLM và dữ liệu gửi ra ngoài | Cấu hình theo nhóm | 2026-12-13 |
@@ -23,6 +23,7 @@ Muốn đổi một quyết định đã chốt thì thêm mục mới, ghi rõ 
 | [C15](#c15-giá-trị-v01-đến-v16-trong-đặc-tả-use-case) | Giá trị trong đặc tả use case | V01 đến V16 theo đề xuất | 2026-12-13 |
 | [C16](#c16-stt-chạy-trên-laptop-rtx-3050-của-nhóm) | Máy chạy STT | Dev và demo trên laptop RTX 3050 4 GB của nhóm, model chốt sau khi đo. Thay C14 | 2026-12-13 |
 | [C17](#c17-bốn-vai-trò-trong-nhóm) | Vai trò trong nhóm | Trưởng nhóm, phó nhóm, thư ký, thành viên; chỉ trưởng nhóm gán | 2026-12-23 |
+| [C18](#c18-gọi-video-ngay-trong-meetmate) | Mô hình tham gia họp | Gọi video trong MeetMate qua LiveKit Cloud, hoặc link họp ngoài như trước. Thay C01 | 2026-12-23 |
 
 ---
 
@@ -88,7 +89,7 @@ Muốn đổi một quyết định đã chốt thì thêm mục mới, ghi rõ 
   - focus-service phát `focus.live-status` thay cho `focus.warning-raised`. Client gửi cảnh báo khi bắt đầu vượt ngưỡng và cập nhật khi tín hiệu kết thúc.
   - Chi tiết theo từng người chỉ có trong báo cáo sau họp (UC-FOCUS-05).
   - Người bị cảnh báo vẫn được nhắc riêng trên máy như trước.
-  - Bổ sung ngày 2026-12-23, chủ dự án xác nhận: người trong phòng thấy mic và camera của MeetMate trên máy từng người đang bật hay tắt (UC-MEET-05 A6). Không ai thấy hình của người khác, và không thấy ai đang mất tập trung. Điều khoản đồng ý ghi rõ khi cuộc họp dùng camera.
+  - Bổ sung ngày 2026-12-23, chủ dự án xác nhận: người trong phòng thấy mic và camera của MeetMate trên máy từng người đang bật hay tắt (UC-MEET-05 A6). Không ai thấy hình của người khác, và không thấy ai đang mất tập trung. Điều khoản đồng ý ghi rõ khi cuộc họp dùng camera. Cuộc họp gọi video trong MeetMate thì theo C18.
 
 ## C07. Thời gian lưu dữ liệu
 
@@ -266,3 +267,29 @@ Muốn đổi một quyết định đã chốt thì thêm mục mới, ghi rõ 
   - team-service thêm `PUT /api/v1/teams/{teamId}/members/{userId}/role` và Flyway V2. task-service coi `OWNER`, `DEPUTY`, `SECRETARY` là người quản lý việc.
   - Sửa và phát hành biên bản, sửa phiên âm vẫn chỉ của chủ trì cuộc họp (BR-SUM-02), kể cả với thư ký.
   - Thông báo về thành viên và việc mất người phụ trách vẫn chỉ gửi trưởng nhóm.
+
+## C18. Gọi video ngay trong MeetMate
+
+- Câu hỏi: C01 chọn chạy cạnh Meet, Zoom, Teams nên người dùng phải mở hai ứng dụng. MeetMate có tự làm cuộc gọi video không, và làm bằng gì?
+- Phương án:
+
+  | Phương án | Được | Mất |
+  |---|---|---|
+  | (a) Giữ C01 | Không thêm gì | Vẫn phải mở hai ứng dụng |
+  | (b) LiveKit Cloud: máy của LiveKit chuyển tiếng và hình | Không cần máy chủ, IP công khai hay mở cổng; máy chạy backend không gánh video | Tiếng, hình đi qua dịch vụ ngoài; gói miễn phí có hạn mức |
+  | (c) Tự chạy LiveKit trên máy của nhóm | Dữ liệu không qua bên thứ ba | Cần IP công khai, mở cổng UDP; laptop của nhóm không đủ băng thông gửi lên |
+
+- Chốt: (b), ngày 2026-12-23, chủ dự án xác nhận. Vẫn giữ cách họp cũ bằng link ngoài; chủ trì chọn cho từng cuộc họp.
+- Ảnh hưởng:
+  - `meetings.call_mode` có hai giá trị: `IN_APP` (trong MeetMate) và `EXTERNAL` (link ngoài hoặc họp trực tiếp). Form tạo họp chọn sẵn `IN_APP`. Cuộc họp đã có và bản desktop cũ không gửi trường này là `EXTERNAL`.
+  - `IN_APP` luôn thu âm `PER_DEVICE` và không có link họp ngoài. Đổi `callMode` thì `termsVersion` tăng (BR-MEET-05).
+  - meeting-service cấp vé vào phòng gọi, hạn 10 phút, qua `POST /meetings/{meetingId}/call-token`. Vé chỉ mang mã người dùng và mã cuộc họp, không mang tên, email hay tiêu đề. Khóa LiveKit chỉ nằm ở meeting-service.
+  - Desktop nối thẳng tới LiveKit. Tiếng, hình không đi qua Gateway. Phiên âm vẫn đi đường cũ `/ws/audio` tới ai-service (C03), LiveKit không phiên âm.
+  - Một nút mic điều khiển cả cuộc gọi và phiên âm. Mic bật khi vào phòng, camera tắt cho tới khi người dùng bấm.
+  - Gọi được từ lúc vào phòng, kể cả khi chưa bắt đầu hoặc đang tạm dừng ghi. Phiên âm chỉ chạy khi `LIVE`.
+  - Chỉ chia sẻ được cả màn hình, không chọn từng cửa sổ, để tên cửa sổ không rời main process (BR-FOCUS-01).
+  - Không ghi hình cuộc gọi, không có chat hay phòng nhỏ.
+  - Cuộc họp kết thúc, bị hủy, hoặc một người bị xóa khỏi nhóm thì meeting-service báo LiveKit ngắt. Lệnh này lỗi thì chỉ ghi log, không chặn việc kết thúc họp.
+  - LiveKit lỗi hoặc hết hạn mức thì cuộc gọi không chạy, phòng họp, phiên âm và giám sát vẫn chạy.
+  - Bổ sung C06: ở cuộc họp `IN_APP`, người trong phòng thấy hình camera của người đã bấm bật camera trong cuộc gọi. Vẫn không ai thấy ai đang mất tập trung. Hình dùng để giám sát vẫn chỉ xử lý trên máy (P14).
+  - Giới hạn: vé đã cấp còn dùng được tối đa 10 phút. LiveKit Cloud thu hồi vé của người bị đưa ra khỏi phòng; với cuộc họp vừa kết thúc, desktop tự ngắt và không xin vé mới được.

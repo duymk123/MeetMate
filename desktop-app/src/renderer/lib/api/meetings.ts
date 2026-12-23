@@ -7,6 +7,8 @@ import { focusKeys, type FocusLevel } from './focus'
 export type MeetingStatus = 'SCHEDULED' | 'LIVE' | 'PAUSED' | 'ENDED' | 'CANCELLED'
 export type LiveCaptureMode = 'PER_DEVICE' | 'HOST_LOOPBACK' | 'ROOM'
 export type CaptureMode = LiveCaptureMode | 'IMPORT'
+/** `IN_APP`: gọi video trong MeetMate. `EXTERNAL`: link ngoài hoặc họp trực tiếp (C18). */
+export type CallMode = 'EXTERNAL' | 'IN_APP'
 export type ParticipantStatus = 'INVITED' | 'JOINED' | 'LEFT' | 'REMOVED'
 export type ProcessingStatus =
   | 'NOT_STARTED' | 'PENDING' | 'TRANSCRIBING' | 'SUMMARIZING' | 'EXTRACTING' | 'COMPLETED' | 'FAILED'
@@ -18,7 +20,7 @@ export type MeetingParticipant = PersonRef & {
   joinedAt?: string | null
   /** Máy người này gửi audio theo chế độ thu âm. */
   sendsAudio?: boolean
-  /** Mic, camera của MeetMate đang bật trên máy người này. Không phải mic, camera của ứng dụng họp ngoài. */
+  /** Mic, camera của MeetMate đang bật trên máy người này. Họp `IN_APP` thì camera là camera của cuộc gọi. */
   micOn?: boolean
   cameraOn?: boolean
 }
@@ -48,6 +50,7 @@ export type MeetingDetail = MeetingSummary & {
   description?: string | null
   expectedDurationMinutes?: number
   agenda?: { position: number; title: string }[]
+  callMode?: CallMode
   externalMeetingUrl?: string | null
   termsVersion: number
   llmMode: 'EXTERNAL_API' | 'INTERNAL'
@@ -75,6 +78,7 @@ export type MeetingInput = {
   agenda: string[]
   inviteeIds: string[]
   captureMode: LiveCaptureMode
+  callMode: CallMode
   focusPolicy: { enabled: boolean; level: FocusLevel; cameraEnabled: boolean }
   externalMeetingUrl?: string | null
 }
@@ -86,6 +90,8 @@ export type MeetingTerms = {
   sections: { key: string; title: string; body: string }[]
   myConsent?: Consent | null
 }
+/** Vé vào phòng gọi, hạn 10 phút (UC-MEET-05 A7). */
+export type CallToken = { url: string; token: string; expiresAt: string }
 export type JoinResult = { meeting: MeetingDetail; sendsAudio: boolean; heartbeatIntervalSeconds?: number }
 export type MeetingBookmark = {
   bookmarkId: string
@@ -127,6 +133,13 @@ const errorMessages: ErrorMessages = {
   BOOKMARK_LIMIT_REACHED: 'Cuộc họp đã đủ 100 mốc đánh dấu.',
 }
 
+const callErrorMessages: ErrorMessages = {
+  ...errorMessages,
+  INVALID_STATE: 'Chưa gọi được. Trạng thái cuộc họp vừa thay đổi, hãy xem lại.',
+  CONSENT_REQUIRED: 'Bạn cần đồng ý điều khoản mới trước khi gọi.',
+  CALL_SERVICE_UNAVAILABLE: 'Máy chủ chưa bật gọi video. Phòng họp và phiên âm vẫn chạy.',
+}
+
 export const meetingKeys = {
   all: ['meetings'] as const,
   list: (scope: string, filter: MeetingFilter) => ['meetings', 'list', scope, filter] as const,
@@ -159,6 +172,7 @@ export const meetingsApi = {
   join: (id: string) => post<JoinResult>(path(id, '/join')),
   heartbeat: (id: string, media: RoomMedia) => post<void>(path(id, '/heartbeat'), media),
   leave: (id: string) => post<void>(path(id, '/leave')),
+  callToken: (id: string) => api<CallToken>(path(id, '/call-token'), { method: 'POST', errorMessages: callErrorMessages }),
   change: (id: string, action: 'start' | 'pause' | 'resume' | 'end') => post<MeetingDetail>(path(id, '/' + action)),
   bookmarks: (id: string, signal?: AbortSignal) =>
     api<MeetingBookmark[]>(path(id, '/bookmarks'), { signal, errorMessages }),

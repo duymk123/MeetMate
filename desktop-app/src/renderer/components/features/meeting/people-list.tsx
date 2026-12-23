@@ -6,7 +6,7 @@ const ORDER = { JOINED: 0, INVITED: 1, LEFT: 2, REMOVED: 3 } as const
 const PRESENCE = { JOINED: 'Trong phòng', INVITED: 'Chưa vào', LEFT: 'Đã rời', REMOVED: '' } as const
 
 /**
- * Người của cuộc họp. `live` thì hiện ai đang trong phòng, mic và (khi cuộc họp dùng camera, `camera`) camera của
+ * Người của cuộc họp. `live` thì hiện ai đang trong phòng, mic và (khi có gọi video hoặc giám sát bằng camera, `camera`) camera của
  * MeetMate trên máy họ đang bật hay tắt. Máy không được gửi audio theo chế độ thu âm thì không có biểu tượng mic.
  */
 export function PeopleList({ people, live = false, camera = false }: { people: MeetingParticipant[]; live?: boolean; camera?: boolean }) {

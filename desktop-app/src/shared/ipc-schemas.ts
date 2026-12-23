@@ -46,6 +46,14 @@ export const loopbackAllowParamsSchema = z.strictObject({
 })
 export type LoopbackAllowParams = z.infer<typeof loopbackAllowParamsSchema>
 
+// capture:screen-allow. Ngay trước getDisplayMedia khi chia sẻ màn hình trong cuộc gọi (mục "Gọi video" của desktop.md).
+// `screenId` lấy từ capture:screens.
+export const screenAllowParamsSchema = z.strictObject({
+  meetingId: z.guid(),
+  screenId: z.string().regex(/^-?\d{1,20}$/),
+})
+export type ScreenAllowParams = z.infer<typeof screenAllowParamsSchema>
+
 // focus:start. Lấy từ FocusSessionBundle của OpenAPI focus-service (UC-FOCUS-02 bước 2).
 export const focusStartParamsSchema = z.strictObject({
   sessionId: z.guid(),

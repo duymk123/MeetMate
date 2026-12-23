@@ -2,7 +2,7 @@ import { Outlet } from 'react-router'
 import { Brand } from '@/components/features/shell/brand'
 
 const notes = [
-  { at: '09:00', text: 'Họp như thường lệ trên Meet, Zoom hoặc ngay trong phòng.' },
+  { at: '09:00', text: 'Gọi video ngay trong MeetMate, hoặc họp như thường lệ trên Meet, Zoom, trong phòng.' },
   { at: '09:45', text: 'MeetMate ghi lại ai nói gì, có mốc giờ để nghe lại.' },
   { at: '10:00', text: 'Họp xong có biên bản nháp và danh sách việc chờ bạn duyệt.' },
 ]

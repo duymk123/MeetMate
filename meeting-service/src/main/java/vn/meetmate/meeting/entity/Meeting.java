@@ -15,6 +15,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
+import vn.meetmate.meeting.common.CallMode;
 import vn.meetmate.meeting.common.CaptureMode;
 import vn.meetmate.meeting.common.EndReason;
 import vn.meetmate.meeting.common.FocusLevel;
@@ -76,6 +77,12 @@ public class Meeting extends BaseEntity {
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "capture_mode", nullable = false, length = 16)
     private CaptureMode captureMode = CaptureMode.PER_DEVICE;
+
+    /** C18: gọi video trong MeetMate hay họp ở ngoài. */
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(name = "call_mode", nullable = false, length = 10)
+    private CallMode callMode = CallMode.EXTERNAL;
 
     @Column(name = "scheduled_start_at")
     private Instant scheduledStartAt;

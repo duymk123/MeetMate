@@ -37,18 +37,20 @@ public class TeamMembershipServiceImpl implements TeamMembershipService {
     private final MeetingParticipantRepository participants;
     private final ProcessedEventClaimer claimer;
     private final OutboxWriter outbox;
+    private final CallRooms callRooms;
     private final MeetingLifecycleServiceImpl lifecycle;
     private final Clock clock;
     private final TransactionTemplate tx;
 
     public TeamMembershipServiceImpl(MeetingRepository meetings, MeetingParticipantRepository participants,
-                                     ProcessedEventClaimer claimer, OutboxWriter outbox,
+                                     ProcessedEventClaimer claimer, OutboxWriter outbox, CallRooms callRooms,
                                      MeetingLifecycleServiceImpl lifecycle, Clock clock,
                                      PlatformTransactionManager transactionManager) {
         this.meetings = meetings;
         this.participants = participants;
         this.claimer = claimer;
         this.outbox = outbox;
+        this.callRooms = callRooms;
         this.lifecycle = lifecycle;
         this.clock = clock;
         this.tx = new TransactionTemplate(transactionManager);
@@ -92,6 +94,7 @@ public class TeamMembershipServiceImpl implements TeamMembershipService {
         if (participants.markRemoved(invited.get().getId(), now) == 0) {
             return false;
         }
+        callRooms.remove(meeting, event.userId());
         if (meetingStatus != MeetingStatus.SCHEDULED) {
             // Phát cho cả người chưa vào phòng: desktop cần sự kiện để bỏ họ khỏi danh sách người tham gia.
             outbox.append(KafkaTopics.PARTICIPANT_LEFT, meetingId, now, ParticipationServiceImpl.leftPayload(
@@ -129,5 +132,6 @@ public class TeamMembershipServiceImpl implements TeamMembershipService {
         }
         Meeting cancelled = meetings.findById(meetingId).orElseThrow();
         outbox.append(KafkaTopics.MEETING_CANCELLED, meetingId, now, MeetingServiceImpl.cancelledPayload(cancelled));
+        callRooms.close(cancelled);
     }
 }

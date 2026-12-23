@@ -187,7 +187,7 @@ paths:
       summary: Sửa cuộc họp
       description: |
         Quyền: chủ trì. Chỉ khi `SCHEDULED` (BR-MEET-04).
-        Đổi `captureMode` hoặc `focusPolicy` thì `termsVersion` tăng và mọi đồng ý cũ mất hiệu lực (BR-MEET-05). Phát `meeting.updated`.
+        Đổi `callMode`, `captureMode` hoặc `focusPolicy` thì `termsVersion` tăng và mọi đồng ý cũ mất hiệu lực (BR-MEET-05). Phát `meeting.updated`.
       x-use-cases: [UC-MEET-02]
       requestBody:
         required: true
@@ -353,6 +353,39 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: '`INVALID_STATE` (cuộc họp đã kết thúc hoặc người gọi không `JOINED`)'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/v1/meetings/{meetingId}/call-token:
+    parameters:
+      - $ref: '#/components/parameters/MeetingId'
+    post:
+      tags: [Participants]
+      operationId: createCallToken
+      summary: Xin vé vào cuộc gọi video trong MeetMate
+      description: |
+        Chỉ với cuộc họp `callMode = IN_APP` (C18). Người gọi đang `JOINED` và đã đồng ý điều khoản hiện tại; gọi được cả khi cuộc họp `SCHEDULED` hoặc `PAUSED`.
+        Desktop nối thẳng tới `url` của LiveKit bằng `token`. Mỗi lần nối lại từ đầu thì xin vé mới. Response không được cache, không ghi vé ra log.
+      x-use-cases: [UC-MEET-05]
+      responses:
+        '200':
+          description: Vé vào phòng gọi
+          headers:
+            Cache-Control:
+              schema: { type: string, enum: [no-store] }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CallToken' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`INVALID_STATE` (cuộc họp đã kết thúc, không phải `IN_APP`, hoặc người gọi không `JOINED`) hoặc `CONSENT_REQUIRED`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '503':
+          description: '`CALL_SERVICE_UNAVAILABLE`: server chưa có khóa LiveKit. Phòng họp và phiên âm vẫn chạy'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
@@ -1043,6 +1076,10 @@ components:
     LiveCaptureMode:
       type: string
       enum: [PER_DEVICE, HOST_LOOPBACK, ROOM]
+    CallMode:
+      type: string
+      enum: [EXTERNAL, IN_APP]
+      description: Nơi cuộc họp diễn ra (C18). `IN_APP` là gọi video trong MeetMate, bắt buộc `captureMode = PER_DEVICE` và không có `externalMeetingUrl`; sai thì `VALIDATION_ERROR`. `EXTERNAL` là link ngoài hoặc họp trực tiếp
     LlmMode:
       type: string
       enum: [EXTERNAL_API, INTERNAL]
@@ -1115,6 +1152,10 @@ components:
           maxItems: 50
           items: { type: string, format: uuid }
         captureMode: { $ref: '#/components/schemas/LiveCaptureMode' }
+        callMode:
+          allOf:
+            - $ref: '#/components/schemas/CallMode'
+          default: EXTERNAL
         focusPolicy: { $ref: '#/components/schemas/FocusPolicyInput' }
         externalMeetingUrl: { type: string, format: uri, maxLength: 500 }
     UpdateMeetingRequest:
@@ -1135,6 +1176,7 @@ components:
           maxItems: 50
           items: { type: string, format: uuid }
         captureMode: { $ref: '#/components/schemas/LiveCaptureMode' }
+        callMode: { $ref: '#/components/schemas/CallMode' }
         focusPolicy: { $ref: '#/components/schemas/FocusPolicyInput' }
         externalMeetingUrl: { type: string, format: uri, maxLength: 500, nullable: true }
         version: { type: integer }
@@ -1201,6 +1243,7 @@ components:
             agenda:
               type: array
               items: { $ref: '#/components/schemas/AgendaItem' }
+            callMode: { $ref: '#/components/schemas/CallMode' }
             externalMeetingUrl: { type: string, format: uri, nullable: true }
             termsVersion: { type: integer }
             llmMode: { $ref: '#/components/schemas/LlmMode' }
@@ -1247,7 +1290,7 @@ components:
         joinedAt: { type: string, format: date-time, nullable: true }
         sendsAudio: { type: boolean, description: Máy người này được gửi audio theo chế độ thu âm }
         micOn: { type: boolean, description: MeetMate đang gửi audio từ máy người này; luôn false khi không JOINED }
-        cameraOn: { type: boolean, description: MeetMate đang mở camera trên máy người này để giám sát; luôn false khi không JOINED }
+        cameraOn: { type: boolean, description: 'Camera của MeetMate trên máy người này đang bật. `EXTERNAL` là camera giám sát, `IN_APP` là camera của cuộc gọi; luôn false khi không JOINED' }
     RoomMedia:
       type: object
       description: Mic, camera của MeetMate trên máy người gọi, không phải của ứng dụng họp ngoài
@@ -1255,6 +1298,13 @@ components:
       properties:
         micOn: { type: boolean }
         cameraOn: { type: boolean }
+    CallToken:
+      type: object
+      required: [url, token, expiresAt]
+      properties:
+        url: { type: string, format: uri, description: 'Địa chỉ LiveKit, dạng `wss://<project>.livekit.cloud`' }
+        token: { type: string, description: 'JWT của LiveKit. Chỉ mang `userId`, `meetingId` và quyền gửi mic, camera, màn hình' }
+        expiresAt: { type: string, format: date-time, description: Hạn để bắt đầu nối. Cuộc gọi đang chạy không bị ngắt khi quá hạn }
 
     MeetingTerms:
       type: object
@@ -1267,14 +1317,14 @@ components:
         focusPolicy: { $ref: '#/components/schemas/FocusPolicy' }
         sections:
           type: array
-          description: Bốn phần theo UC-MEET-04, desktop hiện theo thứ tự
+          description: Các phần theo UC-MEET-04, desktop hiện theo thứ tự. `CALL` chỉ có khi `callMode = IN_APP`
           items:
             type: object
             required: [key, title, body]
             properties:
               key:
                 type: string
-                enum: [RECORDING, TRANSCRIPTION, EXTERNAL_LLM, FOCUS]
+                enum: [RECORDING, TRANSCRIPTION, EXTERNAL_LLM, CALL, FOCUS]
               title: { type: string }
               body: { type: string }
         myConsent:

@@ -68,6 +68,12 @@ describe('openCamera', () => {
     expect(onFailed).not.toHaveBeenCalled()
   })
 
+  it('đang trong cuộc gọi thì xin đúng cỡ hình của cuộc gọi', async () => {
+    const { getUserMedia } = fakeBrowser()
+    await openCamera(handlers(), true)
+    expect(getUserMedia).toHaveBeenCalledWith({ audio: false, video: { width: { ideal: 960 }, height: { ideal: 540 }, frameRate: { ideal: 25 } } })
+  })
+
   it.each([
     ['NotAllowedError', 'PERMISSION_DENIED'],
     ['NotFoundError', 'NOT_FOUND'],

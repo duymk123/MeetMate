@@ -40,6 +40,7 @@ flowchart LR
         RT[lib/realtime: STOMP, audio socket]
         AUD[AudioWorklet]
         ENG[lib/focus]
+        CALL[lib/call: cuộc gọi video]
     end
     subgraph Workers
         VIS[focus-vision.worker]
@@ -49,6 +50,7 @@ flowchart LR
     ENG --> VIS
     API -->|HTTPS| GW[(Gateway :8080)]
     RT -->|WebSocket| GW
+    CALL -->|WebRTC| LK[(LiveKit Cloud)]
 ```
 
 | Process | Chạy gì | Không được làm |
@@ -67,10 +69,10 @@ Renderer gọi REST và mở WebSocket trực tiếp tới Gateway. Main không 
 | `webPreferences` | `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, `webSecurity: true`, `webviewTag: false` |
 | Nguồn giao diện | Bản build: `file://` từ thư mục app trong gói. Dev: dev server Vite `http://localhost:5173`. Trang `file://` gửi `Origin: file://` khi mở WebSocket, không gửi `Origin` khi gọi REST (đo với Electron 45.7.0); tắt fuse `GrantFileProtocolExtraPrivileges` thì phải đo lại |
 | Điều hướng | `will-navigate` chặn mọi địa chỉ khác nguồn giao diện. `setWindowOpenHandler` trả `deny`; link `https:` mở bằng `shell.openExternal` sau khi kiểm scheme |
-| Quyền thiết bị | `session.setPermissionRequestHandler` chỉ cho `media` (mic, camera), `clipboard-sanitized-write` (ghi clipboard, ví dụ chép mã mời nhóm) và `display-capture` trong lượt cho phép thu âm hệ thống (dòng dưới), từ nguồn giao diện; từ chối mọi quyền khác, kể cả đọc clipboard |
-| `desktopCapturer` | Chỉ main gọi, trong `setDisplayMediaRequestHandler` (chỉ đăng ký trên Windows, `src/main/platform/win32/loopback.ts`). `capture:loopback-allow` mở một lượt 10 giây cho đúng một lần `getDisplayMedia`. Ngoài lượt, khác nguồn giao diện hoặc không xin audio thì main trả `null` (từ chối). Renderer chỉ gọi kênh này khi cuộc họp là `HOST_LOOPBACK` và máy này gửi audio |
+| Quyền thiết bị | `session.setPermissionRequestHandler` chỉ cho `media` (mic, camera), `clipboard-sanitized-write` (ghi clipboard, ví dụ chép mã mời nhóm) và `display-capture` trong lượt cho phép thu âm hệ thống hoặc chia sẻ màn hình (dòng dưới), từ nguồn giao diện; từ chối mọi quyền khác, kể cả đọc clipboard |
+| `desktopCapturer` | Chỉ main gọi, trong `setDisplayMediaRequestHandler` (chỉ đăng ký trên Windows, `src/main/platform/win32/display-media.ts`). Hai loại lượt, mỗi lượt 10 giây cho đúng một lần `getDisplayMedia`: `capture:loopback-allow` cho âm thanh hệ thống, renderer chỉ gọi khi cuộc họp là `HOST_LOOPBACK` và máy này gửi audio; `capture:screen-allow` cho hình của đúng màn hình người dùng chọn, không kèm âm thanh, renderer chỉ gọi khi người dùng bấm chia sẻ trong cuộc gọi (C18). Yêu cầu có xin audio dùng lượt thứ nhất, không xin audio dùng lượt thứ hai. Ngoài lượt hoặc khác nguồn giao diện thì main trả `null` (từ chối). Không liệt kê cửa sổ (`types: ['screen']`) |
 | Content Security Policy | Xem dưới |
-| Yêu cầu mạng | `session.webRequest.onBeforeRequest` chỉ cho origin của `<API_BASE_URL>`, `<WS_BASE_URL>`, `<MINIO_PUBLIC_URL>` và file trong thư mục giao diện (bản dev: dev server); chặn mọi yêu cầu khác (`isAllowedRequest`, `src/main/security.ts`). CSP trong thẻ meta không áp dụng cho Web Worker chạy từ `file://`, nên đây là lớp chặn duy nhất của worker giữ hình camera. `net.fetch` của main dùng chung session nên cũng qua bộ lọc |
+| Yêu cầu mạng | `session.webRequest.onBeforeRequest` chỉ cho origin của `<API_BASE_URL>`, `<WS_BASE_URL>`, `<MINIO_PUBLIC_URL>`, LiveKit (`https`, `wss` tới `*.livekit.cloud`, cổng 443) và file trong thư mục giao diện (bản dev: dev server); chặn mọi yêu cầu khác (`isAllowedRequest`, `src/main/security.ts`). CSP trong thẻ meta không áp dụng cho Web Worker chạy từ `file://`, nên đây là lớp chặn duy nhất của worker giữ hình camera. `net.fetch` của main dùng chung session nên cũng qua bộ lọc. Tiếng, hình WebRTC không đi qua `webRequest`; địa chỉ của chúng do LiveKit trả về sau khi nối |
 | IPC | Kiểm `event.senderFrame.url` là nguồn giao diện. Tham số kiểm bằng Zod trong `src/main/ipc/` |
 | Fuses | Tắt `RunAsNode`, `EnableNodeCliInspectArguments`, `EnableNodeOptionsEnvironmentVariable`. Bật `EnableEmbeddedAsarIntegrityValidation`, `OnlyLoadAppFromAsar` |
 | DevTools | Chỉ mở ở bản dev |
@@ -79,7 +81,7 @@ Renderer gọi REST và mở WebSocket trực tiếp tới Gateway. Main không 
 default-src 'self';
 script-src 'self' 'wasm-unsafe-eval';
 worker-src 'self' blob:;
-connect-src 'self' <API_BASE_URL> <WS_BASE_URL>;
+connect-src 'self' <API_BASE_URL> <WS_BASE_URL> https://*.livekit.cloud wss://*.livekit.cloud;
 img-src 'self' data: blob: <MINIO_PUBLIC_URL>;
 media-src 'self' blob: <MINIO_PUBLIC_URL>;
 style-src 'self' 'unsafe-inline';
@@ -108,6 +110,8 @@ Mọi kênh có dạng `<miền>:<việc>`. Kiểu tham số và kết quả kha
 | `focus:idle` | event | M → R | `{ at, idleSeconds, locked }` | Focus engine |
 | `catalog:update` | invoke | R → M | Danh mục từ `GET /focus/app-catalog` | Khi `catalogVersion` đổi |
 | `capture:loopback-allow` | invoke | R → M | `{ meetingId }`. Mở lượt 10 giây cho một lần `getDisplayMedia` | Ngay trước `getDisplayMedia` ở `HOST_LOOPBACK` |
+| `capture:screens` | invoke | R → M | Không tham số → `[{ screenId, width, height, primary }]` | Chọn màn hình để chia sẻ. Không có ảnh, không có tên cửa sổ |
+| `capture:screen-allow` | invoke | R → M | `{ meetingId, screenId }`. Mở lượt 10 giây cho một lần `getDisplayMedia` lấy đúng màn hình đó | Ngay trước khi chia sẻ màn hình (UC-MEET-05 A7) |
 | `file:save` | invoke | R → M | `{ suggestedName, mimeType, bytes }` → `{ saved: boolean }` | Xuất biên bản (UC-SUM-06) |
 | `file:pick-recording` | invoke | R → M | Không tham số → `{ fileId, name, sizeBytes }` hoặc `null` | SCR-20 |
 | `file:read-part` | invoke | R → M | `{ fileId, offset, length }` → `ArrayBuffer` | Tải từng phần file nhập |
@@ -239,6 +243,23 @@ flowchart LR
 | Tiếng vọng ở `HOST_LOOPBACK` | Loopback có cả tiếng của chính chủ trì phát lại từ ứng dụng họp. Chủ trì nên tắt nghe lại giọng mình trong ứng dụng họp; ai-service xử lý tiếp bằng tách người nói |
 | Kiểm thiết bị | SCR-10 hiện mức âm lượng mic và ô xem trước camera trước khi vào phòng (UC-MEET-04) |
 
+## Gọi video
+
+Cuộc họp `callMode = IN_APP` gọi qua LiveKit Cloud (C18, UC-MEET-05 A7). Code ở `lib/call/`, sống ở mức app như `lib/meeting/room.ts`: mở màn hình khác thì cuộc gọi và phiên âm vẫn chạy.
+
+| Việc | Quy tắc |
+|---|---|
+| Thư viện | `livekit-client`, chỉ nạp khi vào cuộc họp `IN_APP`. `lib/call/livekit.ts` là chỗ duy nhất import |
+| Vào, ra | `openRoom` của phòng `IN_APP` xin vé `POST /meetings/{id}/call-token` rồi nối. `closeRoom` ngắt, tắt mic, camera, dừng chia sẻ |
+| Mic | Cuộc gọi và phiên âm mở mic riêng, cùng thiết bị đã chọn ở SCR-10, cùng khử vọng. Một nút tắt cả hai. Cuộc gọi chạy từ lúc vào phòng, phiên âm chỉ khi `LIVE` |
+| Camera | Tắt khi vào phòng. Bấm tắt thì camera của cuộc gọi đóng hẳn. Camera giám sát (`lib/focus/camera.ts`) là luồng khác, mở cùng cỡ hình (Chromium giữ cỡ của lần mở đầu tiên), không đổi theo nút này |
+| Hình | Gửi tối đa 540p kèm hai cỡ nhỏ hơn; máy nhận tự lấy cỡ vừa ô hình và ngừng nhận khi ô không hiện, để tiết kiệm băng thông |
+| Chia sẻ màn hình | Một máy một màn hình, 1080p, 15 hình một giây, không có âm thanh hệ thống. Nhiều màn hình thì chọn theo số thứ tự và kích thước. Đang chia sẻ thì S1 không chạy (focus-engine.md) |
+| Nối lại | LiveKit tự nối lại khi mạng chập chờn. Bỏ cuộc thì desktop xin vé mới, chờ 2, 4, 8, 16, tối đa 30 giây. `INVALID_STATE`, `CONSENT_REQUIRED`, `CALL_SERVICE_UNAVAILABLE`: dừng, hiện lý do và nút "Thử lại" |
+| Bị ngắt hẳn | Phòng gọi bị đóng hoặc bị đưa ra: gửi heartbeat ngay để biết đã hết quyền ở trong phòng chưa, không tự nối lại. Heartbeat trả 404 hoặc 409 thì đóng phòng, SCR-11 tải lại cuộc họp và hiện nút "Vào phòng" thay cho khung cuộc gọi. Vào gọi bằng cùng tài khoản ở máy khác: máy cũ dừng và báo |
+| Người trong cuộc gọi | LiveKit chỉ biết `userId`. Tên, ảnh lấy từ `invitees` của cuộc họp |
+| Log | Không ghi vé, `userId`, địa chỉ mạng. Log của `livekit-client` tắt (P13) |
+
 ## Nhập file ghi âm
 
 SCR-20 tải file theo phần (UC-MEET-10):
@@ -316,12 +337,12 @@ src/
 ├── main/
 │   ├── index.ts                 # cửa sổ, webPreferences, CSP, single instance
 │   ├── ipc/                     # một file mỗi miền: auth.ts, focus.ts, file.ts, notify.ts, capture.ts
-│   ├── capture/loopback-gate.ts # lượt cho phép getDisplayMedia 10 giây
+│   ├── capture/                 # loopback-gate, screen-gate: lượt cho phép getDisplayMedia 10 giây
 │   ├── auth/auth-client.ts      # gọi /auth/desktop/* qua Gateway
 │   ├── auth/token-store.ts      # safeStorage + session.bin
 │   ├── auth/auth-manager.ts     # login, refresh có khóa, logout
 │   ├── monitor/                 # focus-monitor (đọc cửa sổ, idle mỗi 2 giây), app-classifier, catalog-store
-│   ├── platform/win32/          # foreground-window.ts (Win32 API qua koffi), loopback.ts (C09)
+│   ├── platform/win32/          # foreground-window.ts (Win32 API qua koffi), display-media.ts (C09)
 │   ├── deep-link.ts             # lấy link meetmate:// từ argv
 │   ├── link-relay.ts            # giữ link:open tới khi trang tải xong
 │   ├── tray.ts, tray-icon.ts, notifications.ts, updater.ts
@@ -332,6 +353,7 @@ src/
 └── renderer/                    # như mục 5.5, thêm:
     ├── audio/                   # thu âm: capture, pcm-worklet, session, devices, clock
     ├── workers/                 # focus-vision.worker.ts: tìm khuôn mặt trên hình camera
+    ├── lib/call/                # cuộc gọi video qua LiveKit
     └── lib/realtime/            # STOMP; audio-stream, audio-frame, audio-buffer cho /ws/audio
 ```
 

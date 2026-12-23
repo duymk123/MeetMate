@@ -71,7 +71,7 @@ function MonitorStatus({ meeting }: { meeting: MonitoredMeeting }) {
         </Button>
       )}
       <p className="text-xs text-muted-foreground">
-        {state.camera && 'Hình camera chỉ được xử lý trên máy bạn rồi bỏ ngay, không lưu và không gửi đi. '}
+        {state.camera && 'Hình camera giám sát chỉ được xử lý trên máy bạn rồi bỏ ngay, không lưu và không gửi đi. '}
         Tên cửa sổ và nội dung màn hình không rời máy bạn. Chủ trì chỉ thấy số người trong lúc họp.
       </p>
     </div>

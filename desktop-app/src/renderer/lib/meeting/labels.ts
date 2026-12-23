@@ -1,4 +1,4 @@
-import type { CaptureMode, LiveCaptureMode, MeetingStatus, ProcessingStatus } from '@/lib/api/meetings'
+import type { CallMode, CaptureMode, LiveCaptureMode, MeetingStatus, ProcessingStatus } from '@/lib/api/meetings'
 import type { FocusLevel } from '@/lib/api/focus'
 
 export const MEETING_STATUS_LABELS: Record<MeetingStatus, string> = {
@@ -7,6 +7,17 @@ export const MEETING_STATUS_LABELS: Record<MeetingStatus, string> = {
   PAUSED: 'Tạm dừng ghi',
   ENDED: 'Đã kết thúc',
   CANCELLED: 'Đã hủy',
+}
+
+export const CALL_LABELS: Record<CallMode, string> = {
+  IN_APP: 'Trong MeetMate',
+  EXTERNAL: 'Link ngoài hoặc họp trực tiếp',
+}
+
+/** Lời giải thích ở SCR-09 (C18). */
+export const CALL_HINTS: Record<CallMode, string> = {
+  IN_APP: 'Gọi video ngay trong app: nghe, thấy nhau và chia sẻ màn hình. Mỗi người cần mở MeetMate trên máy của mình.',
+  EXTERNAL: 'Mọi người nói chuyện trên Meet, Zoom, Teams hoặc trong phòng. MeetMate chạy bên cạnh để ghi chép.',
 }
 
 export const CAPTURE_LABELS: Record<CaptureMode, string> = {

@@ -16,8 +16,9 @@ import {
 } from '@/lib/api/focus'
 import { unwrapIpc } from '@/lib/auth/bridge'
 import { session } from '@/lib/auth/session'
+import { call } from '@/lib/call/call'
 import { focusBridge } from '@/lib/desktop'
-import { createCameraWatch, type CameraProblem, type CameraSample, type CameraWatch } from '@/lib/focus/camera'
+import { createCameraWatch, openCamera, type CameraProblem, type CameraSample, type CameraWatch } from '@/lib/focus/camera'
 import { cameraSignal, createFocusEngine, type FocusEngine, type FocusEngineEvent } from '@/lib/focus/engine'
 import { showNudges } from '@/lib/focus/nudges'
 import { createWarningOutbox, type WarningOutbox, type WarningSaved } from '@/lib/focus/outbox'
@@ -101,6 +102,8 @@ export interface FocusMonitorDeps {
   bridge(): MeetmateFocusApi | undefined
   audioSession(): Pick<AudioSession, 'meetingId' | 'level'> | null
   createCamera(): CameraWatch
+  /** Đang chia sẻ màn hình trong cuộc gọi của MeetMate. */
+  sharingScreen(): boolean
   userId(): string | null
 }
 
@@ -548,10 +551,13 @@ export function createFocusMonitor(deps: FocusMonitorDeps): FocusMonitor {
     refreshUnavailable(run, now)
     const seen = run.camera.sample()
     refreshCamera(run, seen)
+    // Đang cho mọi người xem màn hình thì mở ứng dụng nào cũng là một phần cuộc họp (BR-FOCUS-06).
+    const { foreground } = run
+    const shown = foreground?.kind === 'RESTRICTED' && deps.sharingScreen()
     handle(
       run,
       run.opened.engine.tick(now, {
-        foreground: run.foreground,
+        foreground: shown ? { ...foreground, kind: 'MEETING' } : foreground,
         idle: run.idle,
         vision: seen && { ...seen, at: seen.at + run.clockOffset },
         lastSpeechAt: run.lastSpeechAt,
@@ -707,7 +713,8 @@ export const focusMonitor = createFocusMonitor({
   realtime,
   bridge: focusBridge,
   audioSession: activeAudioSession,
-  createCamera: createCameraWatch,
+  createCamera: () => createCameraWatch((handlers) => openCamera(handlers, call.state.get().status !== 'off')),
+  sharingScreen: () => call.state.get().sharing,
   userId: () => session.get().user?.userId ?? null,
 })
 

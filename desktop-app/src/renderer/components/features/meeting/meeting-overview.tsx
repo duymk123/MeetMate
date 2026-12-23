@@ -17,7 +17,7 @@ import { useAction } from '@/hooks/use-api'
 import { useMeeting } from '@/hooks/use-meeting'
 import { meetingKeys, meetingsApi, type MeetingDetail } from '@/lib/api/meetings'
 import { formatDay, formatDuration, formatTime } from '@/lib/format'
-import { CAPTURE_LABELS, FOCUS_LEVEL_LABELS } from '@/lib/meeting/labels'
+import { CALL_LABELS, CAPTURE_LABELS, FOCUS_LEVEL_LABELS } from '@/lib/meeting/labels'
 
 /** Chi tiết cuộc họp chưa diễn ra hoặc đã hủy (SCR-08, UC-MEET-02, UC-MEET-03 bước 3). Đang họp thì mở phòng chờ. */
 export function MeetingOverview({ meetingId }: { meetingId: string }) {
@@ -51,6 +51,8 @@ function Overview({ meeting }: { meeting: MeetingDetail }) {
               <dd className="font-medium">{at ? formatTime(at, meeting.timezone) + ', ' + formatDay(at, meeting.timezone) : 'Chưa có giờ'}
                 {meeting.expectedDurationMinutes && <span className="block font-normal text-muted-foreground">Dự kiến {formatDuration(meeting.expectedDurationMinutes * 60)}, giờ {meeting.timezone}</span>}
               </dd>
+              <dt className="text-muted-foreground">Họp ở</dt>
+              <dd>{CALL_LABELS[meeting.callMode ?? 'EXTERNAL']}</dd>
               {meeting.externalMeetingUrl && <>
                 <dt className="text-muted-foreground">Link họp</dt>
                 <dd><a className="inline-flex max-w-full items-center gap-1.5 font-medium text-primary underline" href={meeting.externalMeetingUrl} target="_blank" rel="noreferrer">

@@ -15,6 +15,7 @@ import vn.meetmate.meeting.client.TeamClient.InternalMember;
 import vn.meetmate.meeting.client.TeamClient.MeetingDefaults;
 import vn.meetmate.meeting.client.TeamClient.TeamFocusPolicy;
 import vn.meetmate.meeting.common.Actor;
+import vn.meetmate.meeting.common.CallMode;
 import vn.meetmate.meeting.common.CaptureMode;
 import vn.meetmate.meeting.common.ErrorCode;
 import vn.meetmate.meeting.common.FocusLevel;
@@ -82,16 +83,19 @@ public class MeetingServiceImpl implements MeetingService {
     private final MeetingRepository meetings;
     private final TeamClient teamClient;
     private final OutboxWriter outbox;
+    private final CallRooms callRooms;
     private final ObjectMapper mapper;
     private final Clock clock;
     private final TransactionTemplate tx;
     private final TransactionTemplate readTx;
 
     public MeetingServiceImpl(MeetingRepository meetings, TeamClient teamClient, OutboxWriter outbox,
-                              ObjectMapper mapper, Clock clock, PlatformTransactionManager transactionManager) {
+                              CallRooms callRooms, ObjectMapper mapper, Clock clock,
+                              PlatformTransactionManager transactionManager) {
         this.meetings = meetings;
         this.teamClient = teamClient;
         this.outbox = outbox;
+        this.callRooms = callRooms;
         this.mapper = mapper;
         this.clock = clock;
         this.tx = new TransactionTemplate(transactionManager);
@@ -115,6 +119,8 @@ public class MeetingServiceImpl implements MeetingService {
         boolean startImmediately = request.scheduledStartAt() == null;
         Instant start = startImmediately ? now : request.scheduledStartAt().truncatedTo(ChronoUnit.MICROS);
         requireStartNotInPast(start, now);
+        requireValidCall(orDefault(request.callMode(), CallMode.EXTERNAL),
+                orDefault(request.captureMode(), CaptureMode.PER_DEVICE), blankToNull(request.externalMeetingUrl()));
 
         // E1: không lộ nhóm người gọi không thuộc về, trả NOT_FOUND như nhóm không tồn tại.
         Map<UUID, InternalMember> members = membersById(request.teamId());
@@ -214,6 +220,11 @@ public class MeetingServiceImpl implements MeetingService {
                 meeting.setCaptureMode(request.captureMode());
                 changed.add("captureMode");
             }
+            boolean callChanged = request.callMode() != null && request.callMode() != meeting.getCallMode();
+            if (callChanged) {
+                meeting.setCallMode(request.callMode());
+                changed.add("callMode");
+            }
             boolean focusChanged = focus != null && changeFocusPolicy(meeting, focus);
             if (focusChanged) {
                 changed.add("focusPolicy");
@@ -225,6 +236,7 @@ public class MeetingServiceImpl implements MeetingService {
                     changed.add("externalMeetingUrl");
                 }
             }
+            requireValidCall(meeting.getCallMode(), meeting.getCaptureMode(), meeting.getExternalMeetingUrl());
 
             if (changed.isEmpty()) {
                 // Điều kiện phát meeting.updated: đổi ít nhất một trường. Không đổi gì thì không ghi, không tăng version.
@@ -234,7 +246,7 @@ public class MeetingServiceImpl implements MeetingService {
                 participant.setSendsAudio(sendsAudio(meeting.getCaptureMode(), participant.getRole() == ParticipantRole.HOST));
             }
             // BR-MEET-05: đổi chính sách thì termsVersion mới, đồng ý cũ mất hiệu lực vì khác terms_version.
-            boolean termsChanged = captureChanged || focusChanged;
+            boolean termsChanged = captureChanged || callChanged || focusChanged;
             if (termsChanged) {
                 meeting.setTermsVersion(meeting.getTermsVersion() + 1);
             }
@@ -244,6 +256,12 @@ public class MeetingServiceImpl implements MeetingService {
             Meeting saved = meetings.saveAndFlush(meeting);
             outbox.append(KafkaTopics.MEETING_UPDATED, saved.getId(), now,
                     updatedPayload(saved, changed, previousStart, invitees, termsChanged, actor.userId()));
+            // Phòng mở từ trước giờ họp (V06): có người đang gọi thì ngắt theo thay đổi vừa lưu.
+            if (callChanged && saved.getCallMode() == CallMode.EXTERNAL) {
+                callRooms.close(meetingId);
+            } else {
+                invitees.removed().forEach(userId -> callRooms.remove(saved, userId));
+            }
             return detail(saved, host);
         });
     }
@@ -264,6 +282,7 @@ public class MeetingServiceImpl implements MeetingService {
             Meeting cancelled = findMeeting(meetingId);
             MeetingParticipant host = requireHost(cancelled, actor);
             outbox.append(KafkaTopics.MEETING_CANCELLED, cancelled.getId(), now, cancelledPayload(cancelled));
+            callRooms.close(cancelled);
             return detail(cancelled, host);
         });
     }
@@ -391,6 +410,28 @@ public class MeetingServiceImpl implements MeetingService {
             throw new BusinessException(ErrorCode.VALIDATION_ERROR,
                     "scheduledStartAt: must not be more than 5 minutes in the past");
         }
+    }
+
+    /**
+     * C18: gọi trong MeetMate thì mỗi máy gửi mic của mình. Thu âm hệ thống sẽ ghi cả tiếng cuộc gọi lần hai, một mic
+     * cho cả phòng thì người ở xa không nghe rõ ai nói. Link ngoài chỉ có nghĩa khi họp ở ngoài.
+     */
+    private static void requireValidCall(CallMode callMode, CaptureMode captureMode, String externalMeetingUrl) {
+        if (callMode != CallMode.IN_APP) {
+            return;
+        }
+        if (captureMode != CaptureMode.PER_DEVICE) {
+            throw new BusinessException(ErrorCode.VALIDATION_ERROR,
+                    "captureMode: must be PER_DEVICE when callMode is IN_APP");
+        }
+        if (externalMeetingUrl != null) {
+            throw new BusinessException(ErrorCode.VALIDATION_ERROR,
+                    "externalMeetingUrl: must be empty when callMode is IN_APP");
+        }
+    }
+
+    private static <T> T orDefault(T value, T fallback) {
+        return value == null ? fallback : value;
     }
 
     private Map<UUID, InternalMember> membersById(UUID teamId) {
@@ -526,7 +567,8 @@ public class MeetingServiceImpl implements MeetingService {
         meeting.setExpectedDurationMinutes(request.expectedDurationMinutes() == null
                 ? DEFAULT_DURATION_MINUTES : request.expectedDurationMinutes());
         meeting.setExternalMeetingUrl(blankToNull(request.externalMeetingUrl()));
-        meeting.setCaptureMode(request.captureMode() == null ? CaptureMode.PER_DEVICE : request.captureMode());
+        meeting.setCaptureMode(orDefault(request.captureMode(), CaptureMode.PER_DEVICE));
+        meeting.setCallMode(orDefault(request.callMode(), CallMode.EXTERNAL));
         meeting.setTermsVersion(1);
         meeting.setIdempotencyKey(key);
         meeting.setRequestHash(hash);

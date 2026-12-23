@@ -56,7 +56,9 @@ public enum ErrorCode {
     /** team-service timeout, 5xx hoặc không kết nối được (UC-MEET-01 E4). */
     TEAM_SERVICE_UNAVAILABLE(503),
     /** UC-SUM-04 E4: ai-service không nhận yêu cầu tạo lại; không tính vào V11. */
-    AI_SERVICE_UNAVAILABLE(503);
+    AI_SERVICE_UNAVAILABLE(503),
+    /** UC-MEET-05 E6: server chưa có khóa LiveKit nên không cấp được vé gọi (C18). */
+    CALL_SERVICE_UNAVAILABLE(503);
 
     private final int httpStatus;
 

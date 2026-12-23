@@ -136,13 +136,15 @@ Sau khi có mục:
 
 Category `WORK` không tạo S1. Dùng công cụ làm việc trong lúc họp có thể là làm việc riêng, nhưng cũng thường là ghi chép hoặc mở tài liệu đang bàn. Nhóm muốn chặt hơn thì cần quyết định mới trong decision log.
 
+Đang chia sẻ màn hình trong cuộc gọi của MeetMate thì renderer đổi mẫu `RESTRICTED` thành `MEETING` trước khi đưa vào bộ đếm, nên S1 không chạy (C18). Dừng chia sẻ thì đếm lại từ đầu.
+
 Màn hình khóa (`powerMonitor` sự kiện `lock-screen`) cho mẫu `UNLISTED`. Người khóa máy thì S4 sẽ đếm vì không có thao tác.
 
 ### S2, S3. Camera
 
 | Mục | Giá trị khởi đầu | Ghi chú |
 |---|---|---|
-| Độ phân giải | 640x480, xin 10 khung mỗi giây | Đủ cho Face Landmarker, giữ CPU thấp (NFR-04) |
+| Độ phân giải | 640x480, xin 15 khung mỗi giây. Trong cuộc gọi của MeetMate (C18): 960x540, 25 khung mỗi giây | Đủ cho Face Landmarker, giữ CPU thấp (NFR-04). Chromium giữ camera ở cỡ của lần mở đầu tiên, nên trong cuộc gọi giám sát xin đúng cỡ cuộc gọi dùng |
 | Tần số xử lý | 2 khung mỗi giây | Khung đến trong lúc chờ bị bỏ |
 | Thư viện | `@mediapipe/tasks-vision` ghim đúng bản 0.10.35 | Từ bản 1.0.0 thư viện tự gửi số liệu sử dụng về Google và bắt ứng dụng xin phép người dùng, trái với FE-1. `tooling/vision-package.test.ts` chặn việc nâng bản |
 | Model | Face Landmarker, `numFaces = 1`, chế độ `IMAGE` trên CPU, bật `outputFacialTransformationMatrixes` | File model ở `desktop-app/resources/`, đóng gói trong app, không tải từ CDN lúc chạy |
@@ -343,7 +345,7 @@ Số liệu không tên giữ lại sau `review_deadline` (`anonymous_summary`) 
 | Dữ liệu | Ở đâu | Đi đâu |
 |---|---|---|
 | Tiêu đề cửa sổ, tên tiến trình | Bộ nhớ main process, chỉ mẫu mới nhất | Không đi đâu. Không ghi log, không qua IPC sang renderer |
-| Khung hình camera | Bộ nhớ Web Worker, từng khung | Không đi đâu. Bỏ ngay sau khi xử lý. Main chặn mọi yêu cầu mạng của worker ra ngoài Gateway, MinIO (mục "Cấu hình bảo mật Electron" của desktop.md) |
+| Khung hình camera | Bộ nhớ Web Worker, từng khung | Không đi đâu. Bỏ ngay sau khi xử lý. Main chặn mọi yêu cầu mạng của worker ra ngoài Gateway, MinIO, LiveKit (mục "Cấu hình bảo mật Electron" của desktop.md). Camera của cuộc gọi trong MeetMate là một luồng khác, mở và tắt riêng (C18) |
 | Kết quả nhận diện khuôn mặt | Bộ nhớ renderer | Không đi đâu, chỉ dùng cho bộ đếm |
 | Âm lượng tiếng nói | Bộ nhớ renderer | Không đi đâu |
 | Cảnh báo: loại, category, `itemKey`, thời điểm, `confidence` | Outbox trên máy, focus-service | focus-service; chủ trì thấy số người trong lúc họp, chi tiết sau họp (C06) |

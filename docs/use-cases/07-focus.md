@@ -8,12 +8,12 @@ Quy tắc dùng chung của nhóm:
 
 | Mã | Quy tắc |
 |---|---|
-| BR-FOCUS-01 | Ảnh camera, khung hình, tên cửa sổ, tiêu đề tab, tên tiến trình không rời máy người dùng. Server chỉ nhận loại tín hiệu, danh mục ứng dụng, thời điểm bắt đầu, kết thúc, độ tin cậy (P14). |
+| BR-FOCUS-01 | Ảnh camera dùng để giám sát, khung hình, tên cửa sổ, tiêu đề tab, tên tiến trình không rời máy người dùng. Server chỉ nhận loại tín hiệu, danh mục ứng dụng, thời điểm bắt đầu, kết thúc, độ tin cậy (P14). Hình người dùng tự bật trong cuộc gọi của MeetMate là luồng riêng, không dùng để giám sát (C18). |
 | BR-FOCUS-02 | Mặc định chỉ bật S1 và S4. S2, S3 chạy khi cuộc họp có `cameraEnabled`. S5 chưa làm ở giai đoạn đầu (C05). |
 | BR-FOCUS-03 | Trong lúc họp, chủ trì chỉ thấy số người đang có cảnh báo mở và số người đang được giám sát, không thấy tên (C06). |
 | BR-FOCUS-04 | Báo cáo theo từng người chỉ có sau khi cuộc họp kết thúc, chỉ chủ trì xem được báo cáo của cả cuộc họp. Mỗi người tham gia xem được dữ liệu của chính mình (P15). |
 | BR-FOCUS-05 | Hạn giải trình 7 ngày từ `focus.report-ready`, chủ trì xử lý giải trình trong 7 ngày tiếp theo. Hết cả hai hạn thì xóa cảnh báo, giải trình và báo cáo theo từng người, chỉ giữ số liệu không tên của cuộc họp (C13). |
-| BR-FOCUS-06 | Ứng dụng họp (Meet, Zoom, Teams), MeetMate và ứng dụng trong danh sách ngoại lệ của nhóm không bao giờ tạo tín hiệu S1. |
+| BR-FOCUS-06 | Ứng dụng họp (Meet, Zoom, Teams), MeetMate và ứng dụng trong danh sách ngoại lệ của nhóm không bao giờ tạo tín hiệu S1. Đang chia sẻ màn hình trong cuộc gọi của MeetMate thì S1 không chạy: mở ứng dụng nào là để cho mọi người xem. |
 | BR-FOCUS-07 | Hệ thống chỉ nhắc và báo cáo. Không tự động phạt, chấm điểm hay báo lên ngoài nhóm. |
 | BR-FOCUS-08 | Thời gian cuộc họp `PAUSED` và thời gian người tham gia tự tạm dừng giám sát không sinh tín hiệu. Thời gian tự tạm dừng được ghi vào báo cáo. |
 
@@ -83,7 +83,7 @@ Luồng thay thế:
 - A1. Tự tạm dừng giám sát: người tham gia bấm "Tạm dừng giám sát" (ví dụ cần nghe điện thoại). Desktop báo focus-service mốc tạm dừng, focus engine ngừng đếm. Người đó không còn được tính trong số người đang được giám sát. Bấm "Tiếp tục" thì chạy lại từ bước 3.
 - A2. Cuộc họp `PAUSED`: focus engine ngừng đếm tới khi cuộc họp `LIVE` lại (BR-FOCUS-08).
 - A3. Rời phòng hoặc cuộc họp kết thúc: desktop đóng các cảnh báo đang mở (UC-FOCUS-04, A1), đóng phiên giám sát, tắt camera.
-- A5. Ô "Camera của bạn": cuộc họp bật camera thì SCR-11 tự mở ô hình camera của chính người đó. Khoảng 1 giây sau khi không thấy mặt hoặc quay đi, viền ô chuyển đỏ và ghi lý do. Hình chỉ vẽ trên máy, không lưu, không gửi, người khác không thấy (BR-FOCUS-01). Bấm "Ẩn hình" thì ô bỏ hình, giám sát vẫn chạy.
+- A5. Ô "Camera của bạn": cuộc họp bật camera thì SCR-11 tự mở ô hình camera của chính người đó. Khoảng 1 giây sau khi không thấy mặt hoặc quay đi, viền ô chuyển đỏ và ghi lý do. Hình chỉ vẽ trên máy, không lưu, không gửi, người khác không thấy (BR-FOCUS-01). Bấm "Ẩn hình" thì ô bỏ hình, giám sát vẫn chạy. Họp trong MeetMate thì ô này tách với ô hình của cuộc gọi: tắt camera cuộc gọi chỉ ngừng gửi hình, giám sát vẫn chạy, và ô ghi rõ điều đó. Muốn ngừng thì bấm "Tạm dừng giám sát" (A1).
 
 Ngoại lệ:
 

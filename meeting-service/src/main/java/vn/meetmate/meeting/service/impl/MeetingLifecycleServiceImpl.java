@@ -54,6 +54,7 @@ public class MeetingLifecycleServiceImpl implements MeetingLifecycleService {
     private final MeetingPauseRepository pauses;
     private final MeetingConsentRepository consents;
     private final OutboxWriter outbox;
+    private final CallRooms callRooms;
     private final LifecycleProperties properties;
     private final Clock clock;
     private final TransactionTemplate tx;
@@ -61,7 +62,8 @@ public class MeetingLifecycleServiceImpl implements MeetingLifecycleService {
 
     public MeetingLifecycleServiceImpl(MeetingRepository meetings, MeetingParticipantRepository participants,
                                        MeetingPauseRepository pauses, MeetingConsentRepository consents,
-                                       OutboxWriter outbox, LifecycleProperties properties, Clock clock,
+                                       OutboxWriter outbox, CallRooms callRooms,
+                                       LifecycleProperties properties, Clock clock,
                                        PlatformTransactionManager transactionManager, MeetingAudioRetention retention) {
         this.retention = retention;
         this.meetings = meetings;
@@ -69,6 +71,7 @@ public class MeetingLifecycleServiceImpl implements MeetingLifecycleService {
         this.pauses = pauses;
         this.consents = consents;
         this.outbox = outbox;
+        this.callRooms = callRooms;
         this.properties = properties;
         this.clock = clock;
         this.tx = new TransactionTemplate(transactionManager);
@@ -205,6 +208,7 @@ public class MeetingLifecycleServiceImpl implements MeetingLifecycleService {
         participants.markAllJoinedLeft(meetingId, now);
         Meeting ended = reloadMeeting(meetingId);
         outbox.append(KafkaTopics.MEETING_ENDED, meetingId, now, endedPayload(ended));
+        callRooms.close(ended);
         return true;
     }
 

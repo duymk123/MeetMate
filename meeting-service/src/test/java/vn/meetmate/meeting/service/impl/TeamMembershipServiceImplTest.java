@@ -53,6 +53,7 @@ class TeamMembershipServiceImplTest {
     private final MeetingParticipantRepository participants = mock(MeetingParticipantRepository.class);
     private final ProcessedEventClaimer claimer = mock(ProcessedEventClaimer.class);
     private final OutboxWriter outbox = mock(OutboxWriter.class);
+    private final CallRooms callRooms = mock(CallRooms.class);
     private final MeetingLifecycleServiceImpl lifecycle = mock(MeetingLifecycleServiceImpl.class);
     private final Map<UUID, Meeting> store = new HashMap<>();
     private TeamMembershipServiceImpl service;
@@ -61,7 +62,7 @@ class TeamMembershipServiceImplTest {
     void setUp() {
         PlatformTransactionManager transactions = mock(PlatformTransactionManager.class);
         when(transactions.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
-        service = new TeamMembershipServiceImpl(meetings, participants, claimer, outbox, lifecycle,
+        service = new TeamMembershipServiceImpl(meetings, participants, claimer, outbox, callRooms, lifecycle,
                 Clock.fixed(NOW, ZoneOffset.UTC), transactions);
         when(claimer.claim(any())).thenReturn(true);
         when(meetings.findByIdForShare(any())).thenAnswer(call -> Optional.ofNullable(store.get(call.<UUID>getArgument(0))));
@@ -111,6 +112,7 @@ class TeamMembershipServiceImplTest {
 
         assertThat(participant(meeting, HA).getStatus()).isEqualTo(ParticipantStatus.REMOVED);
         assertThat(participant(meeting, HA).getRemovedAt()).isEqualTo(NOW);
+        verify(callRooms).remove(meeting, HA);
         assertThat(participant(meeting, MINH).getStatus()).isEqualTo(ParticipantStatus.INVITED);
         @SuppressWarnings("unchecked")
         ArgumentCaptor<Map<String, Object>> fields = ArgumentCaptor.forClass(Map.class);
