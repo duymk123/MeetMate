@@ -17,6 +17,7 @@ erDiagram
         CHAR36 host_id
         VARCHAR status
         VARCHAR capture_mode
+        VARCHAR call_mode
         INT terms_version
         VARCHAR llm_mode
         VARCHAR processing_status
@@ -90,6 +91,7 @@ erDiagram
 | `CHECK` IMPORT có `recording_id`, xác nhận đồng ý, tắt giám sát | UC-MEET-10 |
 | `uk_meetings_recording` | Một file nhập chỉ tạo được một cuộc họp |
 | `CHECK (camera_enabled = FALSE OR focus_enabled = TRUE)` | Camera chỉ dùng cho giám sát |
+| `chk_meetings_call_capture`, `chk_meetings_call_url` | Họp trong MeetMate luôn `PER_DEVICE` và không có link ngoài (BR-MEET-09) |
 | `uk_meeting_pauses_open` | Không tạm dừng hai lần liên tiếp |
 | `uk_minutes_versions_generation` | `summary.generated` gửi lặp không tạo hai phiên bản |
 | `CHECK (published_version_number <= latest_version_number)` | Phiên bản phát hành phải có thật |
@@ -122,3 +124,7 @@ Flyway V3 thêm `meetings.audio_retention_days` cho hạn audio lúc đọc đi�
 ### Trạng thái mic, camera trong phòng
 
 Flyway V4 thêm `meeting_participants.mic_on`, `camera_on` cho danh sách "Trong phòng" (UC-MEET-05 A6). Hai cột chỉ có nghĩa khi `status = 'JOINED'`; ghi không tăng `version`, như `last_heartbeat_at`. V4 cũng tăng `terms_version` của cuộc họp `SCHEDULED` có dùng camera vì điều khoản thêm một câu, nên mọi người đồng ý lại.
+
+### Gọi video trong MeetMate
+
+Flyway V5 thêm `meetings.call_mode` (C18). Cuộc họp đã có là `EXTERNAL` nên điều khoản và đồng ý của chúng không đổi. Vé LiveKit không lưu vào database.

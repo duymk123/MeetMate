@@ -11,6 +11,7 @@ CREATE TABLE meetings (
   host_id CHAR(36) NOT NULL,                  -- người tạo, chủ trì (BR-MEET-01)
   status VARCHAR(10) NOT NULL DEFAULT 'SCHEDULED',
   capture_mode VARCHAR(16) NOT NULL DEFAULT 'PER_DEVICE',
+  call_mode VARCHAR(10) NOT NULL DEFAULT 'EXTERNAL', -- IN_APP: gọi video trong MeetMate (C18, V5)
   scheduled_start_at DATETIME(6) NULL,        -- NULL với cuộc họp IMPORT
   expected_duration_minutes INT NOT NULL DEFAULT 60,
   external_meeting_url VARCHAR(500) NULL,
@@ -51,6 +52,9 @@ CREATE TABLE meetings (
   UNIQUE KEY uk_meetings_recording (recording_id),
   CHECK (status IN ('SCHEDULED','LIVE','PAUSED','ENDED','CANCELLED')),
   CHECK (capture_mode IN ('PER_DEVICE','HOST_LOOPBACK','ROOM','IMPORT')),
+  CONSTRAINT chk_meetings_call_mode CHECK (call_mode IN ('EXTERNAL','IN_APP')),
+  CONSTRAINT chk_meetings_call_capture CHECK (call_mode = 'EXTERNAL' OR capture_mode = 'PER_DEVICE'),
+  CONSTRAINT chk_meetings_call_url CHECK (call_mode = 'EXTERNAL' OR external_meeting_url IS NULL),
   CHECK (llm_mode IN ('EXTERNAL_API','INTERNAL')),
   CHECK (focus_level IN ('LIGHT','MEDIUM','STRICT')),
   CHECK (end_reason IS NULL OR end_reason IN ('HOST_ENDED','MAX_DURATION','IMPORTED','HOST_REMOVED')),

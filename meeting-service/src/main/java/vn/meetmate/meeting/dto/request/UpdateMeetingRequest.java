@@ -10,6 +10,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import vn.meetmate.meeting.common.CallMode;
 import vn.meetmate.meeting.common.CaptureMode;
 
 import java.time.Instant;
@@ -30,6 +31,7 @@ public record UpdateMeetingRequest(
         @Size(max = 20) List<@NotBlank @Size(max = 200) String> agenda,
         @Size(max = 50) List<@NotNull UUID> inviteeIds,
         CaptureMode captureMode,
+        CallMode callMode,
         @Valid FocusPolicyInput focusPolicy,
         // Desktop mở link này bằng trình duyệt: chỉ nhận http, https.
         @JsonDeserialize(using = NullableStringDeserializer.class)

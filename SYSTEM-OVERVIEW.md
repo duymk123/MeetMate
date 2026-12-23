@@ -5,7 +5,7 @@
 | Mục | Giá trị |
 |---|---|
 | Tên sản phẩm | MeetMate |
-| Phiên bản tài liệu | 0.4 (đã cập nhật theo C01 đến C16) |
+| Phiên bản tài liệu | 0.5 (đã cập nhật theo C01 đến C18) |
 | Ngày lập | 2026-12-13 |
 | Khung kiến trúc | [COMMON-ARCHITECTURE.md](COMMON-ARCHITECTURE.md) |
 | Decision log | [docs/project-clarifications.md](docs/project-clarifications.md) |
@@ -65,11 +65,12 @@ Trong phạm vi:
 - Ứng dụng desktop chạy trên Windows cho thành viên và chủ trì (C09).
 - Backend gồm các service theo COMMON-ARCHITECTURE và một service AI viết bằng Python.
 - Bốn cách đưa âm thanh vào hệ thống, chủ trì chọn cho từng cuộc họp (C02): mỗi thành viên gửi mic của mình, máy chủ trì thu cả âm thanh hệ thống, một máy thu âm cả phòng họp, hoặc nhập file ghi âm có sẵn.
+- Gọi video ngay trong MeetMate qua LiveKit Cloud, hoặc họp trên Google Meet, Zoom, Teams, họp trực tiếp và để MeetMate chạy song song; chủ trì chọn cho từng cuộc họp (C18).
 - Giám sát tập trung xử lý ngay trên máy người tham gia, chỉ gửi sự kiện lên server.
 
 Ngoài phạm vi (giai đoạn đầu):
 
-- MeetMate không tự làm nền tảng gọi video. Nhóm vẫn họp trên Google Meet, Zoom, Teams hoặc họp trực tiếp; MeetMate chạy song song (C01).
+- Không ghi hình cuộc gọi, không có chat hay phòng nhỏ trong cuộc gọi (C18).
 - Không gọi API riêng của Zoom, Meet, Teams.
 - Không đồng bộ Google Calendar hay Outlook (C12).
 - Bản macOS làm sau (C09).
@@ -123,7 +124,8 @@ Theo nguyên tắc P4 và P6 của COMMON-ARCHITECTURE, JWT chỉ mang hai role 
 | Engine STT | Phiên âm tiếng Việt | Tự host trong ai-service: faster-whisper với model PhoWhisper hoặc Whisper (C03), cỡ model chốt sau khi đo trên laptop của nhóm (C16) |
 | SMTP (Mailpit khi dev) | Email lời mời, OTP, biên bản, nhắc hạn | |
 | Object storage (MinIO) | Lưu file audio | Thêm mới so với stack chuẩn vì audio không nên nằm trong MySQL |
-| Ứng dụng họp (Meet, Zoom, Teams) | Nơi cuộc họp diễn ra | MeetMate không gọi API của chúng, chỉ chạy cạnh |
+| LiveKit Cloud | Chuyển tiếng, hình, màn hình chia sẻ giữa các máy của cuộc họp trong MeetMate | Desktop nối thẳng bằng vé do meeting-service cấp. Chỉ nhận mã người dùng và mã cuộc họp (C18) |
+| Ứng dụng họp (Meet, Zoom, Teams) | Nơi cuộc họp dùng link ngoài diễn ra | MeetMate không gọi API của chúng, chỉ chạy cạnh |
 | Hệ điều hành | Mic, camera, cửa sổ đang mở, thời gian rảnh tay, thông báo hệ thống | Truy cập qua Electron |
 
 ---
@@ -1026,11 +1028,11 @@ Mỗi giai đoạn kết thúc bằng một luồng chạy được qua Gateway,
 
 ## 15. Quyết định đã chốt
 
-Chủ dự án chốt C01 đến C16 ngày 2026-12-13; C16 thay C14. Lý do và ảnh hưởng của từng mục ghi trong [docs/project-clarifications.md](docs/project-clarifications.md).
+Chủ dự án chốt C01 đến C16 ngày 2026-12-13, C17 và C18 ngày 2026-12-23; C16 thay C14, C18 thay C01. Lý do và ảnh hưởng của từng mục ghi trong [docs/project-clarifications.md](docs/project-clarifications.md).
 
 | Mã | Chủ đề | Chốt |
 |---|---|---|
-| C01 | Mô hình tham gia họp | MeetMate chạy cạnh Meet, Zoom, Teams hoặc họp trực tiếp, không tự làm cuộc gọi video |
+| C01 | Mô hình tham gia họp | Đã được thay bởi C18 |
 | C02 | Nguồn audio | Chủ trì chọn chế độ: `PER_DEVICE` (mặc định), `HOST_LOOPBACK`, `ROOM`, `IMPORT`; server bỏ đoạn trùng |
 | C03 | Nơi chạy STT | Tự host faster-whisper trong ai-service |
 | C04 | LLM | Mỗi nhóm chọn API bên ngoài hoặc model nội bộ; điều khoản ghi rõ khi nội dung gửi ra ngoài |
@@ -1046,6 +1048,8 @@ Chủ dự án chốt C01 đến C16 ngày 2026-12-13; C16 thay C14. Lý do và 
 | C14 | Máy chạy STT | Đã được thay bởi C16 |
 | C15 | Giá trị trong đặc tả use case | V01 đến V16 theo đề xuất (OTP, giới hạn nhóm, thời lượng họp, quyền xem, ngưỡng tập trung, nhắc hạn...) |
 | C16 | Máy chạy STT | Dev và demo trên laptop RTX 3050 4 GB của nhóm; STT chạy GPU, model cỡ vừa `int8` chốt sau khi đo; pyannote chuyển CPU được khi thiếu VRAM; dự phòng thuê GPU theo giờ. Thay C14 |
+| C17 | Vai trò trong nhóm | Trưởng nhóm, phó nhóm, thư ký, thành viên; chỉ trưởng nhóm gán |
+| C18 | Mô hình tham gia họp | Gọi video trong MeetMate qua LiveKit Cloud, hoặc link họp ngoài; chủ trì chọn. Thay C01 |
 
 Việc còn lại sau C16: đo các model STT trên laptop để chốt model, chọn laptop làm máy demo.
 
@@ -1055,7 +1059,7 @@ Việc còn lại sau C16: đo các model STT trên laptop để chốt model, c
 
 | Tài liệu | Nội dung | Phụ thuộc |
 |---|---|---|
-| `docs/project-clarifications.md` | Đã có C01 đến C16 (C16 thay C14); quyết định mới thêm từ C17 | Tài liệu này |
+| `docs/project-clarifications.md` | Đã có C01 đến C18 (C16 thay C14, C18 thay C01); quyết định mới thêm từ C19 | Tài liệu này |
 | [docs/use-cases/](docs/use-cases/README.md) | Đã có bản 0.2: 57 use case, mỗi nhóm chức năng một file; actor, tiền điều kiện, luồng chính, luồng thay thế, ngoại lệ, hậu điều kiện, quy tắc nghiệp vụ, màn hình; giá trị V01 đến V16 đã chốt ở C15 | Decision log |
 | `services.md` | Không tạo riêng: mục lục endpoint theo mẫu `Method, Path, Quyền, Use case` nằm trong `docs/api/README.md` | |
 | [docs/api/](docs/api/README.md) | Đã có bản 0.1: OpenAPI 3.0.3 cho 7 service, quy ước chung, bảng route Gateway, REST nội bộ, giao thức `/ws/audio` và `/ws/realtime`. Mục lục endpoint trong README của thư mục này thay cho `services.md` | Use case |

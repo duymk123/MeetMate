@@ -70,7 +70,7 @@ class MeetingListServiceTest {
     void setUp() {
         PlatformTransactionManager transactions = mock(PlatformTransactionManager.class);
         when(transactions.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
-        service = new MeetingServiceImpl(meetings, teamClient, mock(OutboxWriter.class),
+        service = new MeetingServiceImpl(meetings, teamClient, mock(OutboxWriter.class), mock(CallRooms.class),
                 Jackson2ObjectMapperBuilder.json().build(), Clock.fixed(NOW, ZoneOffset.UTC), transactions);
         when(meetings.findSummaries(any(), any())).thenAnswer(call -> new PageImpl<>(
                 List.of(row(true, false), row(false, false)), call.getArgument(1), 2));

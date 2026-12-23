@@ -117,3 +117,10 @@ meetmate:
     audio-retention-days: ${AUDIO_RETENTION_DAYS:7}
     dispute-window-days: 7
     dispute-review-days: 7
+  call:
+    # C18: gọi video qua LiveKit Cloud. Để trống thì cuộc họp vẫn chạy, chỉ không gọi được trong MeetMate.
+    url: ${LIVEKIT_URL:}
+    api-key: ${LIVEKIT_API_KEY:}
+    api-secret: ${LIVEKIT_API_SECRET:}
+    # Hạn để bắt đầu nối; cuộc gọi đang chạy không bị ngắt khi quá hạn.
+    token-ttl-seconds: 600

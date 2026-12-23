@@ -337,7 +337,7 @@ Trường dùng chung `participants[]` trong `meeting.started` và `meeting.ende
 | Trường | Kiểu | Bắt buộc | Mô tả |
 |---|---|---|---|
 | `meetingId`, `meetingVersion`, `teamId`, `teamName`, `title`, `hostId`, `timezone` | | Có | Như `meeting.scheduled`, giá trị sau khi sửa |
-| `changedFields` | string[] | Có | Trong `title`, `description`, `scheduledStartAt`, `expectedDurationMinutes`, `agenda`, `inviteeIds`, `captureMode`, `focusPolicy`, `externalMeetingUrl` |
+| `changedFields` | string[] | Có | Trong `title`, `description`, `scheduledStartAt`, `expectedDurationMinutes`, `agenda`, `inviteeIds`, `captureMode`, `callMode`, `focusPolicy`, `externalMeetingUrl` |
 | `scheduledStartAt` | date-time | Có | |
 | `previousScheduledStartAt` | date-time | Không | Có khi đổi giờ |
 | `inviteeIds` | UUID[] | Có | Danh sách sau khi sửa |

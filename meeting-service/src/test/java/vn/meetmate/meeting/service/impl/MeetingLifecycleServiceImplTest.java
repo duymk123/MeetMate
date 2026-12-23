@@ -74,6 +74,7 @@ class MeetingLifecycleServiceImplTest {
     private final MeetingPauseRepository pauses = mock(MeetingPauseRepository.class);
     private final MeetingConsentRepository consents = mock(MeetingConsentRepository.class);
     private final OutboxWriter outbox = mock(OutboxWriter.class);
+    private final CallRooms callRooms = mock(CallRooms.class);
     private Meeting meeting;
     private final AiClient ai = mock(AiClient.class);
 
@@ -363,12 +364,13 @@ class MeetingLifecycleServiceImplTest {
         verify(meetings).findDueForAutoEnd(LocalDateTime.ofInstant(at, ZoneOffset.UTC), 50);
         assertThat(meeting.getEndReason()).isEqualTo(EndReason.MAX_DURATION);
         assertThat(capture(KafkaTopics.MEETING_ENDED, at)).containsEntry("endReason", "MAX_DURATION");
+        verify(callRooms).close(meeting);
     }
 
     private MeetingLifecycleServiceImpl service(Instant now) {
         PlatformTransactionManager transactions = mock(PlatformTransactionManager.class);
         when(transactions.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
-        return new MeetingLifecycleServiceImpl(meetings, participants, pauses, consents, outbox,
+        return new MeetingLifecycleServiceImpl(meetings, participants, pauses, consents, outbox, callRooms,
                 LifecycleProperties.defaults(), Clock.fixed(now, ZoneOffset.UTC), transactions,
                 new MeetingAudioRetention(meetings, ai, ParticipationProperties.defaults(), transactions));
     }

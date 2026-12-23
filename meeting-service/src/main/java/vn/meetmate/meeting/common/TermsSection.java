@@ -6,8 +6,8 @@ package vn.meetmate.meeting.common;
  */
 public record TermsSection(Key key, String title, String body) {
 
-    /** Thứ tự desktop hiện, theo bốn ý của UC-MEET-04. */
+    /** Thứ tự desktop hiện, theo các ý của UC-MEET-04. CALL chỉ có khi callMode là IN_APP (C18). */
     public enum Key {
-        RECORDING, TRANSCRIPTION, EXTERNAL_LLM, FOCUS
+        RECORDING, TRANSCRIPTION, EXTERNAL_LLM, CALL, FOCUS
     }
 }

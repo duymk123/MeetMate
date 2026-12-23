@@ -76,3 +76,4 @@ Thêm dòng mới ở cuối bảng sau mỗi lần code.
 | 2026-12-22 | Duy | NEN-GW-04 | Mở PR vào `main` |
 | 2026-12-22 | Duy | NEN-GW-02 | Chạy Gateway và các service trên máy, hạ tầng trong Docker: health `UP`, token user demo gọi được 7 miền, `/internal/**` 403, `/admin/**` bằng `USER` 403, thiếu token 401, CORS nhận `file://` và chặn `null`. Còn thiếu: chạy cả hệ thống bằng `docker compose up -d --build` |
 | 2026-12-23 | Duy | MINH-09 | Chưa merge. Cho `USER` gọi `PUT /api/v1/teams/{teamId}/members/{userId}/role`. Kiểm: `mvnw -pl api-gateway verify` qua |
+| 2026-12-23 | Duy | DUY-07 | Chưa merge. Cho `USER` gọi `POST /api/v1/meetings/{meetingId}/call-token` (C18). Kiểm: `mvnw -pl api-gateway test` qua, gồm đối chiếu OpenAPI |

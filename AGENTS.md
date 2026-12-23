@@ -16,7 +16,7 @@ Bốn người dùng bốn AI agent khác nhau trên cùng một hệ thống. C
 |---|---|
 | [SYSTEM-OVERVIEW.md](SYSTEM-OVERVIEW.md) | Actor, quy trình nghiệp vụ, danh mục service, các luồng chính (mục 8), máy trạng thái (mục 9) |
 | [COMMON-ARCHITECTURE.md](COMMON-ARCHITECTURE.md) | Nguyên tắc P1 đến P13, phân lớp, template code, S2S, Kafka, checklist mục 24, anti-pattern mục 25 |
-| [docs/project-clarifications.md](docs/project-clarifications.md) | Quyết định C01 đến C16. Quyết định ở đây thắng mọi tài liệu khác |
+| [docs/project-clarifications.md](docs/project-clarifications.md) | Quyết định C01 đến C18. Quyết định ở đây thắng mọi tài liệu khác |
 | [docs/use-cases/README.md](docs/use-cases/README.md) | Quy ước chung cho mọi use case, mã lỗi dùng chung, màn hình, giá trị V01 đến V16, bảng service sở hữu use case |
 | [docs/api/README.md](docs/api/README.md) | Quy ước REST, route Gateway, REST nội bộ, phần đã đổi so với SYSTEM-OVERVIEW |
 | [docs/kafka/events.md](docs/kafka/events.md) (mục "Quy ước chung", "Bảng topic") và [docs/kafka/flows.md](docs/kafka/flows.md) | Envelope, dedup, DLQ, ai phát, ai nghe |

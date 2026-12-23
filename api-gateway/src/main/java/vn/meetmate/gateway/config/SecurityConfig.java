@@ -126,6 +126,7 @@ public class SecurityConfig {
             "/api/v1/meetings/{meetingId}/consent",
             "/api/v1/meetings/{meetingId}/join",
             "/api/v1/meetings/{meetingId}/heartbeat",
+            "/api/v1/meetings/{meetingId}/call-token",
             "/api/v1/meetings/{meetingId}/leave",
             "/api/v1/meetings/{meetingId}/start",
             "/api/v1/meetings/{meetingId}/pause",

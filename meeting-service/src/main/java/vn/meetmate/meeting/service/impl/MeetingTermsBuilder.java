@@ -1,6 +1,7 @@
 package vn.meetmate.meeting.service.impl;
 
 import org.springframework.stereotype.Component;
+import vn.meetmate.meeting.common.CallMode;
 import vn.meetmate.meeting.common.CaptureMode;
 import vn.meetmate.meeting.common.FocusLevel;
 import vn.meetmate.meeting.common.LlmMode;
@@ -15,10 +16,18 @@ import java.util.List;
 /**
  * Sinh điều khoản ghi âm, giám sát từ chính sách cuộc họp (UC-MEET-04). Cùng chính sách cho cùng nội dung, nên
  * termsVersion (tăng khi chính sách đổi, BR-MEET-05) đủ để biết người dùng đã đồng ý nội dung nào.
- * Phần EXTERNAL_LLM chỉ có khi llmMode là EXTERNAL_API (C04), phần FOCUS chỉ có khi bật giám sát (C05).
+ * Phần EXTERNAL_LLM chỉ có khi llmMode là EXTERNAL_API (C04), phần CALL chỉ có khi gọi video trong MeetMate (C18),
+ * phần FOCUS chỉ có khi bật giám sát (C05). Câu chữ của cuộc họp EXTERNAL không được đổi nếu không tăng termsVersion.
  */
 @Component
 public class MeetingTermsBuilder {
+    /** C18: dữ liệu nào đi qua LiveKit, camera mặc định tắt, không ghi hình. */
+    private static final String CALL_BODY = "Tiếng, hình camera và màn hình bạn chia sẻ được truyền tới người trong phòng"
+            + " qua máy chủ của LiveKit, dịch vụ gọi video bên ngoài. LiveKit chỉ nhận mã người dùng và mã cuộc họp,"
+            + " không nhận tên hay email của bạn. MeetMate không ghi hình cuộc gọi."
+            + " Camera tắt khi bạn vào phòng và chỉ gửi hình sau khi bạn bấm bật."
+            + " Khi chủ trì tạm dừng ghi, mọi người vẫn nghe và thấy nhau, MeetMate chỉ ngừng phiên âm.";
+
     private final ParticipationProperties properties;
 
     public MeetingTermsBuilder(ParticipationProperties properties) {
@@ -32,7 +41,11 @@ public class MeetingTermsBuilder {
         if (meeting.getLlmMode() == LlmMode.EXTERNAL_API) {
             sections.add(new TermsSection(Key.EXTERNAL_LLM, "Gửi nội dung tới nhà cung cấp LLM bên ngoài",
                     "Nội dung phiên âm của cuộc họp được gửi tới nhà cung cấp LLM bên ngoài để tóm tắt và trích"
-                            + " xuất công việc. Audio không được gửi đi."));
+                            + " xuất công việc." + (inAppCall(meeting) ? " Audio không được gửi tới nhà cung cấp này."
+                            : " Audio không được gửi đi.")));
+        }
+        if (inAppCall(meeting)) {
+            sections.add(new TermsSection(Key.CALL, "Gọi video trong MeetMate", CALL_BODY));
         }
         if (meeting.isFocusEnabled()) {
             sections.add(new TermsSection(Key.FOCUS, "Giám sát tập trung", focus(meeting)));
@@ -56,6 +69,8 @@ public class MeetingTermsBuilder {
                 ? " Audio bị xóa ngay khi xử lý xong."
                 : " Audio được giữ " + days + " ngày sau khi cuộc họp kết thúc rồi bị xóa.";
         String mute = mode == CaptureMode.IMPORT ? ""
+                : inAppCall(meeting)
+                ? " Bạn bấm \"Tắt mic\" bất cứ lúc nào: không ai nghe bạn nữa và lời nói không được phiên âm."
                 : " Trong phòng họp, bạn bấm \"Tắt mic MeetMate\" để ngừng gửi âm thanh bất cứ lúc nào.";
         return source + retention + mute;
     }
@@ -78,8 +93,10 @@ public class MeetingTermsBuilder {
                 .append(levelName(meeting.getFocusLevel()))
                 .append(": dùng ứng dụng ngoài cuộc họp và không tương tác trong thời gian dài.");
         if (meeting.isCameraEnabled()) {
-            body.append(" Cuộc họp có dùng camera để nhận biết bạn rời khỏi máy hoặc không nhìn màn hình."
-                    + " Người trong phòng thấy bạn đang bật hay tắt camera của MeetMate, không thấy hình.");
+            body.append(" Cuộc họp có dùng camera để nhận biết bạn rời khỏi máy hoặc không nhìn màn hình.");
+            body.append(inAppCall(meeting)
+                    ? " Việc nhận biết chạy trên máy bạn, kể cả khi bạn tắt camera của cuộc gọi."
+                    : " Người trong phòng thấy bạn đang bật hay tắt camera của MeetMate, không thấy hình.");
         } else {
             body.append(" Cuộc họp không dùng camera.");
         }
@@ -89,7 +106,9 @@ public class MeetingTermsBuilder {
         }
         int disputeDays = properties.disputeWindowDays();
         int purgeDays = disputeDays + properties.disputeReviewDays();
-        body.append(" Ảnh camera và tên cửa sổ không rời máy bạn.")
+        body.append(inAppCall(meeting)
+                        ? " Ảnh dùng để nhận biết và tên cửa sổ không được gửi đi."
+                        : " Ảnh camera và tên cửa sổ không rời máy bạn.")
                 .append(" Trong lúc họp, chủ trì chỉ thấy số người đang mất tập trung, không thấy tên.")
                 .append(" Báo cáo theo từng người có sau khi họp.")
                 .append(" Bạn xem được toàn bộ dữ liệu giám sát của mình và giải trình được từng cảnh báo trong ")
@@ -97,6 +116,10 @@ public class MeetingTermsBuilder {
                 .append(" Dữ liệu giám sát theo từng người bị xóa chậm nhất ").append(purgeDays)
                 .append(" ngày sau khi có báo cáo.");
         return body.toString();
+    }
+
+    private static boolean inAppCall(Meeting meeting) {
+        return meeting.getCallMode() == CallMode.IN_APP;
     }
 
     private static String levelName(FocusLevel level) {

@@ -9,6 +9,7 @@ import org.springframework.transaction.support.SimpleTransactionStatus;
 import vn.meetmate.meeting.client.AiClient;
 import vn.meetmate.meeting.common.Actor;
 import vn.meetmate.meeting.common.BusinessRole;
+import vn.meetmate.meeting.common.CallMode;
 import vn.meetmate.meeting.common.CaptureMode;
 import vn.meetmate.meeting.common.ErrorCode;
 import vn.meetmate.meeting.common.FocusLevel;
@@ -146,6 +147,23 @@ class ParticipationServiceImplTest {
                 .containsExactly(TermsSection.Key.RECORDING, TermsSection.Key.TRANSCRIPTION);
         assertThat(body(terms, TermsSection.Key.RECORDING)).contains("âm thanh hệ thống");
         assertThat(body(terms, TermsSection.Key.TRANSCRIPTION)).contains("model nội bộ");
+    }
+
+    /** C18: điều khoản cuộc họp gọi trong MeetMate nói rõ LiveKit, và không hứa "không thấy hình". */
+    @Test
+    void inAppCallTermsExplainLiveKitAndDropTheNoVideoPromise() {
+        meeting.setCameraEnabled(true);
+        meeting.setCallMode(CallMode.IN_APP);
+        MeetingTermsResponse terms = service(AFTER_OPEN).getTerms(MINH_ACTOR, MEETING);
+
+        assertThat(terms.sections()).extracting(TermsSection::key).containsExactly(TermsSection.Key.RECORDING,
+                TermsSection.Key.TRANSCRIPTION, TermsSection.Key.EXTERNAL_LLM, TermsSection.Key.CALL,
+                TermsSection.Key.FOCUS);
+        assertThat(body(terms, TermsSection.Key.CALL)).contains("LiveKit").contains("không ghi hình");
+        assertThat(body(terms, TermsSection.Key.RECORDING)).contains("\"Tắt mic\"").doesNotContain("Tắt mic MeetMate");
+        assertThat(body(terms, TermsSection.Key.FOCUS)).doesNotContain("không thấy hình")
+                .doesNotContain("Ảnh camera và tên cửa sổ không rời máy bạn")
+                .contains("kể cả khi bạn tắt camera của cuộc gọi");
     }
 
     @Test

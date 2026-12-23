@@ -1,5 +1,6 @@
 package vn.meetmate.meeting.dto.response;
 
+import vn.meetmate.meeting.common.CallMode;
 import vn.meetmate.meeting.common.CaptureMode;
 import vn.meetmate.meeting.common.EndReason;
 import vn.meetmate.meeting.common.LlmMode;
@@ -41,6 +42,7 @@ public record MeetingDetailResponse(
         String description,
         int expectedDurationMinutes,
         List<AgendaItemResponse> agenda,
+        CallMode callMode,
         String externalMeetingUrl,
         int termsVersion,
         LlmMode llmMode,
@@ -103,6 +105,7 @@ public record MeetingDetailResponse(
                 meeting.getDescription(),
                 meeting.getExpectedDurationMinutes(),
                 meeting.getAgenda().stream().map(a -> new AgendaItemResponse(a.getPosition(), a.getTitle())).toList(),
+                meeting.getCallMode(),
                 meeting.getExternalMeetingUrl(),
                 meeting.getTermsVersion(),
                 meeting.getLlmMode(),

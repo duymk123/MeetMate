@@ -5,6 +5,7 @@ Mỗi service một file OpenAPI 3.0.3. File này ghi quy ước chung, bảng r
 | Phiên bản | Ngày | Trạng thái |
 |---|---|---|
 | 0.1 | 2026-12-13 | Bản nháp, theo đặc tả use case 0.2 và decision log C01 đến C15 (C16 chỉ đổi máy chạy STT, không đổi API) |
+| 0.2 | 2026-12-23 | meeting-service thêm `callMode` và `POST /meetings/{meetingId}/call-token` (C18) |
 
 ## Danh sách file
 
@@ -166,6 +167,7 @@ Bảng gọn theo mẫu `Method | Path | Quyền | Use case`. Chi tiết request
 | GET | `/api/v1/meetings/{meetingId}/terms` | Người được mời | UC-MEET-04 |
 | POST | `/api/v1/meetings/{meetingId}/consent` | Người được mời | UC-MEET-04 |
 | POST | `/api/v1/meetings/{meetingId}/join`, `/leave`, `/heartbeat` | Người được mời | UC-MEET-05 |
+| POST | `/api/v1/meetings/{meetingId}/call-token` | Người đang trong phòng, cuộc họp `IN_APP` | UC-MEET-05 |
 | POST | `/api/v1/meetings/{meetingId}/start`, `/pause`, `/resume`, `/end` | Chủ trì | UC-MEET-06, 07, 09 |
 | GET | `/api/v1/meetings/{meetingId}/participants` | Người được mời | UC-MEET-05 |
 | GET, POST | `/api/v1/meetings/{meetingId}/bookmarks` | Người được mời | UC-MEET-08 |

@@ -12,6 +12,7 @@ import vn.meetmate.meeting.client.TeamClient.MeetingDefaults;
 import vn.meetmate.meeting.client.TeamClient.TeamFocusPolicy;
 import vn.meetmate.meeting.common.Actor;
 import vn.meetmate.meeting.common.BusinessRole;
+import vn.meetmate.meeting.common.CallMode;
 import vn.meetmate.meeting.common.CaptureMode;
 import vn.meetmate.meeting.common.ErrorCode;
 import vn.meetmate.meeting.common.FocusLevel;
@@ -68,6 +69,7 @@ class MeetingUpdateCancelTest {
     private final MeetingRepository meetings = mock(MeetingRepository.class);
     private final TeamClient teamClient = mock(TeamClient.class);
     private final OutboxWriter outbox = mock(OutboxWriter.class);
+    private final CallRooms callRooms = mock(CallRooms.class);
     private MeetingServiceImpl service;
     private Meeting meeting;
 
@@ -75,8 +77,8 @@ class MeetingUpdateCancelTest {
     void setUp() {
         PlatformTransactionManager transactions = mock(PlatformTransactionManager.class);
         when(transactions.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
-        service = new MeetingServiceImpl(meetings, teamClient, outbox, Jackson2ObjectMapperBuilder.json().build(),
-                Clock.fixed(NOW, ZoneOffset.UTC), transactions);
+        service = new MeetingServiceImpl(meetings, teamClient, outbox, callRooms,
+                Jackson2ObjectMapperBuilder.json().build(), Clock.fixed(NOW, ZoneOffset.UTC), transactions);
         meeting = scheduledMeeting();
         when(meetings.findById(MEETING)).thenAnswer(call -> Optional.of(meeting));
         when(meetings.saveAndFlush(any(Meeting.class))).thenAnswer(call -> {
@@ -117,6 +119,43 @@ class MeetingUpdateCancelTest {
                 .containsEntry("teamName", "Nhóm đồ án MeetMate")
                 .containsEntry("timezone", "Asia/Ho_Chi_Minh");
         verifyNoInteractions(teamClient);
+    }
+
+    /** C18: đổi nơi họp là đổi điều khoản; người đang chờ trong cuộc gọi bị ngắt khi chuyển sang họp ngoài. */
+    @Test
+    void switchingCallModeBumpsTermsAndClosesTheRoomWhenLeavingInApp() {
+        meeting.setExternalMeetingUrl(null);
+        assertThat(service.update(HOST, MEETING, request().call(CallMode.IN_APP).build()).termsVersion()).isEqualTo(2);
+        assertThat(captureUpdated()).containsEntry("changedFields", List.of("callMode"))
+                .containsEntry("termsChanged", true);
+        verifyNoInteractions(callRooms);
+
+        assertThat(service.update(HOST, MEETING, request().call(CallMode.EXTERNAL).version(VERSION + 1).build())
+                .callMode()).isEqualTo(CallMode.EXTERNAL);
+        verify(callRooms).close(MEETING);
+    }
+
+    @Test
+    void inAppCallKeepsPerDeviceCaptureAndNoExternalLink() {
+        meeting.setExternalMeetingUrl(null);
+        meeting.setCallMode(CallMode.IN_APP);
+        for (UpdateMeetingRequest bad : List.of(request().capture(CaptureMode.ROOM).build(),
+                request().url(Optional.of("https://meet.google.com/abc")).build())) {
+            assertThatThrownBy(() -> service.update(HOST, MEETING, bad)).isInstanceOfSatisfying(BusinessException.class,
+                    error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.VALIDATION_ERROR));
+            meeting.setCaptureMode(CaptureMode.PER_DEVICE);
+            meeting.setExternalMeetingUrl(null);
+        }
+        verify(meetings, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void removedInviteeLeavesTheCall() {
+        meeting.setExternalMeetingUrl(null);
+        meeting.setCallMode(CallMode.IN_APP);
+        service.update(HOST, MEETING, request().invitees(List.of(MINH)).build());
+        verify(callRooms).remove(meeting, HA);
+        verify(callRooms, never()).remove(meeting, MINH);
     }
 
     @Test
@@ -415,6 +454,7 @@ class MeetingUpdateCancelTest {
         private List<String> agenda;
         private List<UUID> invitees;
         private CaptureMode capture;
+        private CallMode call;
         private FocusPolicyInput focus;
         private Optional<String> url;
         private long version = VERSION;
@@ -424,12 +464,14 @@ class MeetingUpdateCancelTest {
         Builder agenda(List<String> value) { agenda = value; return this; }
         Builder invitees(List<UUID> value) { invitees = value; return this; }
         Builder capture(CaptureMode value) { capture = value; return this; }
+        Builder call(CallMode value) { call = value; return this; }
         Builder focus(FocusPolicyInput value) { focus = value; return this; }
         Builder url(Optional<String> value) { url = value; return this; }
         Builder version(long value) { version = value; return this; }
 
         UpdateMeetingRequest build() {
-            return new UpdateMeetingRequest(title, null, start, null, agenda, invitees, capture, focus, url, version);
+            return new UpdateMeetingRequest(title, null, start, null, agenda, invitees, capture, call, focus, url,
+                    version);
         }
     }
 }

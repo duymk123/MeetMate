@@ -40,7 +40,7 @@ Giám sát tập trung chạy ngay trên máy người tham gia. Mặc định M
 
 ## Cách MeetMate hoạt động
 
-MeetMate không thay thế Google Meet, Zoom hay Teams. Nhóm vẫn họp ở đó (hoặc họp trực tiếp), mỗi thành viên mở MeetMate chạy song song.
+Nhóm gọi video ngay trong MeetMate, hoặc họp trên Google Meet, Zoom, Teams, họp trực tiếp và mỗi thành viên mở MeetMate chạy song song. Chủ trì chọn khi tạo cuộc họp. Cuộc gọi trong MeetMate đi qua LiveKit Cloud, không ghi hình.
 
 1. Chủ trì lên lịch cuộc họp trong MeetMate và mời thành viên.
 2. Thành viên mở cuộc họp trên MeetMate, đồng ý điều khoản, vào phòng.
@@ -245,7 +245,7 @@ Realm Keycloak `meetmate` import sẵn một user cho mỗi vai trò (`USER`, `A
 | [SYSTEM-OVERVIEW.md](SYSTEM-OVERVIEW.md) | Bài toán, actor, kiến trúc, luồng xử lý, máy trạng thái, danh sách use case, câu hỏi cần chốt |
 | [COMMON-ARCHITECTURE.md](COMMON-ARCHITECTURE.md) | Quy ước kiến trúc và code dùng chung: phân lớp backend, bảo mật, REST, Kafka, Docker, checklist |
 | [WORKFLOW.md](WORKFLOW.md) | Quy trình Git của nhóm: nhánh `dev/<tên>`, commit, pull request, review, merge, cài đặt GitHub |
-| [docs/project-clarifications.md](docs/project-clarifications.md) | Decision log: C01 đến C16 đã chốt (C16 thay C14) |
+| [docs/project-clarifications.md](docs/project-clarifications.md) | Decision log: C01 đến C18 đã chốt (C16 thay C14, C18 thay C01) |
 | [docs/use-cases/](docs/use-cases/README.md) | Đặc tả 57 use case theo 9 nhóm chức năng, danh sách màn hình, mã lỗi dùng chung |
 | [docs/api/](docs/api/README.md) | OpenAPI 3.0.3 của 7 service, quy ước REST, route Gateway, giao thức WebSocket |
 | [docs/kafka/](docs/kafka/events.md) | Hợp đồng 29 topic Kafka, sơ đồ luồng, file mẫu JSON |

@@ -14,6 +14,7 @@ import vn.meetmate.meeting.client.TeamClient.MeetingDefaults;
 import vn.meetmate.meeting.client.TeamClient.TeamFocusPolicy;
 import vn.meetmate.meeting.common.Actor;
 import vn.meetmate.meeting.common.BusinessRole;
+import vn.meetmate.meeting.common.CallMode;
 import vn.meetmate.meeting.common.CaptureMode;
 import vn.meetmate.meeting.common.ErrorCode;
 import vn.meetmate.meeting.common.FocusLevel;
@@ -72,8 +73,8 @@ class MeetingServiceImplTest {
     void setUp() {
         PlatformTransactionManager transactions = mock(PlatformTransactionManager.class);
         when(transactions.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
-        service = new MeetingServiceImpl(meetings, teamClient, outbox, mapper, Clock.fixed(NOW, ZoneOffset.UTC),
-                transactions);
+        service = new MeetingServiceImpl(meetings, teamClient, outbox, mock(CallRooms.class), mapper,
+                Clock.fixed(NOW, ZoneOffset.UTC), transactions);
         when(teamClient.listMembers(TEAM)).thenReturn(List.of(
                 member(MINH, "Minh"), member(LAN, "Lan"), member(HA, "Hà")));
         when(teamClient.meetingDefaults(TEAM)).thenReturn(defaults(true));
@@ -277,6 +278,31 @@ class MeetingServiceImplTest {
         verifyNoInteractions(outbox);
     }
 
+    /** C18: bản desktop cũ không gửi callMode, cuộc họp vẫn là họp ngoài. */
+    @Test
+    void callModeDefaultsToExternal() {
+        assertThat(service.create(ACTOR, request(null, null, null, null), null).meeting().callMode())
+                .isEqualTo(CallMode.EXTERNAL);
+    }
+
+    @Test
+    void createsInAppCallMeetingWithPerDeviceCapture() {
+        var created = service.create(ACTOR, inAppRequest(null, null), null).meeting();
+        assertThat(created.callMode()).isEqualTo(CallMode.IN_APP);
+        assertThat(created.captureMode()).isEqualTo(CaptureMode.PER_DEVICE);
+        assertThat(created.externalMeetingUrl()).isNull();
+    }
+
+    @Test
+    void rejectsInAppCallWithOtherCaptureModeOrExternalLink() {
+        for (CreateMeetingRequest bad : List.of(inAppRequest(CaptureMode.HOST_LOOPBACK, null),
+                inAppRequest(CaptureMode.ROOM, null), inAppRequest(null, "https://meet.google.com/abc"))) {
+            assertThatThrownBy(() -> service.create(ACTOR, bad, null)).isInstanceOfSatisfying(BusinessException.class,
+                    error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.VALIDATION_ERROR));
+        }
+        verify(meetings, never()).saveAndFlush(any());
+    }
+
     @Test
     void rejectsNonUuidIdempotencyKey() {
         assertThatThrownBy(() -> service.create(ACTOR, request(null, null, null, null), "abc"))
@@ -294,7 +320,12 @@ class MeetingServiceImplTest {
     private static CreateMeetingRequest request(Instant start, List<UUID> invitees, CaptureMode mode,
                                                 FocusPolicyInput focus) {
         return new CreateMeetingRequest(TEAM, "Họp sprint 3", null, start, null, List.of("Demo", "Kế hoạch sprint 4"),
-                invitees, mode, focus, "https://meet.google.com/abc-defg-hij");
+                invitees, mode, null, focus, "https://meet.google.com/abc-defg-hij");
+    }
+
+    private static CreateMeetingRequest inAppRequest(CaptureMode mode, String url) {
+        return new CreateMeetingRequest(TEAM, "Họp sprint 3", null, null, null, null, null, mode, CallMode.IN_APP,
+                null, url);
     }
 
     private static InternalMember member(UUID userId, String name) {

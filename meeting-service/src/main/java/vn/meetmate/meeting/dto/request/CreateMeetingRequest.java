@@ -9,6 +9,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import vn.meetmate.meeting.common.CallMode;
 import vn.meetmate.meeting.common.CaptureMode;
 
 import java.time.Instant;
@@ -17,8 +18,9 @@ import java.util.UUID;
 
 /**
  * CreateMeetingRequest (UC-MEET-01). Người tạo là chủ trì, lấy từ JWT. Trường bỏ trống lấy mặc định: họp ngay khi
- * thiếu scheduledStartAt, 60 phút, mời mọi thành viên nhóm, PER_DEVICE, chính sách giám sát của nhóm. Quy tắc
- * liên trường (giờ bắt đầu, camera) kiểm ở MeetingServiceImpl.
+ * thiếu scheduledStartAt, 60 phút, mời mọi thành viên nhóm, PER_DEVICE, EXTERNAL, chính sách giám sát của nhóm.
+ * callMode mặc định EXTERNAL để bản desktop cũ, chưa có gọi video, vẫn tạo được cuộc họp như trước. Quy tắc
+ * liên trường (giờ bắt đầu, camera, callMode) kiểm ở MeetingServiceImpl.
  */
 public record CreateMeetingRequest(
         @NotNull UUID teamId,
@@ -29,6 +31,7 @@ public record CreateMeetingRequest(
         @Size(max = 20) List<@NotBlank @Size(max = 200) String> agenda,
         @Size(max = 50) List<@NotNull UUID> inviteeIds,
         CaptureMode captureMode,
+        CallMode callMode,
         @Valid FocusPolicyInput focusPolicy,
         // Desktop mở link này bằng trình duyệt: chỉ nhận http, https.
         @Size(max = 500) @Pattern(regexp = "https?://\\S+", message = "must be an http or https URL")
