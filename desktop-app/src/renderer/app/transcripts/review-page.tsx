@@ -121,7 +121,7 @@ export function ReviewPage() {
   return <section className="mx-auto max-w-5xl space-y-6">
     <PageHeader title={meeting.title} back={{ to: '/meetings?tab=ended', label: 'Cuộc họp' }}
       description={meeting.startedAt && 'Họp lúc ' + formatDateTime(meeting.startedAt)}
-      actions={<Button asChild><Link to={path + '/minutes'}><NotebookText aria-hidden />Biên bản</Link></Button>} />
+      actions={<Button asChild><Link to={path + '/minutes'} state={{ back: { to: path, label: 'Phiên âm cuộc họp' } }}><NotebookText aria-hidden />Biên bản</Link></Button>} />
     <nav aria-label="Phần khác của cuộc họp" className="flex flex-wrap gap-2">
       <Button asChild size="sm" variant="outline"><Link to={path + '/questions'}><MessageCircleQuestion aria-hidden />Hỏi đáp về cuộc họp</Link></Button>
       {host && <Button asChild size="sm" variant="outline"><Link to={path + '/task-suggestions'}><ListChecks aria-hidden />Duyệt công việc</Link></Button>}

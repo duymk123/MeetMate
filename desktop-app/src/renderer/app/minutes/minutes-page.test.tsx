@@ -157,3 +157,32 @@ it('job xong trước khi biên bản tới thì tự tải lại, lần đầu 
     vi.useRealTimers()
   }
 })
+
+it('quay lại đúng nơi đã mở biên bản: danh sách cuộc họp hoặc phiên âm', async () => {
+  const ended = { meetingId: 'm1', teamId: 't1', teamName: 'Nhóm', title: 'Họp tuần', status: 'ENDED', access: 'INVITED', myRole: 'HOST',
+    host: { userId: 'u1', displayName: 'Duy' }, timezone: 'Asia/Ho_Chi_Minh', startedAt: '2026-12-22T01:00:00Z', minutesStatus: 'DRAFT' }
+  const app = openApp('/meetings?tab=ended&team=t1', (call) => {
+    if (call.path === '/teams') return [{ teamId: 't1', name: 'Nhóm', myRole: 'OWNER', memberCount: 2 }]
+    if (call.path === '/meetings/me') return pageOf([ended])
+    if (call.path === '/transcripts/m1/segments') return { segments: [], hasMore: false }
+    if (call.path === '/transcripts/m1/speakers' || call.path === '/meetings/m1/bookmarks') return []
+    return backend(call)
+  })
+  await app.user.click(await screen.findByRole('link', { name: 'Biên bản' }))
+  await screen.findByText('Nhóm chốt lịch demo.')
+  const main = within(screen.getByRole('main'))
+  expect(main.queryByRole('link', { name: 'Phiên âm cuộc họp' })).not.toBeInTheDocument()
+  await app.user.click(main.getByRole('link', { name: 'Cuộc họp' }))
+  await waitFor(() => expect(app.router.state.location).toMatchObject({ pathname: '/meetings', search: '?tab=ended&team=t1' }))
+
+  await app.user.click(await screen.findByRole('link', { name: 'Phiên âm' }))
+  await app.user.click(await screen.findByRole('link', { name: 'Biên bản' }))
+  await app.user.click(await screen.findByRole('link', { name: 'Phiên âm cuộc họp' }))
+  await waitFor(() => expect(app.router.state.location.pathname).toBe('/meetings/m1'))
+})
+
+it('mở biên bản từ thông báo thì quay lại danh sách cuộc họp đã kết thúc', async () => {
+  openApp('/meetings/m1/minutes', backend)
+  await screen.findByText('Nhóm chốt lịch demo.')
+  expect(within(screen.getByRole('main')).getByRole('link', { name: 'Cuộc họp' })).toHaveAttribute('href', '/meetings?tab=ended')
+})
