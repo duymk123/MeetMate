@@ -1,4 +1,4 @@
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { MeetingStatusBadge } from '@/components/features/meeting/meeting-status-badge'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -33,6 +33,9 @@ export function MeetingList({ meetings, showTeam = true }: { meetings: MeetingSu
 function MeetingRow({ meeting, showTeam }: { meeting: MeetingSummary; showTeam: boolean }) {
   const at = meetingTime(meeting)
   const path = pathOf(meeting)
+  const { pathname, search } = useLocation()
+  // Từ biên bản quay lại đúng tab và bộ lọc đang xem.
+  const fromList = { back: { to: pathname + search, label: 'Cuộc họp' } }
   // Không được mời thì chỉ mở được biên bản đã phát hành (V10).
   const minutesOnly = meeting.access === 'MINUTES_ONLY'
   const inRoom = meeting.status === 'LIVE' || meeting.status === 'PAUSED'
@@ -43,7 +46,7 @@ function MeetingRow({ meeting, showTeam }: { meeting: MeetingSummary; showTeam: 
       </time>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
         <div className="min-w-0 flex-1 basis-72 space-y-1">
-          <Link to={minutesOnly ? path + '/minutes' : path} className="font-semibold hover:text-primary hover:underline">
+          <Link to={minutesOnly ? path + '/minutes' : path} state={minutesOnly ? fromList : undefined} className="font-semibold hover:text-primary hover:underline">
             {meeting.title}
           </Link>
           <p className="text-sm text-muted-foreground">
@@ -63,7 +66,7 @@ function MeetingRow({ meeting, showTeam }: { meeting: MeetingSummary; showTeam: 
         </div>
         <div className="flex gap-2">
           {inRoom && <Button asChild size="sm"><Link to={path + '/lobby'}>Vào phòng</Link></Button>}
-          {meeting.status === 'ENDED' && <Button asChild size="sm" variant="outline"><Link to={path + '/minutes'}>Biên bản</Link></Button>}
+          {meeting.status === 'ENDED' && <Button asChild size="sm" variant="outline"><Link to={path + '/minutes'} state={fromList}>Biên bản</Link></Button>}
           {meeting.status === 'ENDED' && !minutesOnly && <Button asChild size="sm" variant="ghost"><Link to={path}>Phiên âm</Link></Button>}
         </div>
       </div>

@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download, History, ListChecks, LockOpen, Pencil, RefreshCw, Send, Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useLocation, useParams } from 'react-router'
 import { toast } from 'sonner'
 import { MinutesDocument } from '@/components/features/minutes/minutes-document'
 import { MinutesEditor } from '@/components/features/minutes/minutes-editor'
@@ -27,11 +27,14 @@ import { SAVE_TYPES, type SaveFileParams } from '@shared/ipc-schemas'
 const FORMATS: { value: ExportFormat; label: string }[] = [
   { value: 'docx', label: 'Word (.docx)' }, { value: 'pdf', label: 'PDF (.pdf)' }, { value: 'md', label: 'Markdown (.md)' },
 ]
+const MEETINGS = { to: '/meetings?tab=ended', label: 'Cuộc họp' }
 const isRunning = (view?: MinutesView) => !!view && !['COMPLETED', 'FAILED'].includes(view.processing.status)
 
 /** SCR-13 Biên bản (UC-SUM-02 đến UC-SUM-06). Người không được mời chỉ thấy bản đã phát hành. */
 export function MinutesPage() {
   const { meetingId = '' } = useParams()
+  // Màn hình mở biên bản gửi kèm đường quay lại; mở từ thông báo, công việc thì về danh sách cuộc họp.
+  const { back = MEETINGS } = (useLocation().state ?? {}) as { back?: typeof MEETINGS }
   // Người không được mời nhận 404 ở đây; phần chi tiết cuộc họp khi đó không hiện.
   const meeting = useMeeting(meetingId).data
   const view = useQuery({
@@ -55,7 +58,7 @@ export function MinutesPage() {
   return <section className="mx-auto max-w-6xl space-y-6">
     <PageHeader
       title={meeting ? meeting.title : 'Biên bản cuộc họp'}
-      back={meeting ? { to: '/meetings/' + encodeURIComponent(meetingId), label: 'Phiên âm cuộc họp' } : { to: '/meetings', label: 'Cuộc họp' }}
+      back={back}
       badges={data.status && <>
         <Badge variant={data.status === 'PUBLISHED' ? 'success' : 'warning'}>{data.status === 'PUBLISHED' ? 'Đã phát hành' : 'Bản nháp'}</Badge>
         {data.minutes?.aiGenerated && <Badge variant="info"><Sparkles aria-hidden />Do AI tạo</Badge>}
